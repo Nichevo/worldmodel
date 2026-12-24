@@ -8,6 +8,7 @@ import CardAsk from "@/components/CardAsk";
 import ResearchNote from "@/components/ResearchNote";
 import { openAsk } from "@/lib/ai";
 import { GROUP_COLOUR, partValue, stressColour, type StressPart, type StressRow, type StressWorld } from "@/lib/stress";
+import { textIn } from "@/lib/look";
 
 type Meta = Pick<StressWorld, "parts" | "groups" | "total_weight" | "together">;
 
@@ -57,7 +58,7 @@ export function Breakdown({ r, w, name }: { r: StressRow; w: Meta & Partial<Stre
   return (
     <div className="small" style={{ padding: "6px 0" }}>
       <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-        <b style={{ fontSize: 26, color: stressColour(r.score) }}>{r.score.toFixed(1)}</b>
+        <b style={{ fontSize: 26, color: textIn(stressColour(r.score)) }}>{r.score.toFixed(1)}</b>
         <span className="muted">out of 10 · #{r.rank} · {r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)} on a week before · {r.known} of {r.of} parts have a figure</span>
         <span className="spacer" />
         <CardAsk onAsk={ask} />
@@ -137,12 +138,12 @@ export function HowMade({ w, open = false }: { w: StressWorld; open?: boolean })
             <tr key={p.id}>
               <td>{i === 0 ? <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><i style={{ width: 10, height: 10, borderRadius: 2, background: GROUP_COLOUR[g.id], display: "inline-block" }} />{g.name}</span> : ""}</td>
               <td style={{ whiteSpace: "nowrap" }}>{p.name}{p.research ? <> <ResearchNote at={p.research} label="ⓘ" /></> : null}</td>
-              <td>{p.about}{p.missing === "skip" ? <span className="muted"> Left out where there is no figure.</span> : null}</td>
-              <td className="muted">{p.source}</td><td className="muted" style={{ whiteSpace: "nowrap" }}>{p.upto}</td>
-              <td className="muted">{p.how}</td><td className="num">{p.weight}</td></tr>)))}</tbody>
+              <td className="words">{p.about}{p.missing === "skip" ? <span className="muted"> Left out where there is no figure.</span> : null}</td>
+              <td className="muted words">{p.source}</td><td className="muted" style={{ whiteSpace: "nowrap" }}>{p.upto}</td>
+              <td className="muted words">{p.how}</td><td className="num">{p.weight}</td></tr>)))}</tbody>
         </table>
       </div>
-      <p className="caption">Weights and caps are in the contract file stress_now.yaml; &quot;Try other weights&quot; at the bottom of the page shows how much the order depends on them. <ResearchNote at="page.stress.main" /></p>
+      <p className="caption">&quot;Try other weights&quot; at the bottom of the page shows how much the order depends on the weights. <ResearchNote at="page.stress.main" /></p>
     </details>
   );
 }

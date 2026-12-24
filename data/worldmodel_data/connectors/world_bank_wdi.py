@@ -289,7 +289,7 @@ class WorldBankWDI(Connector):
     fetch_every_days = 7  # checked at most this often; the site answering "not changed" also skips the download
     fetch_version = 3  # 2: the API fallback asks for the Scorecard series too; 3: and for every year (date=1960:<this year>), refusing a cut-short answer
     carried_series = {"protected_sea_share": "the World Bank stopped publishing ER.MRN.PTMR.ZS in late 2026"}
-    stage_version = 9  # 9: marine protected areas kept from older vintages after the World Bank dropped it; 8: water, sanitation, clean cooking, nurses and air pollution deaths as main series (the Scorecard); 2: income per person in local currency became main series (gni/gdp_per_capita_lcu); 3: fixed broadband subscriptions; 4: science series; 5: high-tech exports back under high_tech_share_exports (4 mapped the code twice); 6: pollution and protected areas; 7: tourism, air, port and rail traffic
+    stage_version = 10  # 10: a share's unit from the series' own name (high-tech exports said % of GDP); 9: marine protected areas kept from older vintages after the World Bank dropped it; 8: water, sanitation, clean cooking, nurses and air pollution deaths as main series (the Scorecard); 2: income per person in local currency became main series (gni/gdp_per_capita_lcu); 3: fixed broadband subscriptions; 4: science series; 5: high-tech exports back under high_tech_share_exports (4 mapped the code twice); 6: pollution and protected areas; 7: tourism, air, port and rail traffic
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")  # the file has no release name of its own
@@ -552,6 +552,8 @@ def _indicator(code: str, ind: str, meta: dict[str, str], name: str, main: bool)
         or re.sub(r"[^a-z]+", "_", topic.split(":")[0].strip().lower()).strip("_") \
         or next((d for p, d in PREFIX_DOMAIN if code.startswith(p)), "other")
     unit = meta.get("unit of measure", "").strip() or _unit(name)
+    if unit.startswith("%") and _unit(name).startswith("%"):  # the series' own name is right where the two differ (high-tech exports are "% of GDP" in the list)
+        unit = _unit(name)
     description = (meta.get("short definition") or meta.get("long definition") or name).strip()
     if len(description) > 1200:
         description = description[:1200].rsplit(" ", 1)[0] + " …"

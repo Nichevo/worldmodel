@@ -182,6 +182,12 @@ def sources() -> dict[str, Source]:
 
 
 @lru_cache
+def source_subjects() -> dict[str, str]:
+    """What each source and live feed is about (source_subjects.yaml): its id and one subject, in the order the subjects are listed."""
+    return {sid: d["name"] for d in _yaml("source_subjects.yaml") for sid in d["sources"]}
+
+
+@lru_cache
 def entities() -> dict[str, Entity]:
     out = {}
     for r in _csv("entities.csv"):

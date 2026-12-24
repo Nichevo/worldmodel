@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Grid from "@/components/Grid";
 import { researchApi, KIND_TAG, type Library, type LibraryStudy } from "@/lib/research";
+import { dayText } from "@/lib/format";
 
 // The research library: every study the app's research notes cite, what it found, where in the app it is used,
 // and whether it agrees with what that place shows. The monthly OpenAlex check adds citation counts, newer free
@@ -60,7 +61,7 @@ function ResearchPage() {
       <p className="small ink-2" style={{ maxWidth: 820 }}>
         Each study is a paper, book or report that a research note in the app cites, with what it found and where we use it.
         Studies that disagree with what a page shows are kept and marked, so you can weigh both sides. Books are not peer-reviewed and say so.
-        {lib.checked ? ` Links, citation counts and free copies last checked with OpenAlex on ${lib.checked.slice(0, 10)}.` : " Citation counts appear after the first monthly link check."}
+        {lib.checked ? ` Links, citation counts and free copies last checked with OpenAlex on ${dayText(lib.checked)}.` : " Citation counts appear after the first monthly link check."}
         {lib.note ? ` ${lib.note}` : ""}
       </p>
       {claim && (

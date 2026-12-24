@@ -20,6 +20,7 @@ import {
   type SavedQuery, type Spec,
 } from "@/lib/query";
 import { DEFAULT as DEFAULT_WORKSPACE, toQuery } from "@/lib/workspace";
+import { timeText, dayText } from "@/lib/format";
 
 // The Query page: type a question in plain words, see how it was read as chips, change any chip,
 // and get a table, chart or map. Queries keep in the address (?q=), can be saved, watched for
@@ -377,7 +378,7 @@ function QueryPage() {
           {spec.list === "countries" && (
             <label className="small"><input type="checkbox" checked={!!spec.former} onChange={(e) => setSpec((s) => ({ ...s, former: e.target.checked }))} /> include former countries</label>
           )}
-          {layer?.as_of && <span className="small warn-text">This list was last updated in {layer.as_of}.</span>}
+          {layer?.as_of && <span className="small warn-text">This list was last updated in {dayText(layer.as_of)}.</span>}
           {spec.list === "years" && !spec.in.length && <span className="small warn-text">Pick a place in “In” (up to 12).</span>}
         </Row>
         {timeList && (
@@ -616,7 +617,7 @@ function QueryPage() {
             {history.slice(0, 12).map((h) => (
               <li key={h.hash + h.at}>
                 <button className="link" onClick={() => { setText(h.text); setReading(null); setSavedId(null); setSpec(h.spec); }}>{h.title || h.text}</button>
-                <span className="small ink-3"> {h.rows.toLocaleString()} rows · {new Date(h.at).toLocaleString()}</span>
+                <span className="small ink-3"> {h.rows.toLocaleString()} rows · {timeText(h.at)}</span>
               </li>
             ))}
           </ul>

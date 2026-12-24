@@ -113,7 +113,7 @@ function Item({ it, busy, start, mark, switchOff, reload }: {
             .catch((e) => toast(String(e.message || e)))}>Use it anyway</button>}
         {it.button === "ended" && it.quiet_id && <button className="small" title="The publisher stopped: do not raise it again"
           onClick={() => api.quietEnded(it.quiet_id!, true).then(reload).catch((e) => toast(String(e.message || e)))}>It really ended</button>}
-        {(it.kind === "held" || it.quiet_id) && <Link href="/data?sources=changes#sources-health">See what changed</Link>}
+        {(it.kind === "held" || it.quiet_id) && <Link href="/data#source-changes">See what changed</Link>}
         {(it.kind === "check" || it.kind === "warning") && !it.quiet_id && <button className="link small" onClick={() => navigator.clipboard?.writeText(
           [`${KIND_TEXT[it.kind]}: ${it.title}`, it.source_id ? `Source: ${it.source_id}` : "", it.why,
             it.times && it.times > 1 ? `${it.times} refreshes in a row` : ""].filter(Boolean).join("\n")).then(() => toast("Copied"))}>Copy details</button>}

@@ -12,6 +12,7 @@ import {
   type Attention, type Jump, type Jumps, type Calendar, type Nowcast, type Odds, type OddsReply, MODEL_NAMES, fmtPct, oddsOption, oddsTone,
   oddsWord, outlookApi, trackOption, viewsOption,
 } from "@/lib/outlook";
+import { dayText } from "@/lib/format";
 
 // A half-circle dial, 0 to 100%.
 export function OddsDial({ p, label, size = 132 }: { p: number | null; label: string; size?: number }) {
@@ -53,7 +54,7 @@ export function OddsRow({ data, pick, onPick }: { data: OddsReply; pick: string;
 export function OddsChart({ o, note }: { o: Odds; note: string }) {
   const option = useCallback(() => oddsOption(o), [o]);
   const ask = () => openAsk({ title: `${o.name}: odds of a recession within a year`, entity: o.entity, parts: [
-    { key: "data", kind: "data", label: "Odds and drivers", text: `${o.odds}% (${o.month}); model: ${MODEL_NAMES[o.model ?? ""] ?? ""}. Drivers: ${driversText(o)}. Recessions: ${o.recessions.map((r) => r.join(" to ")).join(", ")}.${o.yield_curve ? ` New York Fed yield-curve model: ${o.yield_curve.odds}% (gap ${o.yield_curve.spread} points, ${o.yield_curve.month}).` : ""}` },
+    { key: "data", kind: "data", label: "Odds and drivers", text: `${o.odds}% (${dayText(o.month)}); model: ${MODEL_NAMES[o.model ?? ""] ?? ""}. Drivers: ${driversText(o)}. Recessions: ${o.recessions.map((r) => r.join(" to ")).join(", ")}.${o.yield_curve ? ` New York Fed yield-curve model: ${o.yield_curve.odds}% (gap ${o.yield_curve.spread} points, ${dayText(o.yield_curve.month)}).` : ""}` },
     { key: "how", kind: "description", label: "How it is worked out", text: note }] });
   if (o.odds === null) return <p className="muted">No reading for {o.name}: it needs quarterly GDP figures (and ideally the OECD leading indicator) from refresh.bat.</p>;
   const finding = `${o.name}: a ${o.odds.toFixed(0)}% chance a recession starts within a year (${oddsWord(o.odds)})`;
@@ -178,7 +179,7 @@ export function AttentionCard({ entity, name }: { entity: string; name: string }
   const finding = ratio >= 1.5 ? `${name}: read ${ratio.toFixed(1)} times as much as usual this week`
     : ratio <= 0.7 ? `${name}: read less than usual this week` : `${name}: read about as much as usual this week`;
   const ask = () => openAsk({ title: `${name}: Wikipedia attention`, entity, parts: [
-    { key: "data", kind: "data", label: "Views a day", text: `${a.points.map(([d, v]) => `${d} ${v}`).join("; ")}. Usual ${a.usual}. Spikes: ${(a.spikes ?? []).map((s) => `${s.day} ${s.times}x`).join(", ") || "none"}.` }] });
+    { key: "data", kind: "data", label: "Views a day", text: `${a.points.map(([d, v]) => `${d} ${v}`).join("; ")}. Usual ${a.usual}. Spikes: ${(a.spikes ?? []).map((s) => `${dayText(s.day)} ${s.times}x`).join(", ") || "none"}.` }] });
   return (
     <div className="card" id="attention">
       <div className="card-head"><h3>{finding}</h3><span><CardAsk onAsk={ask} /> <Link className="small" href="/outlook?tab=attention">Most read</Link></span></div>
@@ -230,7 +231,7 @@ export function JumpsCard({ onPick }: { onPick?: (entity: string, name: string) 
     return () => clearTimeout(t);
   }, [running, tick]);
   if (!d) return <div className="card"><h3>Biggest jumps in readers</h3><p className="muted small">Loading…</p></div>;
-  const what = by === "day" ? (d.day ? `on ${d.day}` : "on the latest day") : "over the last seven days";
+  const what = by === "day" ? (d.day ? `on ${dayText(d.day)}` : "on the latest day") : "over the last seven days";
   const title = falls ? `Countries read less than usual ${what}` : `Countries read most above their usual level ${what}`;
   const ask = () => openAsk({ title: falls ? "Countries people stopped reading about" : "Countries with a sudden jump in readers", parts: [
     { key: "data", kind: "data", label: "Jumps", text: d.countries.map((c) => `${c.name}: ${c.ratio}x usual (${(by === "day" ? c.latest : c.week_avg).toLocaleString()} views a day against ${c.usual.toLocaleString()} usual)`).join("\n") }] });
@@ -286,7 +287,7 @@ export function OutlookCard({ entity, name }: { entity: string; name: string }) 
   }, [entity]);
   if ((!o || o.odds === null) && (!n || n.estimate === null)) return null;
   const ask = () => openAsk({ title: `${name}: the economic outlook`, entity, parts: [
-    { key: "data", kind: "data", label: "Odds and nowcast", text: `${o?.odds !== null && o ? `Recession odds ${o.odds}% (${o.month}); ${driversText(o)}.` : ""} ${n?.estimate !== null && n ? `Nowcast ${n.quarter}: ${n.estimate}% (range ${n.low} to ${n.high}).` : ""}` }] });
+    { key: "data", kind: "data", label: "Odds and nowcast", text: `${o?.odds !== null && o ? `Recession odds ${o.odds}% (${dayText(o.month)}); ${driversText(o)}.` : ""} ${n?.estimate !== null && n ? `Nowcast ${n.quarter}: ${n.estimate}% (range ${n.low} to ${n.high}).` : ""}` }] });
   return (
     <div className="card" id="outlook">
       <div className="card-head"><h3>Outlook</h3><span><CardAsk onAsk={ask} /> <Link className="small" href={`/outlook?tab=recession&country=${entity}`}>More</Link></span></div>
@@ -328,7 +329,7 @@ export function BriefMostRead() {
   if (!d || (!d.countries?.length && !jumps.length)) return null;
   return (
     <div className="brief-keys">
-      <h3 className="brief-group-head">Most read on Wikipedia{d.day ? `, ${d.day}` : ""}</h3>
+      <h3 className="brief-group-head">Most read on Wikipedia{d.day ? `, ${dayText(d.day)}` : ""}</h3>
       <div className="chips-row small">
         {d.countries.slice(0, 8).map((c) => <Link key={c.entity} href={`/entity/${c.entity}#attention`} className="chip"><Flag id={c.entity} />{c.name} #{c.rank}</Link>)}
       </div>

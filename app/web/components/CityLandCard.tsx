@@ -6,7 +6,7 @@ import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Grid from "@/components/Grid";
 import { openAsk } from "@/lib/ai";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
 import { type CentreDetail, land, linesOption } from "@/lib/land";
 import { LAND_COVER } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
@@ -69,7 +69,7 @@ export default function CityLandCard({ cityId, name }: { cityId: string; name: s
                 <td className="num">{v.toFixed(1)}%</td></tr>)}</tbody></table>
               <p className="small">Tree cover about <b>{c.cover.tree_km2.toFixed(0)} km²</b>: roughly <b>{compact(c.cover.trees_estimate)}</b> trees
                 {c.cover.trees_per_person ? <>, about <b>{c.cover.trees_per_person.toFixed(1)}</b> a person</> : null} (an estimate).</p>
-              <p className="caption">ESA WorldCover {c.cover.year} pictures inside the outline, worked out {c.cover.worked_out.slice(0, 10)}. Tree count: canopy area times 150 trees a hectare.</p>
+              <p className="caption">ESA WorldCover {c.cover.year} pictures inside the outline, worked out {dayText(c.cover.worked_out)}. Tree count: canopy area times 150 trees a hectare.</p>
             </>
           ) : (
             <>

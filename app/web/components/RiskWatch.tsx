@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
+import Fold from "@/components/Fold";
 import { openAsk } from "@/lib/ai";
 import { api, type RiskWatch, type WatchRow } from "@/lib/api";
+import { useEntityNames } from "@/lib/flags";
+import { dayText } from "@/lib/format";
 import { pred } from "@/lib/predictions";
 
 // Transport > Sea (Sea lane watch) and Port pressure (Port watch): where each lane or port stands,
@@ -40,6 +43,7 @@ function NowBar({ r }: { r: WatchRow }) {
 }
 
 function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; onOpen: () => void; logged?: string; onLog: () => void }) {
+  const name = useEntityNames();
   const [label, tone] = r.status ? STATUS[r.status] : ["Too few ships to call", "muted"];
   const unit = r.kind === "port" ? "calls" : "ships";
   const usual = r.basis === "usual" && r.vs_usual != null && r.status !== "normal";
@@ -49,7 +53,7 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
   return (
     <Fragment>
       <tr style={{ cursor: "pointer" }} onClick={onOpen} className={open ? "on" : ""}>
-        <td><b>{r.name}</b>{r.entity_id && r.kind === "port" ? <span className="muted"> {r.entity_id}</span> : null}
+        <td><b>{r.name}</b>{r.entity_id && r.kind === "port" ? <span className="muted"> {name(r.entity_id)}</span> : null}
           {r.kind === "chokepoint" && r.shores?.length ? <div className="muted">{r.shores.join(", ")}</div> : null}</td>
         <td className="nowrap">{r.now_weekly == null ? "" : Math.round(r.now_weekly).toLocaleString()}
           {ref ? <span className="muted"> vs {Math.round(ref).toLocaleString()} ({since})</span> : null}<NowBar r={r} /></td>
@@ -73,7 +77,7 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
               </tbody></table>
               {r.crowd?.length ? <div style={{ marginTop: 6 }}>Crowd, shown beside not mixed in: {r.crowd.map((c) => (
                 <div key={c.key}>{c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.title}</a> : c.title} <b>{pct(c.chance)}</b>
-                  <span className="muted"> ({c.site}{c.closes ? `, closes ${c.closes}` : ""})</span></div>))}</div> : null}
+                  <span className="muted"> ({c.site}{c.closes ? `, closes ${dayText(c.closes)}` : ""})</span></div>))}</div> : null}
             </div>
             <div>
               <b>If it happens</b>
@@ -81,7 +85,7 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
                 <li>{r.impact.text}{r.impact.share != null ? `, about ${Math.round(r.impact.share)}% of a normal month` : ""} <span className="muted">({r.impact.basis})</span></li>
                 {r.impact.lines.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="muted">No past hits here or at places like it yet.</p>}
               <div className="muted">Usually about {Math.round(r.weekly ?? 0).toLocaleString()} {unit} a week.
-                {r.usual_weekly != null && r.vs_usual != null ? ` In the busiest three of the last six years, ${Math.round(r.usual_weekly).toLocaleString()} (${signed(r.vs_usual)}).` : ""} Four weeks to {r.as_of}.</div>
+                {r.usual_weekly != null && r.vs_usual != null ? ` In the busiest three of the last six years, ${Math.round(r.usual_weekly).toLocaleString()} (${signed(r.vs_usual)}).` : ""} Four weeks to {dayText(r.as_of)}.</div>
             </div>
             <div>
               <b>Open</b>
@@ -187,7 +191,7 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
           <span className="muted">{rows.length} of {d.count.toLocaleString()} shown. Click a row for how the chance was worked out.</span>
         </div>) : null}
       {d?.notes.map((n) => <p key={n} className="caption">{n}</p>)}
-      <p className="caption">
+      <Fold head={<span className="small">How the chance and the cost are worked out</span>}><p className="caption">
         Where it stands is the last four full weeks against normal (the same weeks of earlier years, scaled by the eight weeks before). Disrupted is 25% or more below,
         below normal 10%. So that a long shutdown does not come to look normal, {kind === "port" ? "a port at half or less" : "a lane 25% or more below"} the same weeks in the busiest three
         of the six years before is disrupted too.
@@ -196,8 +200,8 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
         {d ? ` (${d.forecast_ports} ports with weather history)` : ""} weighed by how much they mattered before, GDACS storm alerts nearby, Strike watch,
         fighting nearby and CrisisWatch, and how past dips like this one went on. Low is under 20%, medium under 40%. The impact is this place&apos;s own past hits, or
         the middle hit for its kind of place scaled to its size: small under 5% of a normal month lost, moderate under 15%, large under 35%.
-        Log this call puts it in your log (Forecasts); it settles from the weekly figures.{d?.as_of ? ` Weeks to ${d.as_of}.` : ""}
-      </p>
+        Log this call puts it in your log (Forecasts); it settles from the weekly figures.{d?.as_of ? ` Weeks to ${dayText(d.as_of)}.` : ""}
+      </p></Fold>
     </div>
   );
 }

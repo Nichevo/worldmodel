@@ -13,7 +13,7 @@ export const WIDTHS: { id: PageWidth; label: string; hint: string }[] = [
 ];
 
 // Pages read like text: they stay narrow unless you pick a width for them with the button.
-export const READING = new Set(["glossary", "guide", "guide-item", "notes", "research", "learn", "stories-item", "episodes-item"]);
+export const READING = new Set(["glossary", "guide-item", "notes", "research", "learn", "stories-item", "episodes-item"]);
 
 // Addresses that read as one page keep one width: the forecast pages, and the three of Shocks and crises.
 const SAME_PAGE: Record<string, string> = { outlook: "predictions", crowd: "predictions", forecasts: "predictions", episodes: "shocks", crises: "shocks" };

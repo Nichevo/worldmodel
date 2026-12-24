@@ -38,7 +38,7 @@ export default function LatestOn({ entity, name }: { entity: string; name: strin
         <section className="latest">
           <h3 className="brief-group-head">Latest on {name} <span className="muted small">last {d.days} days</span></h3>
           <div className="latest-strip">
-            {d.cards.slice(0, 12).map((c) => <BriefCard key={c.key} card={c} names={names} compact />)}
+            {d.cards.slice(0, 12).map((c) => <BriefCard key={c.key} card={c} names={names} compact about={entity} />)}
           </div>
         </section>
       )}

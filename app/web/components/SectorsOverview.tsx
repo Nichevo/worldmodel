@@ -13,6 +13,7 @@ import { sparkPath } from "@/lib/look";
 import { change, groupVar, priceName, priceUnit, priceValue } from "@/lib/prices";
 import { money } from "@/lib/sectors";
 import { useSettings } from "@/lib/settings";
+import { dayText } from "@/lib/format";
 
 // The Sectors front page: headline figures, this month's prices, world trade by sector
 // group, where New Zealand counts, and every sector as a tile with its own figures.
@@ -41,7 +42,7 @@ function PriceRow({ p, color, open, onOpen }: { p: PriceItem; color: string; ope
   const tag = !places.length ? null : p.id.startsWith("anz_") ? "+ NZ$" : `${places.length} places`;
   return (
     <button className={`sx-price${open ? " open" : ""}`} onClick={() => onOpen(p.id)} aria-expanded={open}
-      title={`${priceName(p.name)}: ${priceValue(p.value)} ${p.unit}, ${p.date}. Ten-year range ${priceValue(p.low10)} to ${priceValue(p.high10)}.`
+      title={`${priceName(p.name)}: ${priceValue(p.value)} ${p.unit}, ${dayText(p.date)}. Ten-year range ${priceValue(p.low10)} to ${priceValue(p.high10)}.`
         + (places.length ? ` Also priced in: ${places.join(", ")}.` : "") + ` Click to ${open ? "fold away" : "see local prices and what each seller gets"}.`}>
       {tag ? (
         <span className="nm two"><span className="t">{priceName(p.name)}</span>
@@ -108,7 +109,7 @@ export default function SectorsOverview({ list, openPrices, openGroup }: {
   const wt = d.heads.world_trade;
   const askBoard = () => openAsk({ title: "Commodity prices this month", page: "/sectors",
     parts: [{ key: "data", kind: "data", label: "Price board", text: d.board.map((g) => `${g.name}:\n` + g.items.map((p) =>
-      `  ${priceName(p.name)} ${priceValue(p.value)} ${p.unit} (${p.date}); a year: ${p.y1 ?? "?"}%; five years: ${p.y5 ?? "?"}%; ten-year range ${priceValue(p.low10)}-${priceValue(p.high10)}`).join("\n")).join("\n") }] });
+      `  ${priceName(p.name)} ${priceValue(p.value)} ${p.unit} (${dayText(p.date)}); a year: ${p.y1 ?? "?"}%; five years: ${p.y5 ?? "?"}%; ten-year range ${priceValue(p.low10)}-${priceValue(p.high10)}`).join("\n")).join("\n") }] });
   const askTrade = () => openAsk({ title: "World goods trade by sector group", page: "/sectors",
     parts: [{ key: "data", kind: "data", label: "Trade by group", text: d.trade_groups.map((g) =>
       `${g.name}: ${money(g.value)} in ${g.year} (${money(g.then)} in ${g.since}); top sellers ${g.top.map((t) => `${t.name} ${t.share}%`).join(", ")}`).join("\n") }] });

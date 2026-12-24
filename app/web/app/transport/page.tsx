@@ -1,5 +1,6 @@
 "use client";
 
+import Fold from "@/components/Fold";
 import Grid from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
 import { useTab } from "@/lib/tab";
@@ -21,7 +22,8 @@ import CongestionView from "@/components/Congestion";
 import BusiestAirports from "@/components/BusiestAirports";
 import { GoodsView } from "@/components/GoodsByPort";
 import ShockExplorer from "@/components/ShockExplorer";
-import { BiggestHits, Patterns, PressureMapWeeks, PressureView } from "@/components/PortPressure";
+import PortHits from "@/components/PortHits";
+import { PressureView } from "@/components/PortPressure";
 import { CausesCard, StrikeWatchView } from "@/components/PortCauses";
 import { RiskWatchCard } from "@/components/RiskWatch";
 import { ChokeBars, HeadStrip, PortMultiples, useKeys } from "@/components/PageLook";
@@ -30,6 +32,7 @@ import { cssVar } from "@/lib/colors";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
+import EntityName from "@/components/EntityName";
 
 // Transport and trade routes: sea (ports, chokepoints, lanes), air, rail and rivers, the
 // networks under it all (undersea cables, pipelines) and accidents. One country's figures are on its own page.
@@ -37,7 +40,7 @@ import { useSettings } from "@/lib/settings";
 type Tab = "sea" | "pressure" | "strikes" | "goods" | "air" | "routes" | "far" | "congestion" | "rivers" | "rail" | "networks" | "whatif" | "accidents";
 const INTRO: Record<Tab, string> = {
   sea: "About 80% of world trade by volume goes by sea, and much of it through a few straits and canals. When one is blocked (the Ever Given in Suez in 2021, Houthi attacks in the Red Sea from late 2023, drought at Panama in 2023) ships take weeks longer and freight costs jump everywhere.",
-  pressure: "How busy each port and strait is against its own normal for that time of year, week by week since 2019 (IMF PortWatch ship calls from satellite tracking). Storms, quakes, strikes and wars show as dips; the backlog is the ships that did not come, and recovery is when calls get back to 90% of normal. PortWatch has no queue or waiting times, so time in port comes from UNCTAD (yearly, by country).",
+  pressure: "How busy each port and strait is against its own normal for that time of year, week by week since 2019 (IMF PortWatch's ship counts from satellite tracking). Storms, quakes, strikes and wars show as dips. Press a port in the list or on the map to see its weeks.",
   strikes: "When port workers' agreements run out, and how likely a strike or lockout is. Port strikes are rarer than storms but cost far more: the 2024 US East and Gulf Coast strike stopped three days of calls at 14 ports, and British Columbia's 13-day strike in 2023 held up about C$10 billion of trade by one business group's estimate. Most come when an agreement has run out and bargaining has stalled, so the end dates give fair warning.",
   goods: "What goes in and out of each port: the kinds of goods and the countries they come from or go to, from national statistics. New Zealand (Stats NZ, monthly, value and tonnes, sea ports and airports), Europe's main ports (Eurostat, quarterly tonnes by type of cargo), the UK's major ports (Department for Transport, yearly), US ports (Census Bureau, monthly, by ship) and Australia's ten biggest ports (BITRE, yearly totals only).",
   air: "Air carries few goods by weight but about a third of world trade by value, and most long trips by people. Passengers and freight by country, and the busiest airports where their figures are stored.",
@@ -51,7 +54,7 @@ const INTRO: Record<Tab, string> = {
   accidents: "Air, sea and rail accidents (from Wikidata; New Zealand's TAIC inquiries where saved) and road deaths per person. Settings > Transport sets how many deaths an accident needs to be listed.",
 };
 const MAP_LAYERS: Record<string, string[]> = {
-  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: ["port_pressure"], strikes: [], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], far: [], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
+  sea: ["shipping_lanes", "chokepoints", "ports"], pressure: [], strikes: [], goods: [], congestion: [], air: ["airports"], routes: ["routes_flown"], far: [], rivers: ["basins", "rivers", "waterways"], rail: ["railways", "rail_freight"], whatif: [],
   networks: ["cables", "cable_landings", "gas_pipelines", "oil_pipelines", "lng_terminals"], accidents: [],
 };
 
@@ -99,6 +102,9 @@ function TransportView() {
   }, []);
   if (error) return <p className="error">{error}</p>;
   if (!p) return <p className="muted">Loading…</p>;
+  // Port pressure's picked port is in the address, so links to one and Back work
+  const place = params.get("place") ?? undefined;
+  const goPlace = (key: string) => { if (key !== place) window.history.pushState(null, "", `/transport?tab=pressure&place=${encodeURIComponent(key)}`); };
   const loaded = (ids: string[]) => ids.filter((i) => p.loaded[i]).length;
   const notLoaded = <p>Nothing stored for this yet. It comes with <code>.\refresh.bat</code> (switches in <Link href="/settings#transport">Settings: Transport</Link>);
     files saved by hand are listed on <Link href="/data">Data status</Link>.</p>;
@@ -118,7 +124,6 @@ function TransportView() {
       <SideTabs page={TRANSPORT_VIEWS} tab={tab} intro={INTRO[tab]}>
       {MAP_LAYERS[tab].length ? (
         <div className="card">
-          {tab === "pressure" ? <PressureMapWeeks /> : null}
           <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false} hideScale layers={MAP_LAYERS[tab]} onPick={() => {}} /></div>
           <p className="caption">{loaded(MAP_LAYERS[tab]) || tab === "rivers" || tab === "networks" || tab === "routes" ? "" : tab === "rail"
               ? "No railway lines are stored yet: run .\\refresh.bat (Settings > Transport > Railways must be ticked). "
@@ -137,7 +142,7 @@ function TransportView() {
           <div className="card"><h3>Busiest ports</h3>
             {p.ports.length ? <table className="small"><thead><tr><th>Port</th><th className="num">Ship calls</th><th className="num">Tonnes in</th><th className="num">Tonnes out</th></tr></thead>
               <tbody>{p.ports.map((r) => (
-                <tr key={r.port_id}><td>{r.name} {r.entity_id ? <Link className="muted" href={`/entity/${r.entity_id}`}>{r.entity_id}</Link> : null}</td>
+                <tr key={r.port_id}><td>{r.name} {r.entity_id ? <Link className="muted" href={`/entity/${r.entity_id}`}><EntityName id={r.entity_id} /></Link> : null}</td>
                   <td className="num">{r.calls.toLocaleString()}</td><td className="num">{r.import_t ? compact(r.import_t) : ""}</td>
                   <td className="num">{r.export_t ? compact(r.export_t) : ""}</td></tr>))}</tbody></table> : notLoaded}
             {p.ports[0] ? <p className="caption">{p.ports[0].year}, estimated from ship tracking (IMF PortWatch).</p> : null}
@@ -148,12 +153,11 @@ function TransportView() {
       ) : null}
       {tab === "pressure" ? (
         <>
+          <PressureView place={place} onPlace={goPlace} />
           {settings.risk_watch ? <RiskWatchCard kind="port" /> : null}
-          <PressureView initial={params.get("place") ?? undefined} />
-          <CausesCard focus={params.get("place")?.startsWith("port:") ? params.get("place")!.slice(5) : undefined} />
-          <BiggestHits />
-          <Patterns />
-          <ShockExplorer groups={["trade"]} area="supply" />
+          <PortHits onPlace={(k) => { goPlace(k); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          <CausesCard focus={place?.startsWith("port:") ? place.slice(5) : undefined} />
+          <div className="card"><Fold head={<h3>Past supply shocks and what they did to freight costs</h3>}><ShockExplorer groups={["trade"]} area="supply" /></Fold></div>
         </>
       ) : null}
       {tab === "congestion" ? <CongestionView part={params.get("part") ?? undefined} airport={params.get("airport") ?? undefined}

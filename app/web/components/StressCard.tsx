@@ -10,6 +10,7 @@ import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { GROUP_COLOUR, partValue, stressApi, stressColour, type StressOne, type StressPastOne } from "@/lib/stress";
+import { textIn } from "@/lib/look";
 
 // "Trouble here": one country card with four views of the same thing, so the country page does not stack three
 // cards that overlap. Now = Stress now (what is happening, part by part); Building up = the pressures over time
@@ -109,7 +110,7 @@ export default function StressCard({ entity, name }: { entity: string; name: str
       {tab === "now" && (!d ? <p className="small muted">Working it out…</p> : !r ? <p className="small muted">Nothing recorded for {name} in the parts the score uses.</p> : (
         <>
           <div className="stress-head">
-            <span className="stress-score" style={{ color: stressColour(r.score) }}>{r.score.toFixed(1)}</span>
+            <span className="stress-score" style={{ color: textIn(stressColour(r.score)) }}>{r.score.toFixed(1)}</span>
             <span className="small">out of 10 · #{r.rank} of {d.of} countries · {r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)} on a week before · {r.known} of {r.of} parts
               {r.together && <span className="stress-flag" title={`${r.jumping.length} parts jumped this week`}>{r.jumping.length} jumping together</span>}</span>
           </div>
@@ -120,7 +121,7 @@ export default function StressCard({ entity, name }: { entity: string; name: str
               const c = r.parts[p.id];
               return (
                 <div key={p.id} className="stress-top-row" title={`${p.about} (${p.source}; ${p.upto})`}>
-                  <span className="small">{p.name}{r.jumping.includes(p.id) && <b style={{ color: "#c92a2a" }}> ↑ this week</b>}</span>
+                  <span className="small">{p.name}{r.jumping.includes(p.id) && <b style={{ color: "var(--bad)" }}> ↑ this week</b>}</span>
                   <span className="stress-bar"><span style={{ width: `${(c?.score ?? 0) * 10}%`, background: GROUP_COLOUR[p.group] ?? "#999" }} /></span>
                   <span className="small muted">{partValue(p.id, c?.value ?? null, c?.shown)} · +{(c?.points ?? 0).toFixed(2)} points</span>
                 </div>);
@@ -129,8 +130,7 @@ export default function StressCard({ entity, name }: { entity: string; name: str
           <button className="link small" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${d.parts.length} parts, sources and dates ▸`}</button>
           {all && <Breakdown r={r} w={d} name={name} />}
           <div style={{ marginTop: 8 }}><div className="small muted">Last {r.weeks.length} weeks</div><ScoreStrip v={r.weeks} labels={d.week_ends} height={30} /></div>
-          <p className="small muted" style={{ marginTop: 6 }}>Our own score of what is happening now: {d.parts.length} parts in {d.groups.length} groups, each on a 0-10 scale and weighted
-            (contract stress_now.yaml). A rough signal to look closer, not a forecast; see Ahead for chances.</p>
+          <p className="small muted" style={{ marginTop: 6 }}>Our own score of what is happening now: {d.parts.length} parts in {d.groups.length} groups, each on a 0 to 10 scale and weighted. A rough signal to look closer, not a forecast; see Ahead for chances.</p>
         </>))}
       {tab === "building" && pressuresOn && <PressuresBody entity={entity} compact />}
       {tab === "ahead" && <Ahead entity={entity} name={name} />}

@@ -8,6 +8,7 @@ import { api, type AdvisoryCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 import { mapLayersHref } from "@/lib/workspace";
+import { dayText } from "@/lib/format";
 
 // Four governments' travel advice for one country side by side, on one 1-4 scale, with each
 // register's own words, the day it was last changed and the level changes saved since.
@@ -41,7 +42,7 @@ export default function AdvisoriesCard({ entity, name }: { entity: string; name:
         {d && any && <CardAsk onAsk={() => openAsk({ title: `Travel advice: ${name}`, entity, parts: [{ key: "advisories", kind: "notes",
           label: "Travel advice from four governments (1 normal precautions to 4 do not travel)",
           text: REGISTER_IDS.filter((k) => rows[k]).map((k) => `${regs.get(k)?.name ?? k}: level ${rows[k]!.level} (${rows[k]!.words ?? ""})${rows[k]!.parts ? ", higher in some areas" : ""}, updated ${rows[k]!.updated ?? "?"}`).join("\n")
-            + (d.changes.length ? `\nChanges: ${d.changes.map((c) => `${c.date} ${name_(c.register)} ${c.from} to ${c.to}`).join("; ")}` : "") }] })} />}
+            + (d.changes.length ? `\nChanges: ${d.changes.map((c) => `${dayText(c.date)} ${name_(c.register)} ${c.from} to ${c.to}`).join("; ")}` : "") }] })} />}
         <Link href={mapLayersHref("Á")} className="small">World map →</Link>
       </div>
       {!d && <p className="small muted">Loading…</p>}
@@ -59,7 +60,7 @@ export default function AdvisoriesCard({ entity, name }: { entity: string; name:
                     {r.level ? `${r.level} · ${ADV_LEVEL[r.level]}` : ADV_LEVEL[0]}</div>
                   {r.words && r.words.toLowerCase() !== ADV_LEVEL[r.level]?.toLowerCase() && <div className="small">“{r.words}”</div>}
                   {r.parts && <div className="small" style={{ color: ADV_COLOUR[3] }}>Higher levels apply in some areas</div>}
-                  <div className="small muted">{r.updated ? `Changed ${r.updated}` : ""}{r.url && <>{r.updated ? " · " : ""}<a href={r.url} target="_blank" rel="noreferrer">Their page</a></>}</div>
+                  <div className="small muted">{r.updated ? `Changed ${dayText(r.updated)}` : ""}{r.url && <>{r.updated ? " · " : ""}<a href={r.url} target="_blank" rel="noreferrer">Their page</a></>}</div>
                 </> : <div className="small muted">{reg?.error ? "Could not be read this time" : "No advice for this place"}</div>}
               </div>
             );
@@ -71,7 +72,7 @@ export default function AdvisoriesCard({ entity, name }: { entity: string; name:
           <summary>Level changes saved ({d.changes.length})</summary>
           <ul>
             {d.changes.map((c, i) => (
-              <li key={i}>{c.date}: {name_(c.register)} {c.from ?? "?"} → <b style={{ color: ADV_COLOUR[c.to] }}>{c.to} {ADV_LEVEL[c.to]?.toLowerCase()}</b>
+              <li key={i}>{dayText(c.date)}: {name_(c.register)} {c.from ?? "?"} → <b style={{ color: ADV_COLOUR[c.to] }}>{c.to} {ADV_LEVEL[c.to]?.toLowerCase()}</b>
                 {c.url && <> · <a href={c.url} target="_blank" rel="noreferrer">page</a></>}</li>
             ))}
           </ul>

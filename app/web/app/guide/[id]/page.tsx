@@ -11,6 +11,7 @@ import { HOW_CLASS, ago, bytes, seconds } from "@/lib/guide";
 import { useHash } from "@/lib/follow";
 import { useTab } from "@/lib/tab";
 import { useTabName } from "@/lib/tabname";
+import { dayText } from "@/lib/format";
 
 type Tab = "about" | "how" | "sends" | "keep" | "history";
 const TABS: { id: Tab; label: string }[] = [{ id: "about", label: "About and API" }, { id: "how", label: "How it works" }, { id: "sends", label: "What it sends" },
@@ -274,7 +275,7 @@ function History({ g }: { g: GuideSource }) {
           <tbody>
             {g.vintages.map((v) => (
               <tr key={v.vintage}>
-                <td className="nowrap">{v.retrieved_at.slice(0, 10)}<div className="small muted">{ago(v.retrieved_at)}</div></td>
+                <td className="nowrap">{dayText(v.retrieved_at)}<div className="small muted">{ago(v.retrieved_at)}</div></td>
                 <td>{v.release}</td><td className="num">{Number(v.rows).toLocaleString("en")}</td>
                 <td className="small muted" style={{ wordBreak: "break-all" }}>{v.origin.slice(0, 300)}</td>
               </tr>

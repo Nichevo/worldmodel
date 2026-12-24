@@ -10,6 +10,7 @@ import { Guarded } from "@/components/Grid";
 import { SettingRow } from "@/components/SettingsLayout";
 import type { Settings } from "@/lib/api";
 import { gb, type Growth, projectAction, projectGrowth, projectList, projectNext, type KindInfo } from "@/lib/projects";
+import { dayText } from "@/lib/format";
 
 // The size rules as the contract has them (world; the key countries and New Zealand keep their ratio to it).
 const RULES: Record<string, [number | null, number | null, number | null]> = {
@@ -97,7 +98,7 @@ export default function ProjectsBoard({ s, save }: { s: Settings; save: (p: Part
         {next.next.length > 0 && <> Next up: {next.next.map((n) => `${n.name}${n.country ? ` (${n.country})` : ""}`).join(", ")}.</>}</p>}
       {growth && growth.last_added.length > 0 && <details className="small"><summary>The last {growth.last_added.length} added</summary>
         <table className="summary-table small"><tbody>{growth.last_added.map((p) => (
-          <tr key={p.id}><td>{p.added.slice(0, 10)}</td><td><Link href={`/spotting?tab=projects&project=${p.id}`}>{p.name}</Link></td>
+          <tr key={p.id}><td>{dayText(p.added)}</td><td><Link href={`/spotting?tab=projects&project=${p.id}`}>{p.name}</Link></td>
             <td>{kinds[p.kind]?.one ?? p.kind}</td><td>{p.country ?? ""}</td><td>{p.by === "you" ? "by you" : ""}</td>
             <td><button className="link" title="Taken off the list and never added again; its pictures stay in its folder" onClick={() => projectAction(p.id, "remove").then(load).catch(() => undefined)}>Remove</button></td></tr>))}</tbody></table>
       </details>}

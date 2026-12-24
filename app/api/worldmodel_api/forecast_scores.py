@@ -979,6 +979,33 @@ class Scores:
             return {"build": self.build, "ready": sorted(self.done), "working_on": self.working, "queued": list(self.queue),
                     "failed": dict(self.failed)}
 
+    def league(self) -> list[dict]:
+        """Each kind of forecast on one line, from the parts worked out so far: how many measures it has, how many beat
+        the better plain guess, and the skill and range over them all (each measure counts by its number of checks)."""
+        with self.lock:
+            self._sync()
+            done = {p: d.get("result") for p, d in self.done.items() if p != "live"}
+            waiting = {p.split(":")[0] for p in [*self.queue, self.working or ""] if p}
+            failed = {p.split(":")[0] for p in self.failed}
+        by: dict[str, list[dict]] = {p: [] for p in dict.fromkeys(p.split(":")[0] for p in PARTS_DEFAULT) if p != "live"}
+        for part, res in done.items():
+            fam = part.split(":")[0]
+            tables = [res] if (res or {}).get("pooled") else [t for t in (res or {}).values() if isinstance(t, dict) and t.get("pooled")]
+            for t in tables:  # the nearest horizon, over every country
+                row = next((r for r in t["pooled"] if r.get("group") == "all"), t["pooled"][0])
+                by.setdefault(fam, []).append({"label": t.get("label"), **{k: row.get(k) for k in ("h", "n", "skill", "cover", "events")}})
+        out = []
+        for fam, ms in by.items():
+            def over(key: str) -> float | None:
+                got = [m for m in ms if m[key] is not None and m["n"]]
+                return _r(sum(m[key] * m["n"] for m in got) / sum(m["n"] for m in got)) if got else None  # noqa: B023 - called at once
+            judged = [m for m in ms if m["skill"] is not None]
+            out.append({"family": fam, "odds": fam in ODDS, "measures": len(ms), "better": sum(1 for m in judged if m["skill"] > 0.02),
+                        "worse": sum(1 for m in judged if m["skill"] < -0.02), "judged": len(judged), "n": sum(m["n"] or 0 for m in ms),
+                        "h": ms[0]["h"] if ms else None, "unit": HORIZON_UNIT.get(fam), "skill": over("skill"), "cover": over("cover"),
+                        "state": "ready" if ms else "working" if fam in waiting else "failed" if fam in failed else "none"})
+        return sorted(out, key=lambda r: (r["skill"] is None, -(r["skill"] or 0)))
+
     def _start(self) -> None:
         if (self.queue or self.wide_queued != self.build) and not (self.thread and self.thread.is_alive()):
             self.thread = threading.Thread(target=self._run, name="forecast-scores", daemon=True)

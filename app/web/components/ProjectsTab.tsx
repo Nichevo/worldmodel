@@ -19,9 +19,10 @@ import {
   projectFile, projectList, type ProjectList, projectLog, type ProjectRow, STAGE_COLOUR, type StageId, thenNowHref,
 } from "@/lib/projects";
 import { tilesFor } from "@/lib/thennow";
+import { timeText, dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
-const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
+const when = (iso: string | null | undefined) => (iso ? timeText(iso) : "–");
 const pct = (v: number | null | undefined) => (v == null ? "–" : `${Math.round(v * 100)}%`);
 
 // ----------------------------------------------------------------------------- filters
@@ -192,12 +193,12 @@ function ProjectCard({ id, list, onChanged, onClose }: { id: string; list: Proje
       <h4>Bare or built ground over time</h4>
       <WorkedChart p={p} />
       <h4>Stages</h4>
-      <ul className="small">{p.stages.map((s, i) => <li key={i}><b>{list.stages.find((x) => x.id === s.stage)?.label}</b> {s.day}: {s.why}</li>)}
-        {(p.undone ?? []).map((s, i) => <li key={`u${i}`} className="muted">{list.stages.find((x) => x.id === s.stage)?.label} of {s.day} undone by your answer on {s.undone}</li>)}</ul>
+      <ul className="small">{p.stages.map((s, i) => <li key={i}><b>{list.stages.find((x) => x.id === s.stage)?.label}</b> {dayText(s.day)}: {s.why}</li>)}
+        {(p.undone ?? []).map((s, i) => <li key={`u${i}`} className="muted">{list.stages.find((x) => x.id === s.stage)?.label} of {dayText(s.day)} undone by your answer on {s.undone}</li>)}</ul>
       <h4>Checks ({p.checks ?? 0})</h4>
       {!p.checks_kept.length ? <p className="small muted">{p.life === "history" ? "No checks kept." : `First check ${when(p.next)}.`}</p> : (
         <div className="scroll"><table className="summary-table small"><thead><tr><th>Day</th><th>Picture of</th><th>What it saw</th><th></th></tr></thead>
-          <tbody>{p.checks_kept.map((c) => <tr key={c.day}><td>{c.day}</td><td>{c.picture_day ?? (c.cloudy ? "cloudy" : "–")}</td><td>{c.summary}</td>
+          <tbody>{p.checks_kept.map((c) => <tr key={c.day}><td>{dayText(c.day)}</td><td>{c.picture_day ?? (c.cloudy ? "cloudy" : "–")}</td><td>{c.summary}</td>
             <td><a href={projectCheckFile(p.id, c.day, "report.html")} target="_blank" rel="noreferrer">Report</a></td></tr>)}</tbody></table></div>)}
       {p.error && <p className="small error">Last check failed: {p.error}</p>}
       <div className="chips-row small" style={{ marginTop: 8, flexWrap: "wrap" }}>
@@ -260,7 +261,7 @@ function LogCard({ log, onChanged }: { log: CollectionLog; onChanged: () => void
         {log.due_now ? `${log.due_now} due, checked two at a time each round. ` : "Nothing due. "}
         <QuietRoundWords r={log.round} what="Check rounds" />
         {log.next ? `Next check ${when(log.next)}. ` : ""}
-        {log.ramp_end && log.started ? `Started ${log.started.slice(0, 10)}; the slow start ends ${log.ramp_end}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
+        {log.ramp_end && log.started ? `Started ${dayText(log.started)}; the slow start ends ${dayText(log.ramp_end)}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
         {log.may_add_now ? `${log.may_add_now} more may be added now (a few each 15 minutes). `
           : log.on && !log.paused && log.next_add && log.waiting_to_add ? `Next added ${when(log.next_add)} (a few a day under the slow start). ` : ""}
         {log.waiting_to_add != null ? `${log.waiting_to_add.toLocaleString()} listed projects wait their turn. ` : ""}
@@ -331,7 +332,9 @@ export default function ProjectsTab() {
   // the map follows the filters (unless "in view" is the filter)
   useEffect(() => {
     if (!map || f.view || !shown.length) return;
-    const b = shown.reduce((a, r) => [Math.min(a[0], r.lon), Math.min(a[1], r.lat), Math.max(a[2], r.lon), Math.max(a[3], r.lat)], [180, 90, -180, -90]);
+    const lons = shown.map((r) => r.lon), wide = Math.max(...lons) - Math.min(...lons) > 180;
+    const xs = wide ? lons.map((x) => (x < -30 ? x + 360 : x)) : lons, ys = shown.map((r) => r.lat); // projects all round the world: the Pacific in the middle
+    const b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     map.fitBounds([[b[0] - 0.2, b[1] - 0.2], [b[2] + 0.2, b[3] + 0.2]], { padding: 40, maxZoom: 10, duration: 500 });
   }, [map, f.q, f.where, f.kind, f.stage, f.life, f.started, f.size, f.moved, f.sharp, f.source, list != null]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -412,7 +415,7 @@ export default function ProjectsTab() {
                 <td><span style={{ color: STAGE_COLOUR[r.stage] }}>●</span> {list?.stages.find((x) => x.id === r.stage)?.label}</td>
                 <td>{LIFE_LABEL[r.life]}{r.end && r.end !== "finished" ? ` (${list?.ends[r.end] ?? r.end})` : ""}</td>
                 <td>{r.start_sharp ? "start" : ""}{r.start_sharp && r.end_sharp ? " + " : ""}{r.end_sharp ? "end" : ""}{!r.start_sharp && !r.end_sharp ? <span className="muted">–</span> : ""}</td>
-                <td>{r.added.slice(0, 10)}{r.by === "you" ? " (you)" : ""}</td>
+                <td>{dayText(r.added)}{r.by === "you" ? " (you)" : ""}</td>
                 <td>{r.life === "history" ? <span className="muted">–</span> : when(r.next)}</td>
               </tr>))}</tbody>
           </table></div>)}

@@ -34,7 +34,7 @@ refineries:
   - {name: Shandong small refiners (teapots), c: CHN, lat: 37.45, lon: 118.50, kbd: 3500, kind: cracking, status: running,
      note: "About 40 independent refineries around Dongying; the main buyers of sanctioned Iranian and Venezuelan crude, often labelled as bitumen blend."}
   - {name: Jurong Island (ExxonMobil), c: SGP, lat: 1.26, lon: 103.69, kbd: 592, kind: cracking, status: running, note: "A big supplier of New Zealand's fuel."}
-  - {name: Bukom (Shell, now Chandra Asri), c: SGP, lat: 1.23, lon: 103.77, kbd: 237, kind: cracking, status: running}
+  - {name: "Bukom (Shell, now Chandra Asri)", c: SGP, lat: 1.23, lon: 103.77, kbd: 237, kind: cracking, status: running}
   - {name: Pengerang (Petronas), c: MYS, lat: 1.37, lon: 104.13, kbd: 300, kind: cracking, status: running}
   - {name: Cilacap (Pertamina), c: IDN, lat: -7.70, lon: 109.00, kbd: 348, kind: cracking, status: running}
   - {name: Balikpapan (Pertamina), c: IDN, lat: -1.25, lon: 116.82, kbd: 360, kind: cracking, status: running}

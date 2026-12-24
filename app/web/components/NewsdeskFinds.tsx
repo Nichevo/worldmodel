@@ -15,6 +15,7 @@ import { api, type NewsdeskComing, type NewsdeskComingItem, type NewsdeskHighlig
 import { openAsk } from "@/lib/ai";
 import { whenText } from "@/lib/bigevents";
 import { useSettings } from "@/lib/settings";
+import { dayText } from "@/lib/format";
 
 export const FIND_COLOUR: Record<NewsdeskHighlight["kind"], string> = {
   signs: "#b7791f", blind: "#b42318", campaign: "#6b3fd1", link: "#0b7a75", under: "#1d2bd8", first: "#1a7f37" };
@@ -24,8 +25,8 @@ const ALERT_KIND = { jump: "Jumped", worse: "Turning worse", due: "Due soon" } a
 
 const out = (href: string | null, text: string) => href ? <a href={href} target="_blank" rel="noreferrer">{text}</a> : <>{text}</>;
 
-function dayText(i: NewsdeskComingItem): string {
-  const f = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+function itemDay(i: NewsdeskComingItem): string {
+  const f = (d: string) => dayText(d, { year: false });
   return `${i.approx ? "about " : ""}${f(i.day)}${i.day_to && i.day_to !== i.day ? ` to ${f(i.day_to)}` : ""}`;
 }
 
@@ -42,7 +43,7 @@ function ComingRows({ items, entity }: { items: NewsdeskComingItem[]; entity?: s
   return (
     <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
       {items.map((i, k) => (
-        <li key={k}><b>{dayText(i)}</b> <span className="chip small">{COMING_KIND[i.kind]}</span> {out(i.link, i.what)}
+        <li key={k}><b>{itemDay(i)}</b> <span className="chip small">{COMING_KIND[i.kind]}</span> {out(i.link, i.what)}
           {i.by && <span className="muted"> · {i.by}</span>}
           {i.outlets ? <span className="muted"> · {i.outlets} outlet{i.outlets === 1 ? "" : "s"}</span> : null}
           {i.countries.filter((c) => c !== entity).slice(0, 4).map((c) => <Link key={c} href={`/entity/${c}`} className="chip small" style={{ marginLeft: 4 }}>{c}</Link>)}
@@ -85,7 +86,7 @@ export default function NewsdeskFinds({ entity, name }: { entity?: string; name?
         <CardAsk onAsk={() => openAsk({ title: entity ? `From the news desk: ${name ?? entity}` : title, entity, parts: [
           { key: "finds", kind: "notes", label: "Newsdesk's finds (its own checks of the news)", text: finds.map((f) => `${f.name}: ${f.what}`).join("\n") || "none" },
           { key: "alerts", kind: "notes", label: "Alerts on watched storylines", text: alerts.map((a) => `${a.title}: ${a.what}`).join("\n") || "none" },
-          { key: "coming", kind: "notes", label: "Coming up, named in the news", text: coming.map((i) => `${i.day} ${COMING_KIND[i.kind]}: ${i.what}`).join("\n") || "none" },
+          { key: "coming", kind: "notes", label: "Coming up, named in the news", text: coming.map((i) => `${dayText(i.day)} ${COMING_KIND[i.kind]}: ${i.what}`).join("\n") || "none" },
           { key: "people", kind: "notes", label: "People and organisations most in the news", text: people.map((p) => `${p.name}${p.who ? ` (${p.who})` : ""}: ${p.articles ?? 0} articles`).join("\n") || "none" }] })} />
         {home && <a href={`${home}/worth`} className="small" target="_blank" rel="noreferrer">Open in Newsdesk →</a>}
       </div>

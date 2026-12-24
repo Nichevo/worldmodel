@@ -11,6 +11,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import { PressuresBody } from "@/components/wars/PressuresCard";
 import { openAsk } from "@/lib/ai";
 import { pressuresApi, scoreColor, times, type CheckRow, type PressureCheck, type PressureMap, type PressuresMeta } from "@/lib/pressures";
+import { dayText } from "@/lib/format";
 
 // Wars > What comes before fighting: a map of any pressure (or how many are high) in a month, with fighting; the
 // league table of what came before fighting (each pressure's fighting after its high months against the same
@@ -73,7 +74,7 @@ export default function Pressures() {
       <div className="card">
         <div className="card-head">
           <h3>{label}, {map?.month ?? meta.latest}</h3>
-          <CardAsk onAsk={() => openAsk({ title: `${label}, ${map?.month}`, parts: [{ key: "data", kind: "data", label: "Countries on the map",
+          <CardAsk onAsk={() => openAsk({ title: `${label}, ${dayText(map?.month)}`, parts: [{ key: "data", kind: "data", label: "Countries on the map",
             text: (map?.rows ?? []).slice().sort((a, b) => b.value - a.value).slice(0, 40).map((r) => `${r.name}: ${r.value} (${r.shown}); deaths 3 months ${r.deaths3}`).join("\n") }] })} />
         </div>
         <div className="chips-row small" style={{ gap: 8 }}>

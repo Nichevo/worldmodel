@@ -7,6 +7,7 @@ Each kind reads one place in the warehouse:
 * refugees: UNHCR refugees by the country they fled (refugees_by_origin, origin=<country>);
 * tourists: arrivals by home country, where a tourism source gives them (any arrivals series with origin=);
 * arms: SIPRI's arms register (table arms_deals), trend-indicator value delivered in the five years to the year;
+* goods: goods trade by partner (CEPII BACI, HS chapters tgx_/tgm_ with partner=; each country's biggest partners);
 * power: electricity traded with each neighbour (elec_imports_gwh / elec_exports_gwh, origin=<partner>; Europe);
 * nz_trade: New Zealand's goods trade by partner country (table port_goods, Stats NZ; NZ only);
 * sanctions: people and firms listed, by who lists them and the country they are linked to (sanction_counts).
@@ -29,6 +30,8 @@ KINDS: dict[str, dict] = {
                  "unit": "people", "source": "UNHCR"},
     "tourists": {"name": "Tourists", "in": "Visitors arriving, by home country", "out": "Visitors from here, by country visited",
                  "unit": "arrivals", "source": "tourism sources (only countries that give home countries)"},
+    "goods": {"name": "Goods trade", "in": "Goods imported, by partner", "out": "Goods exported, by partner",
+              "unit": "US$", "source": "CEPII BACI (each country's biggest partners)"},
     "arms": {"name": "Arms deliveries", "in": "Major arms bought, by seller (5 years to the year)", "out": "Major arms sold, by buyer (5 years to the year)",
              "unit": "TIV millions", "source": "SIPRI arms transfers (trend-indicator value: capability, not price)"},
     "power": {"name": "Electricity trade", "in": "Electricity imported, by partner", "out": "Electricity exported, by partner",
@@ -97,6 +100,19 @@ def _arms(q: Rows, entity: str, direction: str, year: int | None) -> tuple[list[
     return years, y, {r["p"]: float(r["v"]) for r in got if r["p"] and r["p"] != entity and r["v"]}
 
 
+def _goods(q: Rows, entity: str, direction: str, year: int | None) -> tuple[list[int], int | None, dict[str, float]]:
+    base = """FROM series WHERE entity_id = ? AND indicator_id LIKE ? AND breakdown LIKE 'partner=%' AND freq = 'A'
+        AND variant = 'central' AND isfinite(value)"""
+    args = [entity, "tgm\\_%" if direction == "in" else "tgx\\_%"]
+    base = base.replace("LIKE ?", "LIKE ? ESCAPE '\\'")
+    years = [r["y"] for r in _safe(q, f"SELECT DISTINCT year(period_start) AS y {base} ORDER BY 1", args)]
+    if not years:
+        return [], None, {}
+    y = year if year in years else years[-1]
+    got = _safe(q, f"SELECT substr(breakdown, 9) AS p, sum(value) AS v {base} AND year(period_start) = ? GROUP BY 1", [*args, y])
+    return years, y, {r["p"]: float(r["v"]) for r in got if r["p"] and r["p"] != entity and r["v"]}
+
+
 def _nz_trade(q: Rows, entity: str, direction: str, year: int | None) -> tuple[list[int], int | None, dict[str, float]]:
     if entity != "NZL":
         return [], None, {}
@@ -131,6 +147,8 @@ def values(q: Rows, kind: str, entity: str, direction: str, year: int | None = N
         return _power(q, entity, direction, year)
     if kind == "arms":
         return _arms(q, entity, direction, year)
+    if kind == "goods":
+        return _goods(q, entity, direction, year)
     if kind == "nz_trade":
         return _nz_trade(q, entity, direction, year)
     if kind == "sanctions":

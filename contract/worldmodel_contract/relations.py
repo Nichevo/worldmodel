@@ -187,6 +187,28 @@ _REASONS = {
 }
 
 
+# Different sources' measures of one thing, or an index and its own parts: they move together because they count the same.
+_KIN: tuple[tuple[str, re.Pattern], ...] = tuple((why, re.compile(rx)) for why, rx in (
+    ("length of life and deaths, seen from two sides", r"life_expectancy|^cdr$|^deaths(_|$)|^hdi$|^hale|adult_mortality"),
+    ("two measures of prices", r"inflation|deflator|^cpi|real_interest_rate"),
+    ("two measures of what a currency is worth", r"exchange_rate|_eer_|^bis_eer|ppp_conversion|_lcu$|rent_prices|^gdp_usd$|^gdp_per_capita_usd$|^gni_per_capita_usd$"),
+    ("two measures of house prices", r"house_price|price_to_income|price_to_rent"),
+    ("two measures of government debt", r"govt?_debt|government_debt"),
+    ("two measures of income per person", r"^(gdp|gni)_per_(capita|worker|person)"),
+    ("two counts of the same people", r"^pop_(total|male|female|density)$|^(urban|rural)_population$"),
+    ("two measures of forest", r"forest"),
+    ("two measures of oil production", r"oil_production"),
+    ("an index and one of its parts", r"^gender_inequality_index$|^women_in_parliament$|^maternal_mortality$|^adolescent_fertility$"),
+))
+
+
+def _kin(x: str, y: str) -> str | None:
+    for why, rx in _KIN:
+        if rx.search(x) and rx.search(y) and (not why.startswith("an index") or "gender_inequality_index" in (x, y)):
+            return why
+    return None
+
+
 def built_from(x: str, x_name: str, y: str, y_name: str, ratios: dict[str, tuple[str, str]] | None = None) -> str | None:
     """Why the pair x, y is one figure made from the other (a short phrase), or None.
 
@@ -211,7 +233,7 @@ def built_from(x: str, x_name: str, y: str, y_name: str, ratios: dict[str, tuple
         num_den = (ratios or {}).get(a)
         if num_den and b in num_den:
             return "a ratio and what it is made from"
-    return None
+    return _kin(x, y)
 
 
 # ----------------------------------------------------------------------------- p-values (no scipy)

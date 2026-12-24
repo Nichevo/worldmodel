@@ -9,7 +9,8 @@ import AskButton from "@/components/AskButton";
 import PlaceHistory from "@/components/PlaceHistory";
 import { get, getWithin, type CityDetail, type CityDistances } from "@/lib/api";
 import { placeForecast, type PlaceForecast } from "@/lib/weather";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
+import { backIn } from "@/lib/pressure";
 import { ROUTE_DOMESTIC, ROUTE_INTL } from "@/lib/routes";
 import { useRouter } from "next/navigation";
 import { eventHref, openEvent } from "@/lib/bigevents";
@@ -81,7 +82,7 @@ function WeekLine({ weeks, bands = [], spans = [], label }: { weeks: Week[]; ban
   return (
     <svg className="mc-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
       {bands.map((b) => { const i = idx.get(b.week); return i === undefined ? null
-        : <rect key={b.week} x={x(i) - step / 2} y={0} width={step} height={H} fill={BAND_COLOUR[b.cause] ?? "var(--muted)"} opacity={0.22}><title>{b.week}: {b.cause}</title></rect>; })}
+        : <rect key={b.week} x={x(i) - step / 2} y={0} width={step} height={H} fill={BAND_COLOUR[b.cause] ?? "var(--muted)"} opacity={0.22}><title>{dayText(b.week)}: {b.cause}</title></rect>; })}
       {spans.map((s) => { const [a, w] = spanX(s); return <rect key={s.start + s.title} x={a} y={0} width={w} height={H} fill="var(--div-neg-3)" opacity={0.15}><title>{s.title}</title></rect>; })}
       {normal && <path d={normal} fill="none" stroke="var(--muted)" strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
       <path d={path} fill="none" stroke="var(--series-1)" strokeWidth={1.7} vectorEffect="non-scaling-stroke" />
@@ -183,15 +184,15 @@ function PortBody({ c, layer, p, at }: { c: PortCardData; layer: string; p: Reco
             <tr key={`${d.ship}${i}`}><td>{d.ship ?? "?"}</td>
               <td className="n">{d.at ? new Date(d.at * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "–"}</td>
               <td className={`n ${(d.late_h ?? 0) > 2 ? "down" : ""}`}>{typeof d.late_h === "number" ? (d.late_h > 2 ? `+${Math.round(d.late_h)} h` : "on time") : ""}</td>
-              <td className="muted">{d.from ? `from ${d.from}` : ""}</td></tr>))}</tbody></table>
+              <td className="muted">{d.from ? `from ${dayText(d.from)}` : ""}</td></tr>))}</tbody></table>
         </Fold>
       )}
       {c.strike && (
         <Fold title="Strike watch" side={c.strike.union ?? c.strike.name} open={c.strike.level !== "low"}>
-          <p className="small" style={{ margin: "2px 0" }}>{c.strike.status ?? "Agreement"}{c.strike.end ? `, ends ${c.strike.end}` : ", end date not known"}.
+          <p className="small" style={{ margin: "2px 0" }}>{c.strike.status ?? "Agreement"}{c.strike.end ? `, ends ${dayText(c.strike.end)}` : ", end date not known"}.
             {" "}Rule-of-thumb chance of a strike before then: <span className={`mc-badge ${c.strike.level === "low" ? "plain" : "bad"}`}>{c.strike.level}, {Math.round(c.strike.chance * 100)}%</span></p>
           {c.strike.call && <p className="mc-call small"><b>{c.strike.call.chance != null ? `${Math.round(c.strike.call.chance * 100)}%` : "?"}</b>
-            <span>Logged call: {c.strike.call.question} Due {c.strike.call.due}.</span></p>}
+            <span>Logged call: {c.strike.call.question} Due {dayText(c.strike.call.due)}.</span></p>}
         </Fold>
       )}
       {c.links.length > 0 && (
@@ -199,7 +200,7 @@ function PortBody({ c, layer, p, at }: { c: PortCardData; layer: string; p: Reco
           <p className="small" style={{ margin: "2px 0" }}>{c.links.map((l) => `${l.name}${l.share != null ? ` ${l.share}%` : ""}${l.days != null ? ` (${l.days} days)` : ""}`).join(", ")}</p>
         </Fold>
       )}
-      {c.biggest && <p className="small" style={{ margin: "3px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {c.biggest.start.slice(0, 7)}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst{c.biggest.recover_days != null ? `, back in ${c.biggest.recover_days} days` : ", not back yet"}</p>}
+      {c.biggest && <p className="small" style={{ margin: "3px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {dayText(c.biggest.start.slice(0, 7))}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst; back in: {backIn({ start_date: c.biggest.start, recover_days: c.biggest.recover_days ?? null })}</p>}
       {c.limits && (c.limits.max_len || c.limits.max_draft || c.limits.depth) && (
         <p className="small muted" style={{ margin: "2px 0" }}>Biggest ship it takes: {[c.limits.max_len && `${n0(c.limits.max_len)} m long`, c.limits.max_draft && `${c.limits.max_draft} m draught`].filter(Boolean).join(", ") || "not listed"}
           {c.limits.depth ? `; channel ${c.limits.depth} m` : ""} (World Port Index)</p>)}
@@ -222,8 +223,8 @@ function portText(c: PortCardData): string {
   if (typeof c.now.value === "number") out.push(`Ships last week ${c.now.value}, normal ${c.now.normal ?? "?"}, last four weeks ${pct(c.now.vs_normal)} against normal`);
   if (c.live) out.push(`Arrived on time ${c.live.on_time_pct ?? "?"}% of ${c.live.arrivals ?? 0}; median time in port ${days(c.live.stay_median_h)}; ${c.live.due_count} ships due in 48 hours`);
   if (c.goods) out.push(`Goods: ${c.goods.goods.map((g) => `${g.name} ${compact(g.size)}`).join(", ")}`);
-  if (c.strike) out.push(`Strike watch: ${c.strike.name}, ends ${c.strike.end ?? "?"}, chance ${Math.round(c.strike.chance * 100)}%`);
-  if (c.biggest) out.push(`Biggest hit: ${c.biggest.title} ${c.biggest.start} ${c.biggest.worst_pct}%`);
+  if (c.strike) out.push(`Strike watch: ${c.strike.name}, ends ${dayText(c.strike.end) || "?"}, chance ${Math.round(c.strike.chance * 100)}%`);
+  if (c.biggest) out.push(`Biggest hit: ${c.biggest.title} ${dayText(c.biggest.start)} ${c.biggest.worst_pct}%`);
   return out.join("\n");
 }
 
@@ -237,7 +238,7 @@ export function ChokepointCard({ id, name, onCountries }: { id: string; name: st
   const n = c.now;
   return (
     <div className="mc">
-      <div className="mc-head"><span className="muted small">{n.as_of ? `30 days to ${n.as_of}, against the same days a year before` : "No daily figures stored yet"}</span>
+      <div className="mc-head"><span className="muted small">{n.as_of ? `30 days to ${dayText(n.as_of)}, against the same days a year before` : "No daily figures stored yet"}</span>
         <Badge v={n.change} label="on a year before" /></div>
       {n.now != null && (
         <div className="mc-tiles">
@@ -255,7 +256,7 @@ export function ChokepointCard({ id, name, onCountries }: { id: string; name: st
             <tr key={k.kind}><td>{k.name}</td><td className="n">{k.now?.toFixed(1) ?? "–"}</td><td className="n muted">{k.was?.toFixed(1) ?? "–"}</td>
               <td className={`n ${tone(k.change)}`}>{pct(k.change)}</td></tr>))}</tbody></table>
       )}
-      {c.biggest && <p className="small" style={{ margin: "4px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {c.biggest.start.slice(0, 7)}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst{c.biggest.recover_days != null ? `, back in ${c.biggest.recover_days} days` : ", not back yet"}</p>}
+      {c.biggest && <p className="small" style={{ margin: "4px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {dayText(c.biggest.start.slice(0, 7))}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst; back in: {backIn({ start_date: c.biggest.start, recover_days: c.biggest.recover_days ?? null })}</p>}
       {c.leans.length > 0 && <p className="small" style={{ margin: "4px 0" }}><b>Leans on it most</b> (share of goods trade through it{c.leans_year ? `, ${c.leans_year}` : ""}; outlined): {c.leans.map((l) => `${l.name} ${Math.round(l.share)}%`).join(", ")}</p>}
       <div className="mc-links small">
         <a href={`/transport?tab=pressure&place=chokepoint:${encodeURIComponent(c.id)}`}>Port pressure</a>
@@ -284,7 +285,7 @@ export function NextPortNote({ lat, lon, name, shipId }: { lat: number; lon: num
         {[lv?.stay_median_h != null ? `Ships stay about ${days(lv.stay_median_h)} in port` : null,
           lv?.on_time_pct != null ? `${lv.on_time_pct}% arrive on time` : null,
           why.length ? `${why.join(", ")} in the last four weeks` : null,
-          c.strike ? `strike watch ${c.strike.level}${c.strike.end ? ` (agreement ends ${c.strike.end})` : ""}` : null].filter(Boolean).join("; ") || "Nothing unusual kept"}.
+          c.strike ? `strike watch ${c.strike.level}${c.strike.end ? ` (agreement ends ${dayText(c.strike.end)})` : ""}` : null].filter(Boolean).join("; ") || "Nothing unusual kept"}.
         {mine && typeof mine.late_h === "number" ? ` Its own list has this ship ${mine.late_h > 2 ? `${Math.round(mine.late_h)} h late` : "on time"}.` : ""}
       </p>
       <a href={`/transport?tab=pressure&place=port:${encodeURIComponent(c.id)}`}>{c.name}: port pressure</a>
@@ -481,20 +482,20 @@ function AirportTimetable({ code, known }: { code: string; known?: AirportCardDa
                   <tr key={x.callsign} style={{ opacity: x.confidence === "low" ? 0.6 : 1 }}>
                     <td style={{ whiteSpace: "nowrap" }} title={x.spread_min ? `Usually within ${x.spread_min} min of this` : "The same minute each time"}>{x.time}{x.spread_min > 15 ? <span className="muted"> ±{x.spread_min}</span> : null}</td>
                     <td style={{ whiteSpace: "nowrap" }} title={`${x.airline ?? ""} · callsign ${x.callsign}${x.cargo ? " · freight" : ""}`}>{x.flight}{x.cargo ? <span className="muted"> freight</span> : null}
-                      {x.status && <span className={x.status === "new" ? "up" : "down"} style={{ fontSize: 10 }}> {x.status}</span>}
-                      <div className="muted" style={{ fontSize: 10 }} title="Usual plane type, and its usual seats (rough)">{x.type ?? "plane ?"}{x.seats ? ` · ~${x.seats} seats` : ""}</div></td>
+                      {x.status && <span className={x.status === "new" ? "up" : "down"} style={{ fontSize: 11.5 }}> {x.status}</span>}
+                      <div className="muted" style={{ fontSize: 11.5 }} title="Usual plane type, and its usual seats (rough)">{x.type ?? "plane ?"}{x.seats ? ` · ~${x.seats} seats` : ""}</div></td>
                     <td style={{ color: x.intl ? ROUTE_INTL : undefined }} title={x.duration_min ? `About ${Math.floor(x.duration_min / 60)} h ${x.duration_min % 60} min in the air` : undefined}>{x.other_name ?? <span className="muted">not known</span>}</td>
                     <td style={{ whiteSpace: "nowrap", fontFamily: "var(--mono, monospace)" }}
                       title={x.irregular ? `No set weekdays: about ${x.per_week} a week` : `Flies on ${x.days.map((on, i) => on ? WEEK_NAMES[i] : null).filter(Boolean).join(", ")}`}>
                       {x.irregular ? <span className="muted">~{x.per_week}/wk</span> : x.days.map((on, i) => <span key={i} style={{ opacity: on ? 1 : 0.25, fontWeight: on ? 700 : 400 }}>{WEEK[i]}</span>)}</td>
-                    <td style={{ whiteSpace: "nowrap" }} title={`${SURE[x.confidence].word}: seen on ${x.seen} of the ${x.expected} days it should have been, first ${x.first}, last ${x.last}`}>
+                    <td style={{ whiteSpace: "nowrap" }} title={`${SURE[x.confidence].word}: seen on ${x.seen} of the ${x.expected} days it should have been, first ${dayText(x.first)}, last ${dayText(x.last)}`}>
                       <span aria-label={SURE[x.confidence].word}>{SURE[x.confidence].dots}</span></td>
                   </tr>))}</tbody>
               </table>
             </div>)}
           <p className="caption" style={{ margin: "3px 0 0" }}>Worked out from flights seen, not a published timetable: a flight number seen at about the same time on two or more days.
             Times are when the plane was first seen in the air (leaving) or last seen (landing); where receivers are few they read late, and some flights are never seen.
-            {d.covered_days ? ` Flights seen here on ${d.covered_days} days, ${d.first} to ${d.last}.` : ""}{d.once ? ` ${d.once} flight numbers seen only once are left out.` : ""}
+            {d.covered_days ? ` Flights seen here on ${d.covered_days} days, ${dayText(d.first)} to ${dayText(d.last)}.` : ""}{d.once ? ` ${d.once} flight numbers seen only once are left out.` : ""}
             {d.learned ? ` Learning this airport${d.learning_since ? ` since ${d.learning_since}` : ""}${d.asked_days ? `, ${d.asked_days} of its days asked directly` : ""}: it grows as days come in.` : " From the saved days of every flight (the last four weeks)."}</p>
         </>)}
     </details>
@@ -601,8 +602,8 @@ export function AirportCard({ p, at }: { p: Record<string, unknown>; at: { lng: 
           r?.airlines?.length ? `Airlines: ${r.airlines.map((a) => `${a.name} ${a.per_day}/day`).join(", ")}` : "",
           b?.hours ? `Weekday flights by local hour: ${b.hours.map((h) => h ?? 0).join(", ")}` : "",
           c.timetable ? `Worked-out timetable (from flights seen): ${c.timetable.services} regular flights leaving, ${c.timetable.high} sure, about ${c.timetable.seats_per_day ?? "?"} seats a day` : "",
-          wk.length ? `Flights a day by week: ${wk.map((w) => `${w.from} ${w.per_day}`).join(", ")}` : "",
-          c.delays?.europe ? `EUROCONTROL ${c.delays.europe.month}: arrival delay ${c.delays.europe.arr_delay_min} min` : ""].filter(Boolean).join("\n") }]} />
+          wk.length ? `Flights a day by week: ${wk.map((w) => `${dayText(w.from)} ${w.per_day}`).join(", ")}` : "",
+          c.delays?.europe ? `EUROCONTROL ${dayText(c.delays.europe.month)}: arrival delay ${c.delays.europe.arr_delay_min} min` : ""].filter(Boolean).join("\n") }]} />
       </div>
     </div>
   );
@@ -751,7 +752,7 @@ export function DotCard({ layer, at, name, built, when, size }: { layer: string;
             <> · <span className={tone(100 * (h.kept.this_week / h.kept.year_before - 1))}>{pct(100 * (h.kept.this_week / h.kept.year_before - 1))}</span> against the same week last year</>)}.</p>
       )}
       {h?.kept && (h.kept.year_before == null) && (
-        <p className="small muted" style={{ margin: "2px 0" }}>Daily fire counts kept since {h.kept.from}; against last year from {h.kept.year_from}.</p>
+        <p className="small muted" style={{ margin: "2px 0" }}>Daily fire counts kept since {dayText(h.kept.from)}; against last year from {h.kept.year_from}.</p>
       )}
       {h?.fighting && (
         <p className="small" style={{ margin: "4px 0" }}><span className="mc-badge bad">fighting nearby</span> {h.fighting.count} events of fighting or unrest within {h.fighting.km} km in the last {h.fighting.days} days: it may not be a wildfire.</p>
@@ -762,12 +763,12 @@ export function DotCard({ layer, at, name, built, when, size }: { layer: string;
       )}
       {h?.since && (
         <p className="small" style={{ margin: "4px 0" }}><b>Since then within {h.since.km} km:</b>{" "}
-          {h.since.count ? <>{n0(h.since.count)} quakes in the list{h.since.biggest ? `, biggest magnitude ${one(h.since.biggest.size)} on ${h.since.biggest.date}` : ""}</> : "none in the list"}.</p>
+          {h.since.count ? <>{n0(h.since.count)} quakes in the list{h.since.biggest ? `, biggest magnitude ${one(h.since.biggest.size)} on ${dayText(h.since.biggest.date)}` : ""}</> : "none in the list"}.</p>
       )}
       {h?.big_near && <p className="small" style={{ margin: "4px 0" }}><b>Magnitude {h.big_near.min} or more within {h.big_near.km} km since 1900:</b> {n0(h.big_near.count)}.</p>}
       {h?.history && (
         <Fold title={layer === "volcanoes" ? "Eruptions here before" : "Deadly quakes near here before"}
-          side={`${n0(h.history.count)} kept${h.history.first != null ? ` since ${h.history.first}` : ""}, ${n0(h.history.deaths)} deaths`} open>
+          side={`${n0(h.history.count)} kept${h.history.first != null ? ` since ${dayText(h.history.first)}` : ""}, ${n0(h.history.deaths)} deaths`} open>
           <table className="mc-rows"><tbody>{h.history.worst.map((w, i) => (
             <tr key={i}><td className="muted">{w.year ?? "?"}</td><td>{w.title}{layer !== "volcanoes" ? <span className="muted"> {w.km} km away</span> : ""}</td>
               <td className="n"><b>{w.deaths ? `${n0(w.deaths)} deaths` : w.size != null ? (layer === "volcanoes" ? `VEI ${w.size}` : `M ${w.size}`) : ""}</b></td></tr>))}</tbody></table>
@@ -777,7 +778,7 @@ export function DotCard({ layer, at, name, built, when, size }: { layer: string;
         <p className="small" style={{ margin: "4px 0" }}><b>{c.nearby.count} more within {c.nearby.km} km:</b>{" "}
           {c.nearby.rows.map((r) => `${r.name} (${r.km} km)`).join(", ")}{c.nearby.count > c.nearby.rows.length ? "…" : ""}</p>
       )}
-      {c.as_of && <p className="small muted" style={{ margin: "2px 0" }}>The list was last brought up to date in {c.as_of}: newer ones are missing.</p>}
+      {c.as_of && <p className="small muted" style={{ margin: "2px 0" }}>The list was last brought up to date in {dayText(c.as_of)}: newer ones are missing.</p>}
       <div className="mc-links small">
         {c.grid_now && <a href={`/entity/${c.grid_now}#grid_now`}>Grid now in {cn}</a>}
         {layer === "earthquakes" && when && <EventScreenButton at={at} day={when} name={name} size={size} />}

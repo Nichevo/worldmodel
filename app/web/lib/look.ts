@@ -65,3 +65,17 @@ export function sparkPath(pts: [number, number][], w: number, h: number, pad = 2
   const sy = (y: number) => h - pad - ((y - y0) / (y1 - y0 || 1)) * (h - 2 * pad);
   return pts.map((p, i) => `${i ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
 }
+
+// A category's colour used for words: moved towards the page's ink, so it can be read on a light and on a dark page.
+export function textIn(colour: string): string;
+export function textIn(colour: string | undefined): string | undefined;
+export function textIn(colour: string | undefined) { return colour && `color-mix(in srgb, ${colour} 65%, var(--ink))`; }
+
+// Black or white, whichever reads better on a colour (#rgb, #rrggbb or rgb()).
+export function inkOn(colour: string): string {
+  const hex = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(colour.trim())?.[1];
+  const c = hex ? (hex.length === 3 ? [...hex].map((x) => parseInt(x + x, 16)) : [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)))
+    : (colour.match(/[\d.]+/g) ?? ["255", "255", "255"]).slice(0, 3).map(Number);
+  const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.2 ? "#1a1a19" : "#fff";
+}

@@ -16,9 +16,10 @@ import { api, type Around, type EventKind, type EventRow, type Milestone } from 
 import { aroundOption } from "@/lib/charts";
 import { KINDS, kindColor, kindLabel, kindVar, sizeText, when, yearOf } from "@/lib/events";
 import { cssVar } from "@/lib/colors";
-import { compact, formatValue, SOURCE_LABEL, localDay } from "@/lib/format";
+import { compact, formatValue, SOURCE_LABEL, localDay, dayText } from "@/lib/format";
 import { EVENT_VIEWS, viewIds } from "@/lib/views";
 import { useTab } from "@/lib/tab";
+import EntityName from "@/components/EntityName";
 
 // Events across countries: a year at a glance, an indicator in the years around a
 // kind of event (World Cups, coups, disasters...) and your own milestones.
@@ -498,8 +499,8 @@ function MineView() {
           <tbody>
             {byCountry.map((m) => (
               <tr key={m.id}>
-                <td>{m.start_date}{m.end_date ? ` to ${m.end_date}` : ""}</td>
-                <td><Link href={`/entity/${m.entity_id}#timeline`}>{m.entity_id}</Link></td>
+                <td>{dayText(m.start_date)}{m.end_date ? ` to ${dayText(m.end_date)}` : ""}</td>
+                <td><Link href={`/entity/${m.entity_id}#timeline`}><EntityName id={m.entity_id} /></Link></td>
                 <td>{m.url ? <a href={m.url} target="_blank" rel="noreferrer">{m.title}</a> : m.title}</td>
                 <td className="ink-2">{m.note}</td>
                 <td><button className="link" onClick={() => window.confirm(`Delete "${m.title}"?`) && api.deleteMilestone(m.id).then(load)}>Delete</button></td>

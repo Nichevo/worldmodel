@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { get } from "@/lib/api";
 import ResearchNote from "@/components/ResearchNote";
+import { timeText } from "@/lib/format";
+import { textIn } from "@/lib/look";
 
 // Space > Earth orbit: how close orbit is to a debris chain reaction (Kessler syndrome).
 // Four plain signals, then objects by height, objects in orbit over time with the big breakups,
@@ -35,7 +37,7 @@ type Orbit = { catalogue: Catalogue | null; approaches: Approaches; esa_index: E
 const C = { working: "var(--series-3)", dead: "#9aa3ad", rb: "var(--series-4)", deb: "var(--bad)" };
 const LEVEL: Record<Signal["level"], [string, string]> = { bad: ["var(--bad)", "Red"], warn: ["var(--series-4)", "Amber"], ok: ["var(--good)", "Green"], none: ["#9aa3ad", "Waiting"] };
 const f = (n: number) => n.toLocaleString();
-const when = (s: string) => new Date(`${s.replace(" ", "T")}Z`).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (s: string) => timeText(`${s.replace(" ", "T")}Z`, { year: false, weekday: true });
 const miss = (km: number) => km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
 const chance = (p: number | null) => p == null ? "" : p >= 0.5 ? "1 in 2 or more" : `1 in ${f(Math.round(1 / p))}`;
 const chanceLevel = (p: number | null) => p == null ? "none" : p >= 1e-4 ? "bad" : p >= 1e-5 ? "warn" : "ok";
@@ -45,7 +47,7 @@ const Key = ({ items }: { items: [string, string][] }) => (
   </div>
 );
 const Tag = ({ level, children }: { level: Signal["level"]; children: React.ReactNode }) => (
-  <span className="small" style={{ padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap", fontWeight: 600, color: LEVEL[level][0], background: `color-mix(in srgb, ${LEVEL[level][0]} 15%, transparent)` }}>{children}</span>
+  <span className="small" style={{ padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap", fontWeight: 600, color: textIn(LEVEL[level][0]), background: `color-mix(in srgb, ${LEVEL[level][0]} 15%, transparent)` }}>{children}</span>
 );
 
 function Shelf({ cat }: { cat: Catalogue }) {
@@ -150,7 +152,7 @@ export default function OrbitView() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
           {d.signals.map((s) => (
             <div key={s.id} style={{ borderLeft: `6px solid ${LEVEL[s.level][0]}`, padding: "8px 12px", background: "color-mix(in srgb, var(--ink, #000) 4%, transparent)", borderRadius: 8 }}>
-              <div className="small" style={{ color: LEVEL[s.level][0], fontWeight: 600 }}>{LEVEL[s.level][1]}: {s.label}</div>
+              <div className="small" style={{ color: textIn(LEVEL[s.level][0]), fontWeight: 600 }}>{LEVEL[s.level][1]}: {s.label}</div>
               <div style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.15, whiteSpace: "nowrap" }}>{s.value}</div>
               <div className="small ink-2">{s.say}</div>
             </div>))}

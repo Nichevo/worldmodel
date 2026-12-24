@@ -7,7 +7,7 @@ import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
 import { api, type Chokepoint, type CountryPorts, type HeadTileData, type LandCover, type LandMix, type Ranked, type Recovery, type SeriesRow } from "@/lib/api";
 import { cardLinesOption, linesOption } from "@/lib/charts";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { COVER_COLOURS } from "@/lib/land";
 import { entityVar, sparkPath } from "@/lib/look";
 import { useSettings } from "@/lib/settings";
@@ -54,7 +54,7 @@ export function ChokeBars({ rows, finding, picked, onPick }: { rows: Chokepoint[
           </button>
         ))}
       </div>
-      {rows[0] && <p className="caption">Last 30 days to {rows[0].as_of} against the same days a year before (IMF PortWatch). Click one for its chart.</p>}
+      {rows[0] && <p className="caption">Last 30 days to {dayText(rows[0].as_of)} against the same days a year before (IMF PortWatch). Click one for its chart.</p>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ export function PortMultiples({ entity, name }: { entity: string; name: string }
           </div>
         ))}
       </div>
-      <p className="caption">Three years to {d.to}, each on its own scale so the smaller ports read. Change: the last 12 months against the 12 before. IMF PortWatch.</p>
+      <p className="caption">Three years to {dayText(d.to)}, each on its own scale so the smaller ports read. Change: the last 12 months against the 12 before. IMF PortWatch.</p>
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function LandMixBar({ entity }: { entity: string }) {
       <div className="lm-bar" role="img" aria-label={m.parts.map((p) => `${p.label} ${p.share}%`).join(", ")}>
         {m.parts.filter((p) => p.share > 0).map((p) => (
           <span key={p.id} style={{ width: `${p.share}%`, background: LAND_COLOURS[p.id] }} className={p.id === "other" ? "other" : ""}
-            title={`${p.label}: ${p.share}% of the land${p.change != null ? `, ${p.change > 0 ? "+" : ""}${p.change}% since ${m.since}` : ""}`}>
+            title={`${p.label}: ${p.share}% of the land${p.change != null ? `, ${p.change > 0 ? "+" : ""}${p.change}% since ${dayText(m.since)}` : ""}`}>
             {p.share >= 9 ? `${p.label.split(" (")[0]} ${p.share.toFixed(0)}%` : ""}
           </span>
         ))}
@@ -214,7 +214,7 @@ export function LandCoverCard({ entity }: { entity: string }) {
   const chips = [...new Set([entity, ...keys])];
   return (
     <div className="card">
-      <div className="card-head"><span className="small ink-2">Land cover seen from space{c?.first ? `, ${c.first} to ${c.last}` : ""}</span>
+      <div className="card-head"><span className="small ink-2">Land cover seen from space{c?.first ? `, ${dayText(c.first)} to ${dayText(c.last)}` : ""}</span>
         <CardAsk onAsk={() => ask(`Land cover in ${c?.name ?? who}`, "Share of land by year", (c?.parts ?? []).map((p) => `${p.label}\t${p.points.map((x) => `${x[0]}:${x[1]}`).join(" ")}`).join("\n"))} /></div>
       <h3 className="finding">{c?.finding ?? "No land cover figures for this country yet"}</h3>
       <div className="chips-row small" role="group" aria-label="Country">

@@ -32,6 +32,8 @@ import httpx
 from worldmodel_contract import local
 from worldmodel_contract.geo import km
 
+from worldmodel_api.portwords import harbour, place
+
 log = logging.getLogger(__name__)
 
 NZ = ZoneInfo("Pacific/Auckland")
@@ -43,7 +45,9 @@ DAY = 86400.0
 ON_TIME_H = 24.0      # within a day either way is on time
 SLIP_H = 12.0         # an ETA or booking pushed back this much is slipping
 CALL_GAP = 6 * 3600   # a stop at the same port within this of the last is the same call
-SAME_CALL = 10 * DAY  # a port booking within this of the last one for the ship is the same call
+SAME_CALL = 10 * DAY  # a port booking moved by up to this is still the same call (see _another_call for a ship back again)
+PASSED = 12 * 3600.0  # a booked time this long gone has passed
+TELLS = {"tauranga", "melbourne", "hongkong", "singapore"}  # the lists that say when a ship has come in, not only when it is due
 FETCH_EVERY = 3600.0  # port lists and carrier schedules, at most this often
 CARRIER_EVERY = 12 * 3600.0  # each ship's line schedule asked again after this
 CARRIER_PER_ROUND = 30
@@ -228,21 +232,37 @@ def parse_nsw(html: str, now: float | None = None) -> list[dict]:
             continue
         t = _near_year(int(m.group(1)), MONTHS[m.group(2).lower()], int(m.group(3)), int(m.group(4)), SYDNEY, now)
         kind, in_port = _text(cells.get("movement-type", "")).lower(), _text(cells.get("in-port", "")).lower() == "yes"
-        s = ships.setdefault(_key(name), {"name": name, "imo": None, "voyage": None, "arrival": None, "departs": None,
-                                          "cargo": None, "prev": None, "next": None, "state": "expected", "kind": None})
-        s["kind"] = s["kind"] or _text(cells.get("vessel-type", "")) or None
+        s = ships.setdefault(_key(name), {"name": name, "cargo": None, "moves": []})
+        s["cargo"] = s["cargo"] or _text(cells.get("vessel-type", "")) or None
         if kind.startswith("arr"):
-            s["arrival"], s["prev"] = t, _text(cells.get("origin", "")) or None
+            s["moves"].append({"kind": "arr", "at": t, "place": _text(cells.get("origin", ""))})
         elif kind.startswith("dep"):
-            s["departs"], s["next"] = t, _text(cells.get("destination", "")) or None
-            if in_port:
-                s["state"] = "in_port"
-    out = []
-    for s in ships.values():  # ships already in port with no arrival row left are skipped: no time to keep
-        s["cargo"] = s.pop("kind")
-        if s["arrival"]:
-            out.append(s)
-    return out
+            s["moves"].append({"kind": "dep", "at": t, "place": _text(cells.get("destination", "")), "in_port": in_port})
+    # ships already in port with no arrival row left are skipped: no time to keep
+    return [{**c, "cargo": s["cargo"]} for s in ships.values() for c in _calls_of(s["name"], s["moves"])]
+
+
+def _calls_of(name: str, moves: list[dict]) -> list[dict]:
+    """One ship's arrivals and departures in a port's list as its calls there: a ship that comes back while the list
+    still has its last visit gets a call for each. A move is {kind arr or dep, at, place}, with done where it has
+    happened, and in_port on a departure where the list says the ship is in."""
+    calls: list[dict] = []
+    for m in sorted((m for m in moves if m["at"]), key=lambda m: (m["at"], m["kind"] == "dep")):
+        last = calls[-1] if calls else None
+        if m["kind"] == "arr" and last and m["at"] - last["arrival"] < CALL_GAP:  # listed twice: as in port, and under arrivals
+            last["prev"] = last["prev"] or m["place"] or None
+            if m.get("done"):
+                last["arrival"], last["state"] = m["at"], "in_port"
+        elif m["kind"] == "arr":
+            calls.append({"name": name, "imo": None, "voyage": None, "arrival": m["at"], "departs": None, "cargo": None,
+                          "prev": m["place"] or None, "next": None, "state": "in_port" if m.get("done") else "expected"})
+        elif last and (last["state"] != "departed" or m.get("done")):
+            last["departs"], last["next"] = m["at"], m["place"] or last["next"]
+            if m.get("done"):
+                last["state"] = "departed"
+            elif m.get("in_port"):
+                last["state"] = "in_port"
+    return calls
 
 
 def _vic_time(text: str) -> float | None:
@@ -274,19 +294,14 @@ def parse_vic(html: str) -> list[dict]:
             if len(c) < 5 or not c[0]:
                 continue
             name = re.sub(r"\s*\([A-Z]{1,3}\)$", "", c[0])
-            s = ships.setdefault(_key(name), {"name": name, "imo": None, "voyage": None, "arrival": None, "departs": None,
-                                              "cargo": None, "prev": None, "next": None, "state": "expected"})
+            moves = ships.setdefault(_key(name), {"name": name, "moves": []})["moves"]
             if table == "in_port":
-                s.update(arrival=_vic_time(c[2]) or s["arrival"], departs=_vic_time(c[3]) or s["departs"], next=c[4] or s["next"], state="in_port")
+                moves += [{"kind": "arr", "at": _vic_time(c[2]), "place": "", "done": True}, {"kind": "dep", "at": _vic_time(c[3]), "place": c[4], "in_port": True}]
             elif table in ("expected", "arrived"):
-                s["arrival"], s["prev"] = _vic_time(c[1]), c[2] or None
-                if table == "arrived" and s["state"] == "expected":
-                    s["state"] = "in_port"
-            elif table in ("leaving", "departed"):
-                s["departs"], s["next"] = _vic_time(c[1]), c[3] or None
-                if table == "departed":
-                    s["state"] = "departed"
-    return [s for s in ships.values() if s["arrival"]]
+                moves.append({"kind": "arr", "at": _vic_time(c[1]), "place": c[2], "done": table == "arrived"})
+            else:
+                moves.append({"kind": "dep", "at": _vic_time(c[1]), "place": c[3], "done": table == "departed"})
+    return [c for s in ships.values() for c in _calls_of(s["name"], s["moves"])]
 
 
 def _sg_time(v) -> float | None:
@@ -546,13 +561,51 @@ def _booked(call: dict) -> float:
     return call.get("arrival") or call["first"][1]
 
 
+def _another_call(c: dict, r: dict, now: float, tells: bool) -> bool:
+    """Whether a listing is about a later call than this one: the ship has been in and is listed again, or its booked time
+    passed and the list either never says who has come in, or has not shown it since. A ship that is only late stays the
+    same call. tells: the list says when a ship has come in (TELLS)."""
+    been = c.get("departed_at") or c.get("arrived_at")
+    if been:
+        return r["arrival"] > been + PASSED
+    if r["state"] != "expected":
+        return False
+    return now > _booked(c) + PASSED and r["arrival"] > _booked(c) + DAY and (not tells or now - c.get("seen", now) > DAY)
+
+
+def _own(c: dict) -> dict:
+    """A saved call with only its own bookings. Older versions joined a ship's next call to its last when they were
+    within 10 days of each other, so a ship that comes often read as hundreds of hours late, and went back and forth
+    between two dates while both were listed. Kept: the latest booking and the moves that led to it."""
+    vers = c.get("versions") or []
+    if not vers:
+        return c
+    keep, beside = [vers[-1]], []
+    for i in range(len(vers) - 2, -1, -1):
+        v, cur = vers[i], keep[-1]
+        if abs(v[1] - cur[1]) > DAY:
+            if cur[0] > v[1]:
+                break  # listed only once the earlier time had passed: that was the call before
+            if any(abs(u[1] - cur[1]) <= DAY for u in vers[:i]) or any(abs(u[1] - v[1]) <= DAY for u in beside):
+                beside.append(v)  # the times took turns: two calls, listed side by side
+                continue
+        keep.append(v)
+    if len(keep) == len(vers):
+        return c
+    out = {**c, "versions": keep[::-1], "first": list(keep[-1][:2])}
+    for k in ("arrived_at", "departed_at"):
+        if out.get(k) and out[k] < keep[0][1] - 1.5 * DAY:
+            out.pop(k)  # the call before's
+    return out
+
+
 def _one_per_call(calls: list[dict]) -> list[dict]:
-    """A port's bookings for one ship with copies of the same call joined (older versions could add
-    a call again each hour when the ship was listed for several calls): the copy with the longest
-    history is kept."""
+    """A port's bookings for one ship as saved, each with its own changes only (_own), and copies of the same call joined
+    (older versions could add a call again each hour when the ship was listed for several calls): the copy with the
+    longest history is kept."""
     out: list[dict] = []
-    for c in sorted(calls, key=lambda c: -len(c.get("versions") or [])):
-        if not any(abs(_booked(c) - _booked(o)) <= SAME_CALL / 2 for o in out):
+    for c in sorted(map(_own, calls), key=lambda c: -len(c.get("versions") or [])):
+        if not any(abs(_booked(c) - _booked(o)) <= PASSED for o in out):
             out.append(c)
     return sorted(out, key=_booked)
 
@@ -644,24 +697,29 @@ class Schedules:
     def record_bookings(self, where: str, rows: list[dict], now: float | None = None) -> int:
         """Keep each booking in a port's list, and every change to its times."""
         now = int(now or time.time())
-        port = PORT_LISTS[where]
+        port, tells = PORT_LISTS[where], where in TELLS
         n = 0
+        taken: set[int] = set()  # calls a listing in this read is already about: a ship listed twice has two calls
         with self.lock:
-            for r in rows:
+            for r in sorted(rows, key=lambda r: r.get("arrival") or 0):
                 if not r.get("arrival"):
                     n += self._departure_only(port, r, now)
                     continue
                 key = f"{port['locode']}|{r.get('imo') or _key(r['name'])}"
                 calls = self.bookings.setdefault(key, [])
-                # a liner can be listed for several calls weeks apart: match the nearest, not only the last
-                last = min((c for c in calls if abs(r["arrival"] - _booked(c)) <= SAME_CALL),
-                           key=lambda c: abs(r["arrival"] - _booked(c)), default=None)
+                fits = [c for c in calls if id(c) not in taken and abs(r["arrival"] - _booked(c)) <= SAME_CALL and not _another_call(c, r, now, tells)]
+                same = [c for c in fits if r.get("voyage") and c.get("voyage") == r["voyage"]]
+                last = min(same or fits, key=lambda c: abs(r["arrival"] - _booked(c)), default=None)
                 if not last:
+                    for c in calls:
+                        if (c.get("arrived_at") or _booked(c)) < min(now, r["arrival"] - PASSED):
+                            c["over"] = True  # back for another call, so that one has ended, seen or not
                     last = {"port": port["name"], "locode": port["locode"], "name": r["name"], "imo": r.get("imo"),
                             "first": [now, int(r["arrival"])], "versions": [], "arrival": None, "departs": None}
                     calls.append(last)
                     calls.sort(key=_booked)
                     del calls[:-20]
+                taken.add(id(last))
                 for k in ("voyage", "prev", "next", "cargo"):
                     if r.get(k):
                         last[k] = r[k]
@@ -717,7 +775,7 @@ class Schedules:
     def fetch_ports(self, client: httpx.Client) -> None:
         for where, port in PORT_LISTS.items():
             if port.get("env") and not os.environ.get(port["env"]):
-                self.notes[where] = f"{port['name']}: needs a free key ({port['env']} in Settings > Keys)."
+                self.notes[where] = f"{port['name']}: needs a free key ({port['env']}, under Data status > Keys you can add)."
                 continue
             try:
                 missing: list[str] = []
@@ -870,9 +928,9 @@ class Schedules:
         return out
 
     def _call_over(self, b: dict, mmsi: int | None, now: float) -> bool:
-        """A booked call is over: the port says the ship left, we saw it leave that port, or it is
-        two days past its booked departure."""
-        if b.get("departed_at") and b["departed_at"] < now:
+        """A booked call is over: the port says the ship left or has listed it coming back, we saw it leave
+        that port, or it is two days past its booked departure."""
+        if b.get("over") or (b.get("departed_at") and b["departed_at"] < now):
             return True
         booked = b.get("arrival") or b["first"][1]
         for c in self.calls.get(mmsi, []) if mmsi else []:
@@ -1042,6 +1100,8 @@ class Schedules:
                 arr_now, dep_now = b.get("arrival") or arr_first, b.get("departs") or dep_first
                 if dep_at:
                     stage = "left"
+                elif arr_at and b.get("over"):
+                    stage = "gone"  # the list has it coming back, so it has left, time unknown
                 elif (arr_at or b.get("state") == "in_port") and b.get("seen", now) < now - GONE_AFTER and not (c and not c.get("left") and (c.get("last") or 0) > now - GONE_AFTER):
                     stage = "gone"  # the port's lists stopped showing it and no departure was seen: it has left, time unknown
                 elif arr_at or b.get("state") == "in_port":
@@ -1051,7 +1111,7 @@ class Schedules:
                 else:
                     stage = "coming"
                 rows.append({
-                    "port": b["port"], "locode": b["locode"], "by": "port", "voyage": b.get("voyage"), "prev": b.get("prev"), "next": b.get("next"),
+                    "port": b["port"], "locode": b["locode"], "by": "port", "voyage": b.get("voyage"), "prev": place(b.get("prev")), "next": place(b.get("next")),
                     "arr_booked": arr_first, "arr_now": arr_now, "arr_at": arr_at,
                     "arr_late_h": _h((arr_at or arr_now) - arr_first),
                     "dep_booked": dep_first, "dep_now": dep_now, "dep_at": dep_at,
@@ -1102,7 +1162,7 @@ class Schedules:
             pid = port_id(c["port"])
             if not pid:
                 continue
-            p = out.setdefault(pid, {"id": pid, "name": c["port"].get("name"), "country": c["port"].get("country"),
+            p = out.setdefault(pid, {"id": pid, "name": harbour(c["port"].get("name"), c["port"].get("country")), "country": c["port"].get("country"),
                                      "locode": c["port"].get("locode"), "calls": 0, "ships": set(), "last": 0, "list": False})
             p["calls"] += 1
             p["ships"].add(m)
@@ -1181,7 +1241,7 @@ class Schedules:
                     rows.append(r)
         rows.sort(key=lambda r: -(r["arr_at"] or r["arr_now"] or 0))
         coming.sort(key=lambda r: r["arr_now"] or 0)
-        return {"port": {"id": pid, "name": port.get("name"), "country": port.get("country"), "locode": port.get("locode"),
+        return {"port": {"id": pid, "name": harbour(port.get("name"), port.get("country")), "country": port.get("country"), "locode": port.get("locode"),
                          "list": any(_key(x["locode"]) == pid for x in PORT_LISTS.values())},
                 "days": days, "since": min((r["arr_at"] or r["arr_now"] for r in rows), default=None),
                 "summary": _port_summary(rows), "weeks": _port_weeks(rows), "by_day": _port_days(rows, cut, now), "lines": _port_groups(rows, "line", "Other or not told"),
@@ -1193,7 +1253,7 @@ class Schedules:
         if not arrived:
             return None
         before = [c for c in cs if c["arrived"] < arrived - 3600 and port_id(c["port"]) != pid]
-        return (before[-1]["port"].get("name") or before[-1]["port"].get("locode")) if before else None
+        return (harbour(before[-1]["port"].get("name"), before[-1]["port"].get("country")) or before[-1]["port"].get("locode")) if before else None
 
     def _voyage_done(self, mmsi: int, v: dict | None, now: float) -> dict | None:
         """The call that ended this voyage: the ship stopped at the port its destination names (the

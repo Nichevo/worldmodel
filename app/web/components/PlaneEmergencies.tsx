@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type PlaneEmergency } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { mapLayersHref } from "@/lib/workspace";
+import { timeText } from "@/lib/format";
+import { textIn } from "@/lib/look";
 
 const CODE_NOTE: Record<string, string> = {
   "7700": "General emergency: most end in an ordinary landing (a sick passenger, a warning light)",
@@ -118,7 +120,7 @@ export default function PlaneEmergencies() {
             <div className="card tile htile">
               <div className="label">By code</div>
               <div className="value" style={{ fontSize: "1.25rem" }}>
-                {["7700", "7600", "7500"].map((c, i) => <span key={c}>{i ? " · " : ""}<span style={{ color: CODE_COLOUR[c] }}>{n(shown.filter((r) => r.code === c).length)}</span></span>)}
+                {["7700", "7600", "7500"].map((c, i) => <span key={c}>{i ? " · " : ""}<span style={{ color: textIn(CODE_COLOUR[c]) }}>{n(shown.filter((r) => r.code === c).length)}</span></span>)}
               </div>
               <div className="small muted">7700 · 7600 · 7500</div>
             </div>
@@ -167,7 +169,7 @@ export default function PlaneEmergencies() {
           <details className="small" style={{ marginTop: 8 }}>
             <summary>How these are worked out</summary>
             <ul className="small">
-              {Object.entries(CODE_NOTE).map(([c, t]) => <li key={c}><b style={{ color: CODE_COLOUR[c] }}>{c}</b> {t}.</li>)}
+              {Object.entries(CODE_NOTE).map(([c, t]) => <li key={c}><b style={{ color: textIn(CODE_COLOUR[c]) }}>{c}</b> {t}.</li>)}
               <li><b>Backed up?</b> OpenSky&apos;s squawk code is often wrong for a single answer, so each one it reports is asked of adsb.lol straight away,
                 and adsb.lol&apos;s own lists of planes squawking each code are read every 3 minutes. &quot;Likely false reading&quot; means adsb.lol heard the
                 same plane squawking an ordinary code at that moment. &quot;Heard again&quot; means OpenSky reported the code in answers minutes apart.</li>
@@ -176,7 +178,7 @@ export default function PlaneEmergencies() {
                 took off from. Positions are saved every 5 minutes with an OpenSky API client, hourly without, so a landing can be missed.
                 {" "}<i>Record</i> means OpenSky&apos;s own flight record (built overnight; only with an OpenSky API client{d.opensky_client ? "" : ", which is not set in Settings > Keys"}).</li>
               <li><b>Reports</b>: Aviation Herald headlines with the same airline, plane type and day (a day either side) are matched; check it is the same flight.
-                {d.reports_read_at ? ` Front page last read ${new Date(d.reports_read_at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : " Not read yet (every 6 hours while the app runs)."}
+                {d.reports_read_at ? ` Front page last read ${timeText(d.reports_read_at * 1000)}.` : " Not read yet (every 6 hours while the app runs)."}
                 {" "}Accident investigators publish weeks or months later; the links search them by hand.</li>
               {!d.checks_on && <li>Checks are switched off in Settings &gt; Transport, so nothing is backed up and outcomes come only from saved positions.</li>}
               {d.check_error && <li>Last check problem: {d.check_error}.</li>}
@@ -246,8 +248,8 @@ function Row({ r }: { r: PlaneEmergency }) {
   const dim = st === "contradicted";
   return (
     <tr style={dim ? { opacity: 0.6 } : undefined}>
-      <td style={{ whiteSpace: "nowrap" }}>{new Date(r.at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</td>
-      <td style={{ color: CODE_COLOUR[r.code] ?? "#c92a2a", fontWeight: 600 }} title={r.what}>{r.code}</td>
+      <td style={{ whiteSpace: "nowrap" }}>{timeText(r.at * 1000)}</td>
+      <td style={{ color: textIn(CODE_COLOUR[r.code] ?? "#c92a2a"), fontWeight: 600 }} title={r.what}>{r.code}</td>
       <td title={r.check?.note ?? undefined}><span style={{ color: CHECK_COLOUR[st] }}>●</span> {r.check?.label ?? "Heard once"}
         {r.check?.note && <div className="caption">{r.check.note}</div>}</td>
       <td>{[r.callsign, r.airline].filter(Boolean).join(" · ") || r.id}</td>

@@ -12,6 +12,7 @@ import { useView } from "@/lib/tab";
 import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
 import Tabs from "@/components/Tabs";
+import { timeText } from "@/lib/format";
 
 // Discover: interesting things the app finds in its own figures after each refresh (records,
 // big movers, turning points, overtakes, outliers, sources that disagree, forecast changes,
@@ -162,9 +163,9 @@ function NewsStatus({ feed, onFetch }: { feed: DiscoverFeed; onFetch: () => void
   return (
     <div className="small">
       {n.running ? <span>Fetching the news (GDELT is read slowly, a few seconds a request)…</span>
-        : <span className="muted">Last fetched {n.finished_at ? new Date(n.finished_at).toLocaleString() : "never"}. </span>}
+        : <span className="muted">Last fetched {n.finished_at ? timeText(n.finished_at) : "never"}. </span>}
       {!n.running && <button className="link" onClick={onFetch}>Fetch now</button>}
-      {errs.length > 0 && <ul className="error">{errs.map(([src, e]) => <li key={src}>{src}: {e.error} ({new Date(e.at).toLocaleString()})</li>)}</ul>}
+      {errs.length > 0 && <ul className="error">{errs.map(([src, e]) => <li key={src}>{src}: {e.error} ({timeText(e.at)})</li>)}</ul>}
       <span className="muted"> From Wikipedia&apos;s Current events, GDELT news counts, and the news feeds chosen in Settings. Headlines link to the original.</span>
     </div>
   );

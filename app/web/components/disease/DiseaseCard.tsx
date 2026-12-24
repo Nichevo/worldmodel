@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import { type Card, diseaseApi, fmt, LEVEL_TONE, sparkPoints, trendWord, weekLabel } from "@/lib/disease";
+import { dayText } from "@/lib/format";
 
 // A country's infections now: one tile per weekly measure it has had in the last four months
 // (flu, COVID, RSV…), each against the usual for the week, with the last half year as a small
@@ -22,7 +23,7 @@ export default function DiseaseCard({ entity, name }: { entity: string; name: st
       <div className="card-head"><h3>Disease now</h3>
         <span>
           <CardAsk onAsk={() => openAsk({ title: `Disease now: ${name}`, entity, parts: [{ key: "data", kind: "data", label: "Latest weeks",
-            text: [...d.tiles.map((t) => `${t.measure.label}: ${fmt(t.value, t.measure)} in the week of ${t.week} (usual ${fmt(t.usual, t.measure)}, ${d.levels[t.level]}, ${t.trend ?? ""})`),
+            text: [...d.tiles.map((t) => `${t.measure.label}: ${fmt(t.value, t.measure)} in the week of ${dayText(t.week)} (usual ${fmt(t.usual, t.measure)}, ${d.levels[t.level]}, ${t.trend ?? ""})`),
               ...d.yearly.map((y) => `${y.label} ${y.year}: ${Math.round(y.value).toLocaleString()} (#${y.rank} of ${y.of} years since ${y.since})`)].join("\n") }] })} />{" "}
           <Link href={`/disease?tab=seasons&country=${entity}`} className="small">Seasons</Link>
         </span>

@@ -312,6 +312,9 @@ def test_port_pressure(client, tmp_path):
     con.executemany(f"INSERT INTO traffic_impacts VALUES (?, ?, 'portwatch', ?, 'cyclone', 'NZL', ?, ?, 'port', ?, ?, 50, ?, ?, ?, ?, ?, 5, true, '{curve}')",
                     [("e1|port:port1", "portwatch:e1", "Cyclone A", date(2023, 6, 5), date(2023, 6, 8), "port1", "Auckland", -50.0, date(2023, 6, 5), 45.0, 45000, 14),
                      ("e2|port:port2", "portwatch:e2", "Cyclone B", date(2023, 9, 4), date(2023, 9, 4), "port2", "Tauranga", -30.0, date(2023, 9, 4), 12.0, None, None)])
+    # A flood the same week, from the app's own events: the same worst week, so the same fall
+    con.execute(f"""INSERT INTO traffic_impacts VALUES ('e3|port:port1', 'event:e3', 'events', 'Flood in Auckland', 'flood', 'NZL', DATE '2023-06-04',
+                    DATE '2023-06-08', 'port', 'port1', 'Auckland', 50, -50, DATE '2023-06-05', 46, 46000, 14, 5, true, '{curve}')""")
     con.execute("INSERT INTO port_links VALUES ('port1', 'port2', 1.5, 12000, 0.12, 'portwatch', 'v1')")
     con.execute("INSERT INTO port_daily VALUES ('port1', 'NZL', DATE '2024-07-01', 10, 6, 2, 0, 2, 0, 1000, 2000, 'portwatch', 'v1')")
     con.close()
@@ -324,9 +327,13 @@ def test_port_pressure(client, tmp_path):
     assert one["knock_on"][0]["port_id"] == "port2" and one["knock_on"][0]["vs_normal"] == 0.0
     hits = client.get("/api/v1/transport/impacts").json()
     assert [h["impact_id"] for h in hits] == ["e1|port:port1", "e2|port:port2"]
+    assert hits[0]["hazard_name"] == "Storm" and [a["title"] for a in hits[0]["also"]] == ["Flood in Auckland"]  # one fall, listed once
+    assert [h["title"] for h in client.get("/api/v1/transport/impacts", params={"hazard": "cyclone"}).json()] == ["Cyclone A", "Cyclone B"]
+    assert client.get("/api/v1/transport/impacts", params={"hazard": "flood"}).json() == []
     assert client.get("/api/v1/transport/impacts", params={"entity": "AUS"}).json() == []
     pat = client.get("/api/v1/transport/patterns").json()
     cy = pat["curves"][0]
+    assert len(pat["curves"]) == 1 and cy["name"] == "Storms"
     assert cy["hazard"] == "cyclone" and cy["n"] == 2 and cy["mean"][4] == 0.5 and cy["recover_median"] == 14
     assert {r["id"] for r in pat["resilience"]} == {"port1", "port2"}
     lay = client.get("/api/v1/layers/port_pressure").json()

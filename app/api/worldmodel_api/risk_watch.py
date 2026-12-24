@@ -55,7 +55,7 @@ from typing import Callable
 from worldmodel_contract import catalogue
 from worldmodel_contract.geo import km
 
-from worldmodel_api.ports import _has, _layer_props, _r
+from worldmodel_api.ports import _has, _layer_props, _r, falls
 
 Q = Callable[[str, list], list[dict]]
 Get = Callable[[str, dict], object]
@@ -442,17 +442,18 @@ def past_hits(q: Q) -> tuple[dict[tuple[str, str], dict], dict[str, dict]]:
     the middle hit as a share of a normal week."""
     if not _has(q, "traffic_impacts"):
         return {}, {}
-    got = q("""SELECT place_kind AS k, place_id AS id, lost_calls, recover_days, base_weekly, title, start_date
-               FROM traffic_impacts WHERE clear AND lost_calls > 0 ORDER BY start_date""", [])
+    got = falls(q("""SELECT impact_id, origin, hazard, place_kind, place_id, worst_week, lost_calls, recover_days, base_weekly,
+                            title, start_date
+                     FROM traffic_impacts WHERE clear AND lost_calls > 0 ORDER BY start_date""", []))
     by: dict[tuple[str, str], list[dict]] = defaultdict(list)
     share: dict[str, list[float]] = defaultdict(list)
     back: dict[str, list[float]] = defaultdict(list)
     for r in got:
-        by[(r["k"], r["id"])].append(r)
+        by[(r["place_kind"], r["place_id"])].append(r)
         if r["base_weekly"]:
-            share[r["k"]].append(r["lost_calls"] / r["base_weekly"])
+            share[r["place_kind"]].append(r["lost_calls"] / r["base_weekly"])
         if r["recover_days"] is not None:
-            back[r["k"]].append(r["recover_days"])
+            back[r["place_kind"]].append(r["recover_days"])
     own = {}
     for key, hits in by.items():
         days = [h["recover_days"] for h in hits if h["recover_days"] is not None]

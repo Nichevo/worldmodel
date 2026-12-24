@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type NewsStats as Stats } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
+import { dayText } from "@/lib/format";
 
 // The news panel's "News in numbers" card, under the article: what kind of news the country had in the
 // map's window next to the world's mix, how much day by day, tone, who reported it and which countries came
@@ -25,7 +26,7 @@ const SOURCE_KIND: Record<string, string> = {
 };
 
 const pct = (n: number, of: number) => (of ? Math.round((100 * n) / of) : 0);
-const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+const day = (d: string) => dayText(d, { year: false });
 
 const cache = new Map<string, Promise<Stats>>();
 function statsOf(entity: string, start: string, end: string): Promise<Stats> {

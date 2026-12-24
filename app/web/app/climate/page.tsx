@@ -23,7 +23,7 @@ import { api, type ClimateEnso, type ClimateHeadlines, type ClimateLive, type Cl
 import { ensoOption, lines, stormsOption, stripesOption } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
 import { useEntityNames } from "@/lib/flags";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { layerData } from "@/lib/layers";
 import { rankingBars } from "@/lib/sectors";
 import { useSettings } from "@/lib/settings";
@@ -175,7 +175,7 @@ function Storms() {
     return stormsOption(st.years, [basin], st.counts.map((c) => [c[bi]]), st.strong_by ? st.strong_by.map((c) => c[bi]) : st.strong);
   }, [st, basin]);
   const points: MapPoint[] = (live?.rows ?? []).map((r) => ({ id: r.id, name: `${LIVE_TYPES[r.type] ?? r.type}: ${r.name ?? ""}`, lng: r.lon, lat: r.lat,
-    size: r.alert === "red" ? 3 : r.alert === "orange" ? 2 : 1, color: cssVar(ALERT_COLOR[r.alert] ?? "--muted"), text: `${r.country ?? ""} · ${r.alert} alert · from ${String(r.from ?? "").slice(0, 10)}` }));
+    size: r.alert === "red" ? 3 : r.alert === "orange" ? 2 : 1, color: cssVar(ALERT_COLOR[r.alert] ?? "--muted"), text: `${r.country ?? ""} · ${r.alert} alert · from ${dayText(String(r.from ?? "").slice(0, 10))}` }));
   const filter = useMemo(() => ["all", [">=", ["get", "year"], from], ["<=", ["get", "year"], to], [">=", ["coalesce", ["get", "cat"], 0], minCat],
     ...(basin ? [["==", ["get", "basin"], basin]] : [])] as unknown[], [from, to, minCat, basin]);
   const nowFilter = useMemo(() => ["all", [">=", ["coalesce", ["get", "cat"], 0], minCat],
@@ -191,12 +191,12 @@ function Storms() {
           <label>Storms from <input type="number" value={from} min={1980} max={to} onChange={(e) => setFrom(+e.target.value)} style={{ width: 70 }} /></label>
           <label>to <input type="number" value={to} min={from} max={2030} onChange={(e) => setTo(+e.target.value)} style={{ width: 70 }} /></label>
         </>}
-        {now && <span className="muted">{active === null ? "Reading the storms now…" : active.note ?? `${active.n} active in the last 4 days (NOAA, ${active.fetched ?? ""})`}</span>}
+        {now && <span className="muted">{active === null ? "Reading the storms now…" : active.note ?? `${active.n} active in the last 4 days (NOAA, ${dayText(active.fetched) || ""})`}</span>}
         <label>Strength at least <select value={minCat} onChange={(e) => setMinCat(+e.target.value)}>
           <option value={0}>Tropical storm</option>{[1, 2, 3, 4, 5].map((c) => <option key={c} value={c}>Category {c}</option>)}</select></label>
         <label>Ocean <select value={basin} onChange={(e) => setBasin(e.target.value)}>
           <option value="">Every ocean</option>{(st?.basins ?? []).map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
-        <span className="muted">{live?.off ? "Live alerts are off (Settings: Climate)." : live?.error ? live.error : live?.rows.length ? `${live.rows.length} alerts now (GDACS, ${live.fetched})` : ""}</span>
+        <span className="muted">{live?.off ? "Live alerts are off (Settings: Climate)." : live?.error ? live.error : live?.rows.length ? `${live.rows.length} alerts now (GDACS, ${dayText(live.fetched)})` : ""}</span>
       </div>
       <div className="card">
         <div className="map-box"><WorldMap fill values={[]} unit="" decimals={0} diverging={false}
@@ -249,7 +249,7 @@ function Enso() {
             <div className="enso-bar"><span style={{ left: `${Math.max(0, Math.min(100, 50 + d.phase.value * 16.6))}%` }} /></div>
             <div className="small ink-2 enso-scale"><span>La Niña -3</span><span>Neutral</span><span>El Niño +3</span></div>
           </div>
-          <p className="small">El Niño index {d.phase.value > 0 ? "+" : ""}{d.phase.value.toFixed(2)} °C for the three months centred on {d.phase.month}. NOAA&apos;s and the Bureau of Meteorology&apos;s outlooks for the months ahead are on their sites.</p>
+          <p className="small">El Niño index {d.phase.value > 0 ? "+" : ""}{d.phase.value.toFixed(2)} °C for the three months centred on {dayText(d.phase.month)}. NOAA&apos;s and the Bureau of Meteorology&apos;s outlooks for the months ahead are on their sites.</p>
         </div>
       ) : null}
       <div className="card">

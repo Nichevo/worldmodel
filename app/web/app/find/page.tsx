@@ -10,6 +10,7 @@ import { KeyInput } from "@/components/Upkeep";
 import { toast } from "@/lib/ai";
 import { api, type Entity, type FindQuota, type FindResult, type FindStatus, type FoundDataset } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
+import { dayText } from "@/lib/format";
 
 // Find data: search Dateno's index of open datasets (government, statistics and research
 // portals worldwide) for topics the app does not hold yet. Narrow by country and by the
@@ -96,7 +97,7 @@ function FindPage() {
         <h1>Find data</h1>
         {res && res.items.length > 0 && (
           <AskButton title={`Find data: ${q0}`} parts={() => [{ key: "results", kind: "data", label: "Datasets found",
-            text: res.items.map((d) => `${d.title} | ${d.publisher ?? ""} | ${d.countries.map((c) => c.name).join(", ")} | ${d.formats.join(" ")} | ${d.changed ?? ""}`).join("\n") }]} />
+            text: res.items.map((d) => `${d.title} | ${d.publisher ?? ""} | ${d.countries.map((c) => c.name).join(", ")} | ${d.formats.join(" ")} | ${dayText(d.changed) || ""}`).join("\n") }]} />
         )}
       </div>
       <p className="ink-2" style={{ marginTop: 0 }}>
@@ -184,7 +185,7 @@ function FindPage() {
           <h3 style={{ marginTop: 0 }}>Downloaded</h3>
           <p className="small muted" style={{ marginTop: 0 }}>In <code>{status.found_folder}</code>, one folder per dataset with an about.json saying where it came from.</p>
           <ul className="small">
-            {status.found.map((f) => <li key={f.path}>{f.folder} / <b>{f.name}</b> · {mb(f.bytes)} · {f.at.slice(0, 10)}</li>)}
+            {status.found.map((f) => <li key={f.path}>{f.folder} / <b>{f.name}</b> · {mb(f.bytes)} · {dayText(f.at)}</li>)}
           </ul>
         </div>
       )}
@@ -208,11 +209,11 @@ function Result({ d, wished, wish, maxMb, onSaved }: { d: FoundDataset; wished: 
         <h3 style={{ margin: 0 }}>{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.title}</a> : d.title}</h3>
         <span className="card-actions">
           <AskButton title={d.title} parts={() => [{ key: "dataset", kind: "data", label: "Dataset",
-            text: [d.title, where, d.formats.join(" "), d.licence ?? "", d.changed ? `Updated ${d.changed}` : "", d.text].filter(Boolean).join("\n") }]} />
+            text: [d.title, where, d.formats.join(" "), d.licence ?? "", d.changed ? `Updated ${dayText(d.changed)}` : "", d.text].filter(Boolean).join("\n") }]} />
         </span>
       </div>
       <p className="small ink-2" style={{ margin: "2px 0" }}>
-        {where}{d.changed ? ` · updated ${d.changed}` : d.created ? ` · made ${d.created}` : ""}
+        {where}{d.changed ? ` · updated ${dayText(d.changed)}` : d.created ? ` · made ${dayText(d.created)}` : ""}
       </p>
       {d.text && <p className="small" style={{ margin: "4px 0" }}>{d.text}</p>}
       <div className="chips-row small">

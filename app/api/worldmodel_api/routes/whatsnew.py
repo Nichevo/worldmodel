@@ -69,7 +69,7 @@ def records_board(scope: str = Query("key", pattern="^(key|all)$"),
         rs = [r for r in rs if r["kind"] == kind]
     if freq:
         rs = [r for r in rs if r["freq"] == freq]
-    out = _with_meta(rs[:max(limit, 2000)])
+    out = whatsnew.fold_same(_with_meta(rs[:max(limit, 2000)]))
     if topic:
         out = [r for r in out if r.get("topic") == topic]
     return {"scope": scope, "keys": _keys(), "count": len(out), "items": out[:limit],
@@ -111,7 +111,7 @@ def whatsnew_view(days: int | None = Query(None, ge=1, le=90, description="look 
     except Exception as exc:  # noqa: BLE001 - one part failing never stops the strip
         out["figures"], out["figures_error"] = [], str(exc)[:200]
     try:
-        out["records"] = _with_meta([r for r in _records("key") if r["seen_at"] > since][:50])
+        out["records"] = whatsnew.fold_same(_with_meta([r for r in _records("key") if r["seen_at"] > since]))[:50]
     except Exception as exc:  # noqa: BLE001
         out["records"], out["records_error"] = [], str(exc)[:200]
     try:

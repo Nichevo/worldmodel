@@ -3,7 +3,7 @@
 import Help from "@/components/Help";
 import { useEffect, useState } from "react";
 import { api, type EventRow } from "@/lib/api";
-import { localDay } from "@/lib/format";
+import { localDay, dayText } from "@/lib/format";
 
 // This year's public holidays (or next year's from December), month by month.
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -35,7 +35,7 @@ export default function HolidaysCard({ entity, name }: { entity: string; name: s
       </div>
       {!rows.length ? <p className="small muted">Not stored for {year} yet.</p> : (
         <>
-          <p className="small">{shown.filter((e) => e.subkind !== "regional").length} national holidays{next ? <>; next: <b>{next.title}</b> on {next.start_date}</> : ""}.
+          <p className="small">{shown.filter((e) => e.subkind !== "regional").length} national holidays{next ? <>; next: <b>{next.title}</b> on {dayText(next.start_date)}</> : ""}.
             {nRegional > 0 && <label> <input type="checkbox" checked={regional} onChange={(e) => setRegional(e.target.checked)} /> Show {nRegional} regional days</label>}</p>
           <div className="holidays">
             {MONTHS.map((m, i) => {

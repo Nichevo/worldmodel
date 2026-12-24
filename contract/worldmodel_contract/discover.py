@@ -113,25 +113,43 @@ def category(domain: str | None, text: str = "") -> str:
     return "Economy"
 
 
+def unit_words(unit: str) -> tuple[str, str]:
+    """A source's unit as a reader would say it: (before the number, after it). "includes gold, current US$" is ("US$ ", ""),
+    "modeled estimate, per 100,000 live births" is ("", " per 100,000 live births")."""
+    u = (unit or "").strip()
+    if u in ("percent", "%") or u.startswith("% ") or not u:
+        return "", ""
+    if u.endswith(("US$", "US $")) and " per " not in f" {u}":
+        return "US$ ", ""
+    if u.startswith("LCU per"):
+        return "", " " + u.split(",")[0].replace("LCU", "of its own money", 1)
+    if ", per " in u:
+        u = u[u.index(", per ") + 2:]
+    return "", " " + {"persons": "people"}.get(u, u)
+
+
 def num(v: float, unit: str = "", decimals: int = 1) -> str:
-    """A value for a headline: 1.2 million, 45.3%, 3,400."""
+    """A value for a headline: 1.2 million, 45.3%, 3,400. A whole number is written whole: 10, not 10.0."""
     if v is None or not math.isfinite(v):
         return ""
+    def short(x: float, d: int) -> str:
+        t = f"{x:,.{d}f}"
+        return t.rstrip("0").rstrip(".") if "." in t and not t.rstrip("0")[-1:].isdigit() else t
     a = abs(v)
     if unit in ("percent", "%") or unit.startswith("% "):
-        s = f"{v:.{min(decimals, 1)}f}%"
-    elif a >= 1e12:
-        s = f"{v / 1e12:.1f} trillion"
+        return f"{short(v, min(decimals, 1))}%"
+    if a >= 1e12:
+        s = f"{short(v / 1e12, 1)} trillion"
     elif a >= 1e9:
-        s = f"{v / 1e9:.1f} billion"
+        s = f"{short(v / 1e9, 1)} billion"
     elif a >= 1e6:
-        s = f"{v / 1e6:.1f} million"
+        s = f"{short(v / 1e6, 1)} million"
     elif a >= 1e4:
         s = f"{v:,.0f}"
     else:
-        s = f"{v:,.{max(0, min(decimals, 2))}f}"
-    tail = "" if unit in ("percent", "%") or unit.startswith("% ") or not unit else f" {unit}"
-    return s + tail
+        s = short(v, max(0, min(decimals, 2)))
+    before, after = unit_words(unit)
+    return f"{before}{s}{after}"
 
 
 def _lc(name: str) -> str:
@@ -728,6 +746,23 @@ def _world(con, finds: list[dict]) -> dict[str, list[list]]:
     return out
 
 
+def for_country(f: dict, entity: str) -> dict:
+    """A find as one country's page should say it: when the same thing was found in many countries, this country's own
+    headline and figures, with how many others share it."""
+    me = next((m for m in f.get("members") or [] if m["entity_id"] == entity), None)
+    if not me:
+        return f
+    others = len(f["members"]) - 1
+    detail = me["detail"] if me.get("headline") and me["detail"] not in me["headline"] else ""
+    shared = f"The same in {others} other countries." if others > 1 else "The same in one other country." if others else ""
+    chart = dict(f.get("chart") or {})
+    chart["series"] = [s for s in chart.get("series") or [] if s["entity_id"] in (entity, "world", "")]
+    if not any(s["entity_id"] == entity for s in chart["series"]):
+        chart = None
+    return {**f, "headline": me.get("headline") or f"{me['name']}: {me['detail']}", "chart": chart, "value": me.get("value"),
+            "detail": " ".join(x if x.endswith(".") else x + "." for x in (detail, shared) if x)}
+
+
 def merge_alike(finds: list[dict], p: Panel, names: dict[str, str], keys: list[str], world: dict[str, list[list]] | None = None) -> list[dict]:
     """The same thing found for several countries (unemployment at a record high in five
     countries in the same year) becomes one find: the countries named, the first few (key
@@ -753,7 +788,7 @@ def merge_alike(finds: list[dict], p: Panel, names: dict[str, str], keys: list[s
         ind, y = f["indicator_id"], f["years"][-1]
         name = f.get("indicator_name") or ind
         shape = _shape(f)
-        verb = {("record", "hi"): "at its highest in years", ("record", "lo"): "at its lowest in years",
+        verb = {("record", "hi"): "highest", ("record", "lo"): "lowest",
                 ("mover", True): "jumped", ("mover", False): "fell sharply",
                 ("turning", "reversed"): "changed direction", ("turning", "levelled"): "levelled off"}
         what = verb.get((f["kind"], shape)) or verb.get((f["kind"], f.get("rising"))) or KINDS[f["kind"]].lower()
@@ -762,7 +797,7 @@ def merge_alike(finds: list[dict], p: Panel, names: dict[str, str], keys: list[s
         series = [{"entity_id": x["entities"][0], "name": names.get(x["entities"][0], x["entities"][0]),
                    "points": (x["chart"]["series"][0]["points"] if x["chart"]["series"] else [])} for x in order[:MERGE_LINES]]
         first = min((pt[0] for s_ in series for pt in s_["points"]), default=y - 40)
-        ref = [pt for pt in world.get(ind, []) if pt[0] >= first]
+        ref = [pt for pt in world.get(ind, []) if first <= pt[0] <= y]  # not on into the projections
         if ref:
             series.append({"entity_id": "world", "name": "World", "points": ref})
         elif ind in p.data:
@@ -774,11 +809,13 @@ def merge_alike(finds: list[dict], p: Panel, names: dict[str, str], keys: list[s
         best = order[0]
         out.append({**best,
                     "key": f"alike:{f['kind']}:{ind}:{y}:{shape or f.get('rising')}",
-                    "headline": f"{name} {what} in {len(ents)} countries in {y}: {listed}",
+                    "headline": f"{len(ents)} countries had their {what} {_lc(name)} in years in {y}: {listed}" if f["kind"] == "record"
+                                else f"{name} {what} in {len(ents)} countries in {y}: {listed}",
                     "detail": ("Most notable: " if len(order) > MERGE_LINES else "") + " ".join(
                         f"{names.get(x['entities'][0], x['entities'][0])}: {x['detail'] or x['headline'].split(': ', 1)[-1]}"
                         for x in order[:3]) + (f" And {len(order) - 3} more." if len(order) > 3 else ""),
                     "members": [{"entity_id": x["entities"][0], "name": names.get(x["entities"][0], x["entities"][0]),
+                                 "headline": x["headline"],
                                  "detail": x["detail"] or x["headline"].split(": ", 1)[-1], "value": x.get("value")} for x in order],
                     "entities": ents, "years": [min(x["years"][0] for x in g), y],
                     "score": round(min(1.0, max(x["score"] for x in g) + 0.04 * min(4, len(g) - 1)), 3),

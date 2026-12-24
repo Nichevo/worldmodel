@@ -21,6 +21,7 @@ import { entityColors, entityVar } from "@/lib/look";
 import { windowData } from "@/lib/layers";
 import { tileUrl } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
+import { useEntityNames } from "@/lib/flags";
 
 export type Show = null | "all" | CoverId;
 const LABELS: Record<CoverId, string> = { trees: "Tree cover", crops: "Cropland", grass: "Grassland", shrub: "Shrubs and sparse plants",
@@ -81,7 +82,8 @@ export default function LandCompare({ initial, onChange }: { initial: string[]; 
 
   const remove = (id: string) => setIds((v) => v.filter((x) => x !== id));
   const add = (id: string) => { if (id && !ids.includes(id) && ids.length < 4) setIds((v) => [...v, id]); setAdding(""); };
-  const name = (id: string) => covers[id]?.name ?? id;
+  const known = useEntityNames();
+  const name = (id: string) => covers[id]?.name ?? known(id);
   const askText = () => ["Kind\t" + ids.map(name).join("\t"),
     ...COVER_ORDER.map((c) => `${LABELS[c]}\t${ids.map((id) => shareOf(id)[c]?.toFixed(2) ?? "").join("\t")}`)].join("\n");
 
@@ -112,7 +114,7 @@ export default function LandCompare({ initial, onChange }: { initial: string[]; 
       <div className="lc-grid">
         {ids.map((id, i) => (
           <div key={id} className="card lc-panel">
-            <div className="lc-name" style={{ background: entityVar(id, i) }}>{name(id)}</div>
+            <div className="lc-name" style={{ borderLeftColor: entityVar(id, i) }}>{name(id)}</div>
             <div className="lc-body">
               <CoverMap geometry={shapes[id]} colour={colours[i]} show={show} rivers={rivers} zoom={zooms?.[id] ?? null}
                 onFit={(f) => setFits((o) => (o[id]?.zoom === f.zoom ? o : { ...o, [id]: f }))} />

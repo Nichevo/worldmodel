@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Fold from "@/components/Fold";
 import Grid from "@/components/Grid";
 import { api, type HistoryEntry, type HistoryKind } from "@/lib/api";
+import { clock, dayText, localDay } from "@/lib/format";
+import { useRows } from "@/lib/rows";
 import { useSettings } from "@/lib/settings";
 
 // What you opened and looked at, by day: countries, popups, map views, pins and
-// switched indicators. Star an entry to keep it as a bookmark, add a note to
+// switched indicators. The two newest days are open and older ones are one line each, opened when pressed.
+// The same thing opened again on one day is one line. Star an entry to keep it as a bookmark, add a note to
 // remember why. Kept only on this computer.
 const KINDS: { id: HistoryKind | ""; label: string }[] = [
   { id: "", label: "Everything" },
@@ -21,13 +25,28 @@ const KINDS: { id: HistoryKind | ""; label: string }[] = [
 ];
 const KIND_LABEL: Record<HistoryKind, string> = { page: "Page", view: "Map view", pin: "Pin", indicator: "Indicators", fetch: "Fetch", ai: "AI", highlight: "Kept" };
 
+const NEWEST = 2; // days that start open
+const FOUND = 200; // with a search or a filter on, days start open until this many lines show
+
 function dayLabel(day: string): string {
-  const d = new Date(`${day}T12:00:00`);
-  const today = new Date();
-  const diff = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  return d.toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const diff = Math.round((new Date(`${localDay()}T12:00:00`).getTime() - new Date(`${day}T12:00:00`).getTime()) / 86_400_000);
+  return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : dayText(day, { weekday: true });
+}
+
+// The same page or view opened several times in a day: one line for the newest, with the others under it. One you
+// starred or wrote a note on keeps a line of its own.
+type Line = { e: HistoryEntry; again: HistoryEntry[] };
+function joined(list: HistoryEntry[]): Line[] {
+  const out: Line[] = [];
+  const at = new Map<string, Line>();
+  for (const e of list) {
+    if (e.star || e.note) { out.push({ e, again: [] }); continue; }
+    const key = `${e.kind}|${e.detail}|${e.title}`;
+    const line = at.get(key);
+    if (line) line.again.push(e);
+    else { const made = { e, again: [] }; at.set(key, made); out.push(made); }
+  }
+  return out;
 }
 
 export default function HistoryPage() {
@@ -39,6 +58,8 @@ export default function HistoryPage() {
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [pressed, setPressed] = useState<Record<string, boolean>>({}); // the days you opened or folded yourself
+  const filtered = !!(q || kind || starred || since || until);
 
   useEffect(() => {
     let live = true;
@@ -54,12 +75,21 @@ export default function HistoryPage() {
   const days = useMemo(() => {
     const out = new Map<string, HistoryEntry[]>();
     for (const e of entries ?? []) {
-      const d = new Date(e.at);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      out.set(key, [...(out.get(key) ?? []), e]);
+      const key = localDay(new Date(e.at));
+      const list = out.get(key);
+      if (list) list.push(e); else out.set(key, [e]);
     }
-    return [...out];
-  }, [entries]);
+    let before = 0;
+    return [...out].map(([day, list], i) => {
+      const lines = joined(list);
+      const starts = filtered ? before < FOUND : i < NEWEST;
+      before += lines.length;
+      return { day, n: list.length, lines, starts };
+    });
+  }, [entries, filtered]);
+  const isOpen = (d: { day: string; starts: boolean }) => pressed[d.day] ?? d.starts;
+  const all = days.length > 0 && days.every(isOpen);
+  const { rows: listed, more } = useRows(days, { step: 31, what: "days", again: `${q}|${kind}|${starred}|${since}|${until}` });
 
   const update = (id: string, patch: Partial<HistoryEntry>) =>
     setEntries((cur) => cur?.map((e) => (e.id === id ? { ...e, ...patch } : e)) ?? cur);
@@ -85,40 +115,61 @@ export default function HistoryPage() {
         <label className="small"><input type="checkbox" checked={starred} onChange={(e) => setStarred(e.target.checked)} /> Starred only</label>
         <label className="small">From <input type="date" value={since} onChange={(e) => setSince(e.target.value)} /></label>
         <label className="small">to <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+        {days.length > 1 && <button className="small" onClick={() => setPressed(Object.fromEntries(days.map((d) => [d.day, !all])))}>{all ? "Fold every day" : "Open every day"}</button>}
       </div>
       {error && <p className="error">{error}</p>}
       {entries && entries.length === 0 && <p className="muted">Nothing here yet{q || kind || starred || since || until ? " for these filters" : ""}.</p>}
-      {days.map(([day, list]) => (
-        <section key={day} className="card history-day">
-          <h2>{dayLabel(day)} <span className="muted small">{list.length} {list.length === 1 ? "entry" : "entries"}</span></h2>
-          <ul>
-            {list.map((e) => <Row key={e.id} e={e} star={() => star(e)} saveNote={(note) => {
-              update(e.id, { note });
-              api.markHistory(e.id, { note }).catch(() => {});
-            }} />)}
-          </ul>
-        </section>
-      ))}
+      {days.length > 0 && (
+        <div className="card history-days">
+          {listed.map((d) => (
+            <Fold key={d.day} className="history-day" open={isOpen(d)} onOpen={(o) => setPressed({ ...pressed, [d.day]: o })} head={<>
+              <span className="day">{dayLabel(d.day)}</span>
+              <span className="muted small count">{d.n} {d.n === 1 ? "entry" : "entries"}</span>
+              {!isOpen(d) && <span className="ink-2 small peek">{[...new Set(d.lines.map((l) => l.e.title))].slice(0, 8).join(", ")}</span>}
+            </>}>
+              <ul>
+                {d.lines.map((l) => (
+                  <Entry key={l.e.id} line={l} star={star} saveNote={(e, note) => {
+                    update(e.id, { note });
+                    api.markHistory(e.id, { note }).catch(() => {});
+                  }} />))}
+              </ul>
+            </Fold>
+          ))}
+          {more}
+        </div>)}
     </Grid>
   );
 }
 
-function Row({ e, star, saveNote }: { e: HistoryEntry; star: () => void; saveNote: (note: string) => void }) {
+type Marks = { star: (e: HistoryEntry) => void; saveNote: (e: HistoryEntry, note: string) => void };
+
+function Entry({ line, ...marks }: { line: Line } & Marks) {
+  const [open, setOpen] = useState(false);
+  const n = line.again.length;
+  return (
+    <>
+      <Row e={line.e} {...marks} more={n > 0 && <button className="link small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the others" : `${n} more ${n === 1 ? "time" : "times"}`}</button>} />
+      {open && line.again.map((e) => <Row key={e.id} e={e} {...marks} inside />)}
+    </>
+  );
+}
+
+function Row({ e, star, saveNote, more, inside }: { e: HistoryEntry; more?: ReactNode; inside?: boolean } & Marks) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(e.note);
-  const time = new Date(e.at).toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
-    <li className="history-row">
-      <button className={`star${e.star ? " on" : ""}`} onClick={star} aria-pressed={e.star} aria-label={e.star ? "Unstar" : "Star"} title={e.star ? "Starred" : "Star to keep as a bookmark"}>
+    <li className={`history-row${inside ? " inside" : ""}`}>
+      <button className={`star${e.star ? " on" : ""}`} onClick={() => star(e)} aria-pressed={e.star} aria-label={e.star ? "Unstar" : "Star"} title={e.star ? "Starred" : "Star to keep as a bookmark"}>
         {e.star ? "★" : "☆"}
       </button>
-      <span className="muted small time">{time}</span>
+      <span className="muted small time">{clock(e.at)}</span>
       <span className="chip kind">{KIND_LABEL[e.kind]}{e.detail === "popup" ? " · popup" : ""}</span>
       <span className="title">{e.url ? <Link href={e.url}>{e.title}</Link> : e.title}</span>
-      <button className="link small" onClick={() => setEditing(!editing)}>{e.note ? "Edit note" : "Note"}</button>
+      <span className="acts">{more}<button className="link small" onClick={() => setEditing(!editing)}>{e.note ? "Edit note" : "Note"}</button></span>
       {e.note && !editing && <div className="note small ink-2">{e.note}</div>}
       {editing && (
-        <form className="note-form" onSubmit={(ev) => { ev.preventDefault(); saveNote(note.trim()); setEditing(false); }}>
+        <form className="note-form" onSubmit={(ev) => { ev.preventDefault(); saveNote(e, note.trim()); setEditing(false); }}>
           <input type="text" value={note} onChange={(ev) => setNote(ev.target.value)} placeholder="Why this mattered" maxLength={2000} autoFocus aria-label="Note" />
           <button type="submit">Save</button>
         </form>

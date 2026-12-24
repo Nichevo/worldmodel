@@ -3,6 +3,7 @@
 import Help from "@/components/Help";
 import { useEffect, useState } from "react";
 import { api, type Texts, type WikiImage, type Wikipedia } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 // The Wikipedia introduction and pictures (fetched once a month at most, within the
 // daily limit in Settings) and the Wikidata facts box for a country.
@@ -39,7 +40,7 @@ export default function CountryAbout({ entity }: { entity: string }) {
             {page.extract.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
             <p className="caption">
               {page.url && <><a href={page.url} target="_blank" rel="noreferrer">Read more on Wikipedia</a> · </>}
-              {page.licence} · copy from {page.fetched_at.slice(0, 10)}, refreshed monthly
+              {page.licence} · copy from {dayText(page.fetched_at)}, refreshed monthly
               {wiki?.status === "stale" ? " (due for a refresh)" : ""}
             </p>
           </>
@@ -55,7 +56,7 @@ export default function CountryAbout({ entity }: { entity: string }) {
               {factFields.map((f) => (
                 <div key={f.field_key}>
                   <dt>{f.field}</dt>
-                  <dd>{f.field_key === "P856" ? <a href={f.content.split("; ")[0]} target="_blank" rel="noreferrer">{f.content.split("; ")[0]}</a> : f.content}</dd>
+                  <dd>{f.field_key === "P856" ? <a href={f.content.split("; ")[0]} target="_blank" rel="noreferrer">{f.content.split("; ")[0]}</a> : f.content.split("; ").map((x) => dayText(x)).join("; ")}</dd>
                 </div>
               ))}
             </dl>

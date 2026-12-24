@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import Beside from "@/components/Beside";
 import AskButton from "@/components/AskButton";
 import CrowdRow from "@/components/CrowdRow";
 import CrowdTopics from "@/components/CrowdTopics";
@@ -11,6 +12,8 @@ import Flag from "@/components/Flag";
 import Grid, { Guarded } from "@/components/Grid";
 import PunditsTab from "@/components/PunditsTab";
 import WorldMap from "@/components/WorldMapLazy";
+import { useEntityNames } from "@/lib/flags";
+import { dayText, plainText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
@@ -46,7 +49,7 @@ function CrowdView() {
       <AskButton title={name} parts={async () => {
         const l = await crowdApi.list({ limit: 40 });
         return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
-          { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${q.closes?.slice(0, 10) ?? "?"}`).join("\n") }];
+          { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${dayText(q.closes) || "?"}`).join("\n") }];
       }} />}>
       {tab === "topics" && <CrowdTopics onMore={(category, country) => { setFilter({ category, country }); router.push("/crowd?tab=questions"); }} />}
       {tab === "questions" && <QuestionsTab key={`${filter.category}|${filter.country}`} country={filter.country} category={filter.category} />}
@@ -150,9 +153,9 @@ function EventsTab() {
           <thead><tr><th>Question</th><th>Resolved</th><th>Chance {e.score_days} days before</th><th>First leaned right</th><th /></tr></thead>
           <tbody>{e.items.map((i) => (
             <tr key={i.question_key}><td><Link href={`/crowd/question?key=${encodeURIComponent(i.question_key)}`}>{i.title}</Link>
-              <div className="small muted">{i.site_name} · {i.closed}</div></td>
+              <div className="small muted">{i.site_name} · {dayText(i.closed)}</div></td>
               <td>{i.resolution}</td><td>{pct(i.chance)}</td>
-              <td className="small">{i.first_right ? `${i.first_right}${i.lead_days != null ? ` (${i.lead_days} days ahead)` : ""}` : "–"}</td>
+              <td className="small">{i.first_right ? `${dayText(i.first_right)}${i.lead_days != null ? ` (${i.lead_days} days ahead)` : ""}` : "–"}</td>
               <td>{i.surprise && <b className="error small">Surprise</b>}</td></tr>))}</tbody>
         </table>
         <p className="caption">A surprise is a yes the crowd gave under 20%, or a no it gave over 80%, {e.score_days} days before closing. Lead is how long before closing
@@ -165,26 +168,32 @@ function EventsTab() {
 function ConflictTab() {
   const [rows, setRows] = useState<ConflictRow[] | null>(null);
   const [pick, setPick] = useState<string | null>(null);
+  const [find, setFind] = useState("");
+  const name = useEntityNames();
   useEffect(() => { crowdApi.conflict().then((r) => setRows(r.rows)).catch(() => setRows([])); }, []);
   if (!rows) return <p className="muted">Loading…</p>;
   if (!rows.length) return <div className="card"><p>No ViEWS forecasts stored yet. They come with <code>.\refresh.bat</code> about once a month
     (Settings &gt; Predictions, ViEWS conflict forecasts).</p></div>;
-  const values = rows.map((r) => ({ entity_id: r.entity_id, value: Math.log10(1 + r.deaths), status: "F" }));
+  const values = rows.map((r) => ({ entity_id: r.entity_id, value: Math.round(r.deaths), status: "F" }));
+  const listed = rows.filter((r) => !find || plainText(name(r.entity_id)).includes(plainText(find)));
+  const here = rows.find((r) => r.entity_id === pick);
   return (
     <Guarded>
-      <div className="card">
-        <div className="card-head"><h3>Predicted deaths in state-based conflict, next 12 months</h3></div>
-        <div className="map-box"><WorldMap values={values} unit="log10 deaths" decimals={1} diverging={false} onPick={(iso) => setPick(iso)} /></div>
-        <p className="caption">Colour is on a log scale (1 = 10 deaths, 3 = 1,000). ViEWS run {rows[0]?.run}. Click a country to open its page.</p>
-        {pick && <p><Link href={`/entity/${pick}#crowd`}>Open {pick}</Link></p>}
-      </div>
-      <div className="card">
-        <table className="summary-table"><thead><tr><th>Country</th><th>Predicted deaths, 12 months</th><th>Highest monthly chance of 25 or more deaths</th></tr></thead>
-          <tbody>{rows.slice(0, 40).map((r) => <tr key={r.entity_id}><td><Flag id={r.entity_id} /> <Link href={`/entity/${r.entity_id}#crowd`}>{r.entity_id}</Link></td>
-            <td>{Math.round(r.deaths).toLocaleString()}</td><td>{pct(r.chance)}</td></tr>)}</tbody></table>
-        <p className="caption">ViEWS forecasts are a model, not a crowd: they come from past fighting, politics and economics, and are best at saying where fighting
-          continues rather than where it starts.</p>
-      </div>
+      <Beside name="Countries" head={<input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a country" aria-label="Find a country" />} list={
+        <table className="small click-rows fits">
+          <thead><tr><th>Country</th><th className="num">Deaths</th><th className="num" title="The highest chance in any one month of 25 or more deaths">Worst month</th></tr></thead>
+          <tbody>{listed.map((r) => <tr key={r.entity_id} className={r.entity_id === pick ? "on" : ""} onClick={() => setPick(r.entity_id)}>
+            <td><Flag id={r.entity_id} /> <Link href={`/entity/${r.entity_id}#crowd`} onClick={(e) => e.stopPropagation()}>{name(r.entity_id)}</Link></td>
+            <td className="num">{Math.round(r.deaths).toLocaleString("en")}</td><td className="num">{pct(r.chance)}</td></tr>)}</tbody></table>}>
+        <div className="card">
+          <h3>Predicted deaths in state-based conflict, next 12 months</h3>
+          <div className="map-box beside-map" style={{ height: 520 }}><WorldMap fill values={values} unit="deaths" decimals={0} diverging={false} onPick={(iso) => setPick(iso)} selected={pick ? [pick] : []} /></div>
+          {here ? <p><b>{name(here.entity_id)}</b>: {Math.round(here.deaths).toLocaleString("en")} deaths predicted, and up to {pct(here.chance)} chance of 25 or more in one month. <Link href={`/entity/${here.entity_id}#crowd`}>Open its page</Link></p>
+            : <p className="small muted">Press a country on the map or in the list.</p>}
+          <p className="caption">Worst month: the highest chance in any one month of 25 or more deaths. ViEWS forecasts are a model, not a crowd: they come from past fighting, politics and economics,
+            and are best at saying where fighting continues rather than where it starts. Run {rows[0]?.run}.</p>
+        </div>
+      </Beside>
     </Guarded>
   );
 }

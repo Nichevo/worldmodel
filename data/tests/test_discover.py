@@ -149,7 +149,7 @@ def test_the_same_find_in_several_countries_becomes_one():
     highs = [f for f in merged if f.get("merged")]
     assert len(highs) == 1 and highs[0]["entities"][0] == "AUS" and set(highs[0]["entities"]) == {"NZL", "AUS", "FJI"}
     assert len(highs[0]["members"]) == 3 and highs[0]["detail"].count(":") == 3
-    assert highs[0]["headline"] == "Unemployment rate at its highest in years in 3 countries in 2019: Australia, Fiji and 1 more"
+    assert highs[0]["headline"] == "3 countries had their highest unemployment rate in years in 2019: Australia, Fiji and 1 more"
     assert [s["name"] for s in highs[0]["chart"]["series"]][-1] == "World" and len(highs[0]["chart"]["series"]) == 4
     assert any(f["entities"] == ["USA"] for f in merged)  # the record low stays on its own
     alone = d.merge_alike(found, p, NAMES, [])  # no world figure: the middle country stands in

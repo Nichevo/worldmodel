@@ -25,6 +25,7 @@ import { LAND_COVER } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
 import { useTab } from "@/lib/tab";
 import { LAND_VIEWS, viewLabel } from "@/lib/views";
+import EntityName from "@/components/EntityName";
 
 // Land: what the world's land is used for since 1700, where it goes, cities and how they
 // spread, trees, New Zealand's land cover in detail, and land beside climate.
@@ -317,7 +318,7 @@ function TreesTab({ entity, pick }: { entity: string; pick: (c: string) => void 
     <Guarded>
       <Picker entity={entity} pick={pick} world={false} />
       <div className="card">
-        <h3>Tree cover lost each year, {entity}</h3>
+        <h3>Tree cover lost each year, <EntityName id={entity} /></h3>
         {o?.series.gfw_tree_cover_loss_ha?.length ? <EChart option={loss} height={260} label="Tree cover lost each year" /> : NOT_LOADED}
         <p className="caption">Global Forest Watch (Hansen, University of Maryland), trees taller than 5 m covering 30% or more of the ground. Harvested plantations count as
           loss and regrowth is not netted off, so in New Zealand much of the loss is pine harvest that is replanted.
@@ -463,8 +464,8 @@ function ClimateTab({ entity, pick }: { entity: string; pick: (c: string) => voi
     <>
       <Picker entity={entity} pick={pick} world={false} />
       <Grid className="two">
-        <div className="card"><h3>Land, {entity}</h3>{Object.keys(d.series).some((k) => k.startsWith("land_")) ? <EChart option={landLines} height={280} label="Land over time" /> : NOT_LOADED}</div>
-        <div className="card"><h3>Climate, fires and emissions from land, {entity}</h3><EChart option={climLines} height={280} label="Climate over time" />
+        <div className="card"><h3>Land, <EntityName id={entity} /></h3>{Object.keys(d.series).some((k) => k.startsWith("land_")) ? <EChart option={landLines} height={280} label="Land over time" /> : NOT_LOADED}</div>
+        <div className="card"><h3>Climate, fires and emissions from land, <EntityName id={entity} /></h3><EChart option={climLines} height={280} label="Climate over time" />
           <p className="caption">Temperature against normal on the left axis; the rest on the right (each in its own unit, so compare their shape over time).</p></div>
       </Grid>
       <p className="small ink-2">Both ways round: clearing forest and farming add emissions (land use and agriculture sectors), while forest growing back takes carbon up;

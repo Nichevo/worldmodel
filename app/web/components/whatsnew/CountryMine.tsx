@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PinDialog, WatchPlaceDialog } from "@/components/whatsnew/Dialogs";
 import { toast } from "@/lib/ai";
 import { allNotes, notesApi, onNotesChange, type Note } from "@/lib/whatsnew";
+import { dayText } from "@/lib/format";
 
 // On a country page: watch it, pin it to a board, and your notes on it (notes on the country, and date notes for it).
 export default function CountryMine({ entity, name }: { entity: string; name: string }) {
@@ -31,7 +32,7 @@ export default function CountryMine({ entity, name }: { entity: string; name: st
       }}><input value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} required autoFocus style={{ flex: 1 }} placeholder={`A note on ${name}`} />
         <button type="submit" className="small">Keep</button></form>}
       {notes.length > 0 && <ul className="since-list">{notes.slice(0, 5).map((n) => (
-        <li key={n.id}><span className="note-mark">✎</span> {n.kind === "date" ? <b>{n.date}: </b> : null}{n.text}</li>))}
+        <li key={n.id}><span className="note-mark">✎</span> {n.kind === "date" ? <b>{dayText(n.date)}: </b> : null}{n.text}</li>))}
         {notes.length > 5 && <li><Link href={`/notes`}>All {notes.length} notes</Link></li>}</ul>}
       {dialog === "watch" && <WatchPlaceDialog entity={entity} entityName={name} onClose={() => setDialog(null)} />}
       {dialog === "pin" && <PinDialog card={{ kind: "country", entity, title: name }} onClose={() => setDialog(null)} />}

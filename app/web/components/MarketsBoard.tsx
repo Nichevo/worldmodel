@@ -7,6 +7,7 @@ import Help from "@/components/Help";
 import { Spark } from "@/components/EconomyNowCard";
 import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
 import { api, type MarketRow, type Markets } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 // The Markets tab (Sectors): bond yields, currencies, share prices and main commodities in one
 // place, each with today's level, the change on the week, month and year, and a one-year line.
@@ -25,7 +26,7 @@ function chg(v: number | null, kind: "pt" | "pct"): { text: string; style: React
     style: { color: v > 0 ? "var(--pos, #174a9c)" : v < 0 ? "var(--neg, #a8460a)" : undefined } };
 }
 
-const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = (d: string) => dayText(d);
 
 export default function MarketsBoard() {
   const [d, setD] = useState<Markets | null>(null);
@@ -52,7 +53,7 @@ export default function MarketsBoard() {
                       <tr key={r.label} className={r.stale ? "muted" : ""}>
                         <td><Link href={`/indicator/${r.indicator_id}`}>{r.label}</Link></td>
                         <td className="c" title={`${r.freq === "D" ? DAY(r.date) : r.period} · ${r.source}`}><b>{level(r)}</b>
-                          <div className="muted" style={{ fontSize: 11 }}>{r.freq === "D" ? DAY(r.date) : r.period}</div></td>
+                          <div className="muted" style={{ fontSize: 11.5 }}>{r.freq === "D" ? DAY(r.date) : r.period}</div></td>
                         <td className="c" style={w.style}>{w.text}</td><td className="c" style={m.style}>{m.text}</td><td className="c" style={y.style}>{y.text}</td>
                         <td style={{ cursor: "pointer" }} title="Whole history" {...hover.bind(r.spark, r.label)}
                           onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.label, label: r.label, unit: r.unit,

@@ -7,6 +7,7 @@ import Grid from "@/components/Grid";
 import Tabs from "@/components/Tabs";
 import { type CxArea, type CxAreas, type CxItem, type CxSearch, type CxThing, KIND_COLOUR, cxApi } from "@/lib/connections";
 import { CONNECTION_VIEWS } from "@/lib/views";
+import { dayText } from "@/lib/format";
 
 // Connections (Explore > Connections): how the app's figures, pages and models hang together.
 //   The whole web   every data area, joined where the relationship scan found figures moving together
@@ -259,7 +260,7 @@ function ThingView({ id, allLinks, open }: { id: string; allLinks: boolean; open
           <div className="card cx-newscard">
           <h3 className="cx-fh">In the news <small>{d.news.length}</small></h3>
           {d.news.length ? <ul className="cx-news">{d.news.map((n) => <li key={`${n.date}-${n.headline}`}>
-            <span className="muted small">{n.date} · {n.outlet}</span>
+            <span className="muted small">{dayText(n.date)} · {n.outlet}</span>
             {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a> : <span>{n.headline}</span>}
           </li>)}</ul> : <p className="muted small">No kept news names it. News is read from Wikipedia Current events, GDELT and the news feeds (Discover &gt; News); headlines are matched on the thing&apos;s name and its other names.</p>}
         </div>

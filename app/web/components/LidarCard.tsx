@@ -10,6 +10,7 @@ import {
   BANDS, CHANGE_KEY, type LidarKind, type LidarPair, type LidarResult, type LidarView, lidarFile, lidarResult, lidarWork, m3, num, PATCH_COLOUR, pct,
   type SurveyFigures, VIEW_KEY, VIEWS,
 } from "@/lib/lidar";
+import { timeText, utc } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 
@@ -210,7 +211,7 @@ export default function LidarCard({ kind, id, name }: { kind: LidarKind; id: str
           {!!r.new_surveys?.length && <p className="small">LINZ has added {r.new_surveys.length} survey{r.new_surveys.length > 1 ? "s" : ""} here since: <button onClick={work} disabled={busy}>Work it out again</button></p>}
           {r.notes?.map((n) => <p key={n} className="small muted">{n}</p>)}
           <p className="caption">
-            {r.attribution} Read at {r.cell_m} m, worked out {r.worked_out?.slice(0, 16).replace("T", " ")} UTC.{" "}
+            {r.attribution} Read at {r.cell_m} m, {r.worked_out ? `worked out ${timeText(utc(r.worked_out))}` : ""}.{" "}
             <button className="link small" onClick={work} disabled={busy}>Work it out again</button> · <Link href="/spotting?tab=lidar">All laser surveys</Link> ·
             Map layers Ā Ă ă show the same on the main map, zoomed in.
           </p>

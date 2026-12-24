@@ -6,6 +6,7 @@ import { toast } from "@/lib/ai";
 import { api, type JobBrief, type QueueItem, type SaveQueue, type WebPage } from "@/lib/api";
 import Grid from "@/components/Grid";
 import { JobPanel, useJob } from "@/components/Upkeep";
+import { clock } from "@/lib/format";
 
 // Pages to save: the pages a site keeps from programs, saved from your own browser in any
 // order, with no timer per page. Each file is checked as soon as it lands (in Downloads, the
@@ -98,7 +99,7 @@ export default function SavePagesPage() {
             {items.length > 1 && <button disabled={busy} onClick={() => act(() => api.webOpenAll(items.filter((i) => i.status !== "arrived").map((i) => i.id)))}
               title="Opens each page still waiting in this computer's own browser, a few seconds apart">Open all {items.filter((i) => i.status !== "arrived").length} in my browser</button>}
             {!watching && items.length > 0 && <button disabled={busy || !!otherJob} onClick={() => act(() => api.webRun("watch", items.map((i) => i.id)), "Watching for them")}>Start watching</button>}
-            {watching && <span className="small muted">Watching until {queue?.until ? new Date(queue.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "later"}.{" "}
+            {watching && <span className="small muted">Watching until {queue?.until ? clock(queue.until) : "later"}.{" "}
               <button className="link small" disabled={busy} onClick={() => act(() => api.webStopWatch(), "Stopped watching; the rest stay on the list")}>Stop watching</button></span>}
             {otherJob && <span className="small muted">{jobBrief?.label} is running; watching starts once it is done.</span>}
           </div>

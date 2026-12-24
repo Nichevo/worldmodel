@@ -6,6 +6,7 @@ import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
 import { dayOf, dayToDate, fmtDay, ICE_COLOR, iceImage, iceStripOption, MONTHS, seaIceApi, seaIceOption, type SeaIce } from "@/lib/climate";
+import { dayText } from "@/lib/format";
 
 // Sea ice through the year: every year since 1978 round a circle (January at the top), the chosen year
 // in gold, the 1981-2010 median dashed inside its usual range, and NSIDC's map of the ice for the month
@@ -114,8 +115,8 @@ export default function SeaIceCard() {
   const name = pole === "ATA" ? "Antarctic" : "Arctic";
   const ask = () => d && openAsk({ title: `${name} sea ice through the year`, parts: [{
     key: "ice", kind: "data" as const, label: `${name} sea ice extent, lowest and highest day of each year (million km²)`,
-    text: ["Year\tLowest\tDay\tHighest\tDay", ...d.low.map((l, i) => `${l.year}${l.partial ? " (part)" : ""}\t${l.value.toFixed(2)}\t${l.day}\t${d.high[i]?.value.toFixed(2)}\t${d.high[i]?.day}`),
-      d.latest ? `Newest: ${d.latest.day} ${d.latest.value.toFixed(2)} (median that day ${d.latest.median?.toFixed(2) ?? "?"})` : ""].join("\n"),
+    text: ["Year\tLowest\tDay\tHighest\tDay", ...d.low.map((l, i) => `${l.year}${l.partial ? " (part)" : ""}\t${l.value.toFixed(2)}\t${dayText(l.day)}\t${d.high[i]?.value.toFixed(2)}\t${d.high[i]?.day}`),
+      d.latest ? `Newest: ${dayText(d.latest.day)} ${d.latest.value.toFixed(2)} (median that day ${d.latest.median?.toFixed(2) ?? "?"})` : ""].join("\n"),
   }] });
 
   const head = (
@@ -178,7 +179,7 @@ export default function SeaIceCard() {
       <EChart option={strip} height={140} label={`${which === "low" ? "Lowest" : "Highest"} ${name} sea ice extent each year: click a year`} onReady={stripReady} />
       <p className="caption">
         Extent is the ocean area with at least 15% ice cover. {d.kind === "monthly" ? "Monthly averages (the daily file is not loaded yet). " : "Daily (five-day averages), every other day before July 1987. "}
-        {d.latest ? <>Newest day {d.latest.day}: {d.latest.value.toFixed(2)} million km²{d.latest.median !== null ? `, ${d.latest.median.toFixed(2)} is the ${d.base} median for the day` : ""}{d.latest.rank ? `, ${d.latest.rank === 1 ? "the lowest" : `${ord(d.latest.rank)} lowest`} of ${d.latest.of} years for the day` : ""}. </> : null}
+        {d.latest ? <>Newest day {dayText(d.latest.day)}: {d.latest.value.toFixed(2)} million km²{d.latest.median !== null ? `, ${d.latest.median.toFixed(2)} is the ${d.base} median for the day` : ""}{d.latest.rank ? `, ${d.latest.rank === 1 ? "the lowest" : `${ord(d.latest.rank)} lowest`} of ${d.latest.of} years for the day` : ""}. </> : null}
         The map in the middle is NSIDC&apos;s picture for the month (median edge marked), loaded from their site. Data: {d.source}.
       </p>
     </div>

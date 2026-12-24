@@ -7,7 +7,7 @@ import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import { api, type StorageItem, type StorageSeries, type StorageTotals } from "@/lib/api";
 import { useSavePicture } from "@/lib/cards";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { dayLabel, storageAreas, storageClock, storageLines } from "@/lib/markets";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { streamHeight, streamOption } from "@/lib/stream";
@@ -80,7 +80,7 @@ function StoragePage() {
     return pct;
   };
   const title = data ? `${data.name}: ${data.entity_name}, ${data.year} against ${data.years_back.length} years before` : "";
-  const note = data ? `Latest ${data.latest.date}: ${fmt(data.latest.value)}; ${data.years_back.length}-year average for this time of year ${fmt(data.latest.average)}.` : "";
+  const note = data ? `Latest ${dayText(data.latest.date)}: ${fmt(data.latest.value)}; ${data.years_back.length}-year average for this time of year ${fmt(data.latest.average)}.` : "";
   return (
     <Grid>
       <div className="title-row"><h1>Oil and gas stocks</h1></div>

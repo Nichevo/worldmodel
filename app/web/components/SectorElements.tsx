@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import type { SectorElement, SectorElements as Elements } from "@/lib/api";
 import { WithTerms } from "@/components/SectorExplain";
+import { dayText } from "@/lib/format";
 
 type Terms = { term: string; text: string }[];
 
@@ -110,7 +111,7 @@ export function SectorElementsCard({ e, terms }: { e: Elements; terms: Terms }) 
           <ul className="small">{e.figures.map((c) => <li key={c.title}><b>{c.title}</b>{/^[a-z]/.test(c.text) ? " " : ": "}{c.text}</li>)}</ul>
         </div>
       </div>
-      <p className="caption">Written by hand, rough and rounded. Click an element for more. {e.checked ? `China's export rules checked ${e.checked}.` : ""}</p>
+      <p className="caption">Written by hand, rough and rounded. Click an element for more. {e.checked ? `China's export rules checked ${dayText(e.checked)}.` : ""}</p>
       {open ? (
         <aside className="el-panel" role="dialog" aria-label={open.name}>
           <div className="el-panel-head">

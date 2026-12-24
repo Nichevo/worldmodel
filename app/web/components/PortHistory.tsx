@@ -8,6 +8,7 @@ import { PortServices, type PortServ } from "@/components/ShipServices";
 import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
+import { dayText, timeText } from "@/lib/format";
 
 // Ships and planes > Ports: one port's history from the cargo and container ships we followed
 // there. Each call's arrival and departure against what was first booked (the port's own list
@@ -64,7 +65,7 @@ type History = {
 };
 
 const PERIODS: [number, string][] = [[30, "30 days"], [90, "90 days"], [365, "a year"], [3650, "all kept"]];
-const short = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) : "");
+const short = (t?: number | null) => (t ? timeText(t * 1000, { year: false }) : "");
 const dur = (h?: number | null) => (h == null ? "—" : Math.abs(h) >= 48 ? `${(h / 24).toFixed(1)} days` : `${Math.round(h)} h`);
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "—");
 const STAY_BINS: [number, string][] = [[6, "under 6 h"], [12, "6–12 h"], [24, "12–24 h"], [48, "1–2 days"], [72, "2–3 days"], [120, "3–5 days"], [Infinity, "over 5 days"]];
@@ -234,7 +235,7 @@ export default function PortHistory({ openShip, initial = "" }: { openShip: (id:
         <span className="seg" role="group" aria-label="How far back">
           {PERIODS.map(([d, l]) => <button key={d} className={d === days ? "on" : ""} aria-pressed={d === days} onClick={() => setDays(d)}>{l}</button>)}
         </span>
-        {h?.since && <span className="muted">calls kept from {new Date(h.since * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>}
+        {h?.since && <span className="muted">calls kept from {dayText(h.since * 1000)}</span>}
       </div>
       {ports && !ports.length && <p className="small muted">No port calls kept yet. They are kept while ships are collected and schedules are on (Settings › Transport);
         Open Waters fills in earlier calls for ships it has history for.</p>}

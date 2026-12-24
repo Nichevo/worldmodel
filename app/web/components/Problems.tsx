@@ -1,22 +1,23 @@
 "use client";
 
+import Fold from "@/components/Fold";
 import { ProblemReportButton } from "@/components/ProblemReport";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Problem } from "@/lib/api";
 import { useDensity } from "@/lib/density";
+import { dayText, timeText } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 
 // Refresh problems in plain words: each failed check, failed download or stopped build
 // from the refresh log, how often it has happened and whether a later run fixed it.
-const when = (iso: string) => new Date(iso).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" });
+const KIND = { fetch: "Download", check: "Check", warning: "Warning", build: "Build" } as Record<string, string>;
 
 function repeats(p: Problem): string {
-  if (p.times === 1) return `Happened once, ${when(p.last_seen)}.`;
+  if (p.times === 1) return `Happened once, ${timeText(p.last_seen)}.`;
   const row = p.in_a_row > 1 ? ` The last ${p.in_a_row} runs in a row.` : "";
-  return `Happened ${p.times} times since ${day(p.first_seen)}, most recently ${when(p.last_seen)}.${row}`;
+  return `Happened ${p.times} times since ${dayText(p.first_seen)}, most recently ${timeText(p.last_seen)}.${row}`;
 }
 
 // A ready-to-paste summary for the project thread.
@@ -32,33 +33,29 @@ function details(p: Problem): string {
   ].filter(Boolean).join("\n");
 }
 
-function ProblemItem({ p }: { p: Problem }) {
+function ProblemItem({ p, start }: { p: Problem; start?: boolean }) {
   const [copied, setCopied] = useState(false);
   const copy = () => navigator.clipboard?.writeText(details(p)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
   return (
-    <div className={`problem ${p.open ? "open" : "fixed"}`}>
-      <div className="problem-head">
-        <b>{p.title}</b>
-        {p.times > 1 && <span className="status warn">{p.times}×</span>}
-        <span className="muted small">{p.kind === "fetch" ? "Download" : p.kind === "check" ? "Validation check" : p.kind === "warning" ? "Warning" : "Build"}</span>
-      </div>
-      <p className="small" style={{ margin: "4px 0" }}>{p.explain}</p>
-      {p.summary && p.summary !== p.explain && <p className="small" style={{ margin: "4px 0" }}><code>{p.summary}</code></p>}
+    <Fold start={start} head={<>
+      <span className={`status ${p.open ? (p.kind === "warning" ? "warn" : "critical") : "off"}`}>{KIND[p.kind] ?? "Build"}</span>
+      <span className="grow"><b>{p.title.replace(/^Download failed: /, "")}</b></span>
+      <span className="small muted nowrap">{p.in_a_row > 1 ? `${p.in_a_row} in a row, ` : p.times > 1 ? `${p.times} times, ` : ""}{dayText(p.last_seen, { year: "auto" })}</span>
+    </>}>
+      <p className="small">{p.explain} {p.open && p.todo}</p>
+      {p.summary && p.summary !== p.explain && <p className="small"><code style={{ wordBreak: "break-word" }}>{p.summary}</code></p>}
       {p.examples.length > 0 && (
         <details className="small">
           <summary>What failed ({p.examples.length}{p.examples.length >= 12 ? "+" : ""} lines)</summary>
           <ul className="problem-rows">{p.examples.map((e, i) => <li key={i}><code>{e}</code></li>)}</ul>
         </details>
       )}
-      <p className="small ink-2" style={{ margin: "4px 0" }}>
-        {repeats(p)}{!p.open && p.fixed_at ? ` Fixed by the run of ${when(p.fixed_at)}.` : ""}
-      </p>
-      {p.open && <p className="small" style={{ margin: "4px 0" }}>{p.todo}</p>}
-      <p className="small" style={{ margin: "4px 0" }}>
-        <button onClick={copy}>{copied ? "Copied" : "Copy details"}</button>
+      <p className="small ink-2">{repeats(p)}{!p.open && p.fixed_at ? ` Fixed by the run of ${timeText(p.fixed_at)}.` : ""}</p>
+      <p className="small">
+        <button className="small" onClick={copy}>{copied ? "Copied" : "Copy details"}</button>
         {p.build_id && <span className="muted"> Report: <code>var\warehouse\reports\{p.build_id}.md</code></span>}
       </p>
-    </div>
+    </Fold>
   );
 }
 
@@ -71,25 +68,17 @@ export default function ProblemsCard() {
   return (
     <div className="card" id="problems">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>Problems{open.length ? ` (${open.length} open)` : ""}</h2>
+        <h3 style={{ margin: 0 }}>Problems{open.length ? ` (${open.length} open)` : ""}</h3>
         {open.length > 0 && <ProblemReportButton what={open.slice(0, 8).map((p) => `${p.kind}: ${p.summary ?? p.key}`).join("\n")} />}
       </div>
       {error && <p className="error">{error}</p>}
-      {list && open.length === 0 && (
-        <p className="ink-2" style={{ marginTop: 0 }}>No open problems: the latest refresh passed{fixed.length ? " and fixed everything listed below" : ""}.</p>
-      )}
-      {open.length > 0 && (
-        <p className="ink-2" style={{ marginTop: 0 }}>
-          From the refresh log, latest first. A problem stays open until a later refresh passes (or, for a download, fetches that source).
-        </p>
-      )}
-      {open.map((p) => <ProblemItem key={p.key} p={p} />)}
-      {fixed.length > 0 && (
-        <details style={{ marginTop: 8 }}>
-          <summary>Fixed ({fixed.length})</summary>
-          {fixed.map((p) => <ProblemItem key={p.key} p={p} />)}
-        </details>
-      )}
+      {!list && !error && <p className="muted">Loading…</p>}
+      {list && <p className="ink-2 small" style={{ marginTop: 0 }}>
+        {open.length === 0 ? `No open problems: the latest refresh passed${fixed.length ? " and fixed everything listed below" : ""}.`
+          : "From the refresh log, latest first. One stays open until a later refresh passes (or, for a download, fetches that source). The app keeps the last good data meanwhile."}
+      </p>}
+      {open.map((p) => <ProblemItem key={p.key} p={p} start={open.length === 1} />)}
+      {fixed.length > 0 && <Fold head={<span className="grow ink-2">Fixed <span className="small muted">{fixed.length}</span></span>}>{fixed.map((p) => <ProblemItem key={p.key} p={p} />)}</Fold>}
     </div>
   );
 }

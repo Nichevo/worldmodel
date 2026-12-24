@@ -12,6 +12,7 @@ import { saveText } from "@/lib/download";
 import { useSettings } from "@/lib/settings";
 import { AI_VIEWS } from "@/lib/views";
 import { useView } from "@/lib/tab";
+import { timeText } from "@/lib/format";
 
 // AI notes: every question asked of the local AI, with what went with it, the
 // answer, its speed and tokens, a rating, tags and a note. A Statistics tab adds up
@@ -97,7 +98,7 @@ function AnswerCard({ a, focused, onChange, onDelete }: { a: AIAnswer; focused: 
     <article className={`card answer-card${focused ? " focused" : ""}`} id={`a-${a.id}`}>
       <div className="card-head">
         <h3>{a.question}</h3>
-        <span className="small muted">{a.created_at.slice(0, 16).replace("T", " ")}</span>
+        <span className="small muted">{timeText(a.created_at)}</span>
       </div>
       <p className="small muted" style={{ margin: "0 0 6px" }}>
         {a.model} · about <Link href={a.page || "/"}>{a.title || a.page}</Link>
@@ -141,7 +142,7 @@ const clean = (t: string) => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim
 function answersMarkdown(items: AIAnswer[]): string {
   const out = [`# AI notes`, "", `Saved ${new Date().toISOString().slice(0, 10)}, ${items.length} question${items.length === 1 ? "" : "s"}.`, ""];
   for (const a of items) {
-    out.push(`## ${a.question}`, "", `*${a.model}, ${a.created_at.slice(0, 16).replace("T", " ")}, about ${a.title || a.page}*`, "", clean(a.answer), "");
+    out.push(`## ${a.question}`, "", `*${a.model}, ${timeText(a.created_at)}, about ${a.title || a.page}*`, "", clean(a.answer), "");
     if (a.web?.results.length) out.push(...a.web.results.map((r, i) => `${i + 1}. [${r.title}](${r.url})`), "");
     if (a.tags.length) out.push(`Tags: ${a.tags.join(", ")}`, "");
     if (a.note) out.push(`**Note:** ${a.note}`, "");

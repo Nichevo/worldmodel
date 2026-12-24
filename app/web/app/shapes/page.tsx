@@ -156,6 +156,7 @@ function TrueSize() {
       <div className="card"><div className="map-box">
         <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => undefined} onMap={setMap} hideScale />
       </div></div>
+      <div className="wide-table">
       <table className="summary-table" style={{ marginTop: 10 }}>
         <thead><tr><th>Country</th><th className="num">Real area</th><th className="num">Now at latitude</th><th className="num">Looks this many times its size at the equator</th><th /></tr></thead>
         <tbody>
@@ -170,6 +171,7 @@ function TrueSize() {
           ))}
         </tbody>
       </table>
+      </div>
       <p className="caption">Drag a coloured shape to move it. Areas are worked out from Natural Earth&apos;s borders on a round Earth.</p>
     </>
   );

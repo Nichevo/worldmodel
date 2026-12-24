@@ -8,6 +8,7 @@ import type * as echarts from "echarts";
 import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 type NowRow = { t: string; o: string; h: number; f: number; lo: number; hi: number; base: { usual: number }; why: string[] };
 type Measure = {
@@ -18,7 +19,7 @@ type Measure = {
 };
 
 const big = (v: number, unit: string) => unit === "NZ$" ? `NZ$${(v / 1e9).toFixed(2)} billion` : `${Math.round(v).toLocaleString()} ${unit}`;
-const month = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+const month = (ym: string) => dayText(ym);
 
 function MeasureCard({ m }: { m: Measure }) {
   if (m.missing) return <div className="card"><h3>{m.label}</h3><p className="muted small">{m.missing}.</p></div>;

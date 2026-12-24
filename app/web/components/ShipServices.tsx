@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { get, send } from "@/lib/api";
 import SpotMap from "@/components/SpotMap";
+import { dayText, timeText } from "@/lib/format";
 
 // A port's history page (as ShipSchedule's portHref, kept here so the two files don't import each other).
 const portHref = (locode?: string | null, name?: string | null) => {
@@ -47,8 +48,8 @@ export function GradePill({ g }: { g: Grade }) {
   return <span title={GRADE_HINT[g]} style={{ display: "inline-block", padding: "0 7px", borderRadius: 999, fontSize: "0.85em", fontWeight: 600, color: c,
     background: `color-mix(in srgb, ${c} 15%, transparent)`, whiteSpace: "nowrap" }}>{g}</span>;
 }
-const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
-const dayYear = (t?: number | null) => (t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+const day = (t?: number | null) => (t ? dayText(t * 1000, { year: false }) : "");
+const dayYear = (t?: number | null) => (t ? dayText(t * 1000) : "");
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const stay = (h?: number | null) => (h == null ? "—" : h >= 36 ? `${(h / 24).toFixed(1)} days` : `${Math.round(h)} h`);
 const days = (d?: number | null) => (d == null ? "—" : `${d.toFixed(d < 10 ? 1 : 0)} days`);
@@ -128,7 +129,7 @@ export function ServicesTab({ openShip, initial = "" }: { openShip: (id: string)
         are medians of what we saw. The grade is strict: Strong needs several rounds, more than one ship and steady round trips.</p>
       {t && <p className="small muted" style={{ margin: "4px 0" }}>
         {t.calls_logged.toLocaleString()} port calls by {t.ships_logged.toLocaleString()} cargo ships kept{t.since ? ` since ${dayYear(t.since)}` : ""}
-        {t.learned_at ? `; last learned ${new Date(t.learned_at * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (every 6 hours)` : "; not learned yet (the first time 10 minutes after the app starts)"}.
+        {t.learned_at ? `; last learned ${timeText(t.learned_at * 1000, { year: false })} (every 6 hours)` : "; not learned yet (the first time 10 minutes after the app starts)"}.
         {!t.on && <> Learning is off, or ships or schedules aren&apos;t being kept (<Link href="/settings#keep-ships">Settings › Transport</Link>).</>}</p>}
       <div className="table-tools small" style={{ flexWrap: "wrap" }}>
         <input placeholder="Port, line or service" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter services" style={{ width: 200 }} />

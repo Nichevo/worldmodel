@@ -10,6 +10,7 @@ import EventMap from "@/components/EventMap";
 import type { RasterTiles } from "@/components/WorldMap";
 import type { BigEvent, Snapshot } from "@/lib/bigevents";
 import { fmtHour, useRadar, useWeatherStatus, weatherRasters } from "@/lib/weather";
+import { dayText } from "@/lib/format";
 
 export type WxMode = "off" | "day" | "clouds" | "radar" | "wind" | "rain";
 const MODES: { id: WxMode; label: string }[] = [
@@ -20,7 +21,7 @@ const LETTER: Partial<Record<WxMode, string>> = { clouds: ":", radar: "@", wind:
 const TRUE_COLOUR = "VIIRS_SNPP_CorrectedReflectance_TrueColor";
 const DAY_MS = 86_400_000;
 const ymd = (t: number) => new Date(t).toISOString().slice(0, 10);
-const dayWords = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const dayWords = (d: string) => dayText(d, { year: false, weekday: true });
 
 // The days worth a satellite look: from a day before the storm (or event) to its end, at most two weeks, none after today.
 export function eventDays(ev: BigEvent, snap: Snapshot | undefined): string[] {

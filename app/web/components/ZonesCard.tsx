@@ -10,6 +10,7 @@ import { api, type ZonesCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { cssVar } from "@/lib/colors";
 import { useSettings } from "@/lib/settings";
+import EntityName from "@/components/EntityName";
 
 // A country's Köppen-Geiger climate zones over six 30-year periods (two of them ahead, on the
 // emissions path chosen), the share of its city dwellers in each zone today, and each big
@@ -98,7 +99,7 @@ export default function ZonesCard({ entity, name, showLink = true }: { entity: s
             <table className="small"><thead><tr><th>City</th><th>Now</th><th>Heading for</th><th>Like … today</th></tr></thead>
               <tbody>{d.twins.map((t) => <tr key={t.city_id}><td><Link href={`/city/${t.city_id}`}>{t.name}</Link></td><td title={zname.get(t.now ?? "")}>{t.now ?? "—"}</td>
                 <td title={zname.get(t.later ?? "")}>{!t.later ? "—" : t.later === t.now ? "same" : t.later}</td>
-                <td>{t.twin ? <Link href={`/city/${t.twin.city_id}`}>{t.twin.name} ({t.twin.country_id})</Link> : !t.later ? "" : t.later === t.now ? "stays in its zone" : "no big city in that zone"}</td></tr>)}</tbody></table>
+                <td>{t.twin ? <Link href={`/city/${t.twin.city_id}`}>{t.twin.name} (<EntityName id={t.twin.country_id} />)</Link> : !t.later ? "" : t.later === t.now ? "stays in its zone" : "no big city in that zone"}</td></tr>)}</tbody></table>
           ) : <p className="small muted">Cities come with GeoNames during a refresh.</p>}
           <p className="caption">Rough twins: a city of 300,000 or more whose zone today is the one this city is heading for, at a similar distance from the equator.
             Only the zone is compared, not every measure of climate (Bastin et al. 2019 did that for 520 cities), so read it as a hint.</p>

@@ -6,12 +6,14 @@
 // scores the forecasts saved after each refresh as their figures come in. The API works it
 // all out in the background after each new build, so this view polls until a part is ready.
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Guarded } from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import ResearchNote from "@/components/ResearchNote";
-import { api, type Indicator, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
-import { formatValue } from "@/lib/format";
+import { api, type Indicator, type LeagueRow, type LiveScores, type ScoreRow, type ScoresPart, type ScoreTable, type SignalsSummary } from "@/lib/api";
+import Fold from "@/components/Fold";
+import { dayText, formatValue, timeText } from "@/lib/format";
 
 type Family = "disease" | "stat" | "nowcast" | "recession" | "fighting" | "fighting_start" | "protest_wave" | "currency_crash" | "coup" | "aftershock" | "fires" | "price"
   | "monthly" | "policy" | "market" | "storage" | "weekly" | "quake" | "crisis" | "crop" | "port" | "downturn" | "nzcast" | "live" | "signals";
@@ -122,7 +124,7 @@ function SignalsView() {
               <tr key={r.signal}>
                 <td>{r.label}{s.errors?.[r.signal === "mil_planes" ? "mil" : r.signal === "outage" ? "ioda" : r.signal === "news_items" ? "news" : "gps"]
                   ? <span className="small warn-text"> (last try failed)</span> : null}</td>
-                <td>{r.days}</td><td>{r.first ?? "–"}</td><td>{r.last ?? "–"}</td><td>{r.countries ?? "–"}</td>
+                <td>{r.days}</td><td>{dayText(r.first) || "–"}</td><td>{dayText(r.last) || "–"}</td><td>{r.countries ?? "–"}</td>
                 <td className="small">{(r.rising ?? []).length ? r.rising!.map((x) => `${x.entity} ${x.ratio}×`).join(", ") : "–"}</td>
               </tr>
             ))}
@@ -149,28 +151,65 @@ function Waiting({ got, err }: { got: ScoresPart | null; err: string | null }) {
   );
 }
 
+// Every model on one line, the best against a plain guess first; pressing one opens its scores.
+function League({ onOpen }: { onOpen: (f: Family) => void }) {
+  const [rows, setRows] = useState<LeagueRow[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => api.forecastLeague().then((r) => {
+      if (!live) return;
+      setRows(r.rows);
+      if (r.rows.some((x) => x.state === "working")) timer = setTimeout(ask, 8000);
+    }).catch((e) => live && setErr(String(e.message || e)));
+    ask();
+    return () => { live = false; clearTimeout(timer); };
+  }, []);
+  if (err) return <p className="error">{err}</p>;
+  if (!rows) return <p className="muted">Loading…</p>;
+  const beat = rows.filter((r) => (r.skill ?? 0) > 0.02).length, judged = rows.filter((r) => r.skill != null).length;
+  return (
+    <section className="card">
+      <h3>{judged ? `${beat} of the app's ${judged} models beat a plain guess` : "The app's models"}</h3>
+      <table className="summary-table click-rows fits">
+        <thead><tr><th>Model</th><th>Against a plain guess</th><th className="num hide-narrow">Measures that beat it</th><th className="num" title="Should be about 80%: less means the ranges are too narrow">Inside its range</th><th className="num hide-narrow">Forecasts checked</th></tr></thead>
+        <tbody>{rows.map((r) => (
+          <tr key={r.family} onClick={() => onOpen(r.family as Family)}>
+            <td><button className="link">{FAMILY_NAME[r.family] ?? r.family}</button>{r.h ? <span className="muted small"> {ahead(r.family, r.h)}</span> : null}</td>
+            <td>{r.state === "ready" ? <Skill v={r.skill} /> : <span className="muted">{r.state === "working" ? "being worked out" : r.state === "failed" ? "could not be worked out" : "not enough figures yet"}</span>}</td>
+            <td className="num hide-narrow">{r.measures > 1 ? `${r.better} of ${r.judged}` : "–"}</td>
+            <td className="num">{r.odds ? <span className="muted" title="A chance has no range: open it to see how often what it called came true">a chance</span> : <Cover v={r.cover} />}</td>
+            <td className="num hide-narrow">{r.n ? r.n.toLocaleString("en") : "–"}</td>
+          </tr>))}</tbody>
+      </table>
+      <p className="small"><button className="link" onClick={() => onOpen("live")}>Running record: the forecasts saved after each refresh</button> · <button className="link" onClick={() => onOpen("signals")}>Early warning signs being saved</button></p>
+      <Fold head="How these are worked out"><p className="small">Each forecast is made again at points in the past using only the figures there were then, and set against what came. <b>Against a plain guess</b> compares its
+        typical miss with the better of two or so guesses that need no model, such as &quot;same as last time&quot;: a forecast should beat them to be worth anything. <b>Inside its range</b> should be about 80%: less means the
+        shaded ranges are too narrow. The line is for the nearest forecast in every country together; press a model for those further ahead and each country. <Link href="/settings">Settings</Link> can stop the
+        saving or change how many years of flu and RSV are checked.</p></Fold>
+    </section>
+  );
+}
+
 export default function ForecastScores({ entity, name }: { entity: string; name: string }) {
-  const [fam, setFam] = useState<Family>("disease");
+  // The model open is in the address (&model=), so Back returns to the table and a link can go straight to one.
+  const params = useSearchParams();
+  const asked = params.get("model");
+  const fam = FAMILIES.find(([f]) => f === asked)?.[0] ?? null;
+  const setFam = (f: Family | null) => {
+    const q = new URLSearchParams(params.toString());
+    if (f) q.set("model", f); else q.delete("model");
+    window.history.pushState(null, "", `?${q}`);
+    window.scrollTo({ top: 0 });
+  };
   const [indicator, setIndicator] = useState("gdp_growth");
-  const part = fam === "stat" ? `stat:${indicator}` : fam === "signals" ? "live" : fam;
+  const part = !fam ? null : fam === "stat" ? `stat:${indicator}` : fam === "signals" ? "live" : fam;
   const { got, err } = usePart(part);
+  if (!fam) return <Guarded><League onOpen={setFam} /></Guarded>;
   return (
     <Guarded>
-      <section className="card">
-        <p className="small ink-2" style={{ marginTop: 0 }}>
-          Each forecast the app makes is made again at points in the past using only the figures there were then, and set
-          against what came. <b>Typical miss</b> is the average distance from what came. <b>Skill</b> compares it with the
-          better of two or so plain guesses that need no model (a forecast should beat them to be worth anything).
-          <b> Inside 80% range</b> should be about 80%: less means the shaded ranges are too narrow. The <b>running record</b>{" "}
-          scores the forecasts saved after each refresh, as their figures come in.{" "}
-          <Link href="/settings">Settings</Link> can stop the saving or change how many years of flu and RSV are back-tested.
-        </p>
-        <div className="seg" role="tablist" aria-label="Kind of forecast">
-          {FAMILIES.map(([f, label]) => (
-            <button key={f} role="tab" aria-selected={fam === f} className={fam === f ? "on" : ""} onClick={() => setFam(f)}>{label}</button>
-          ))}
-        </div>
-      </section>
+      <p style={{ margin: 0 }}><button className="link" onClick={() => setFam(null)}>← Every model</button></p>
+      <h2 style={{ margin: 0 }}>{FAMILY_NAME[fam] ?? FAMILIES.find(([f]) => f === fam)?.[1]}</h2>
       {fam === "stat" && <StatPicker value={indicator} onChange={setIndicator} />}
       {fam === "signals" ? <SignalsView />
         : got?.status !== "ready" ? <Waiting got={got} err={err} />
@@ -243,7 +282,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
   const cH = hs.includes(h) ? h : hs[0];
   const rows = t.countries.filter((r) => r.h === cH && (!filter || (r.name ?? r.e ?? "").toLowerCase().includes(filter.toLowerCase())))
     .sort((a, b) => (b.e === entity ? 1 : 0) - (a.e === entity ? 1 : 0));
-  const span = t.from && t.to ? `${t.from} to ${t.to}` : "";
+  const span = t.from && t.to ? `${dayText(t.from)} to ${dayText(t.to)}` : "";
   const head = odds
     ? <tr><th>{live ? "" : "Who"}</th><th className="num">Checked</th><th className="num">{evCol}</th><th className="num">Brier score</th>
         <th className="num">{fam === "aftershock" ? "Usual week's" : "Base rate's"}</th><th className="num">Skill</th>
@@ -264,7 +303,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
         <h3>{t.label}{live ? ": forecasts saved after each refresh" : ": made again from the past"}{" "}
           {RESEARCH[fam] && <ResearchNote at={RESEARCH[fam]} label="Research" />} <ResearchNote at="page.predictions.scores" label="How scores work" /></h3>
         <p className="small ink-2" style={{ marginTop: 0 }}>
-          {live ? `${t.n} scored${t.waiting ? `, ${t.waiting} waiting for their figures` : ""}${t.first ? `; saved since ${t.first.slice(0, 10)}` : ""}.`
+          {live ? `${t.n} scored${t.waiting ? `, ${t.waiting} waiting for their figures` : ""}${t.first ? `; saved since ${dayText(t.first.slice(0, 10))}` : ""}.`
             : fam === "disease" ? `Forecasts made after every week of the last ${t.years} years (${span}), each from the weeks before it only.`
             : fam === "stat" ? `Forecasts made from each of the last ${t.origins} years of each country's figures, each from the years before it only (target years ${span}).${t.honest?.picked_on ? ` Scored fairly: the method was picked on ${t.honest.picked_on} and the scores below are of ${t.honest.scored_on} only, which had no say in the pick (method picked: ${METHOD_NAME[t.method_scored ?? "auto"] ?? t.method_scored}).` : ""}${t.method && t.method !== "auto" ? ` From now on the saved forecasts use ${METHOD_NAME[t.method] ?? t.method}, the best over all the years.` : t.method ? " Saved forecasts use each country's own best method." : ""}${t.honest && t.honest.flattering_skill !== null && t.honest.fair_skill !== null && t.honest.flattering_skill - t.honest.fair_skill > 0.02 ? ` Picked and scored on the same years it would have looked ${Math.round(100 * (t.honest.flattering_skill - t.honest.fair_skill))} points better than it fairly is.` : ""}`
             : fam === "downturn" ? `The chance each country's economy shrinks the next year, made for each of the last ${t.years ?? 15} years from a model fitted only on the years whose outcome was known by then, for every country with yearly growth figures (${span}).`
@@ -287,7 +326,7 @@ function Scores({ fam, t, entity, at, live }: { fam: string; t: ScoreTable; enti
             : fam === "crop" ? `The kept weeks of crop health (about a year), the later two fifths forecast four weeks ahead from a pull back toward 50 fitted on the earlier weeks (${span}).`
             : fam === "port" ? `Every port with 30 or more calls in a normal week, each week of the last year forecast two weeks ahead from a fade rate fitted on the years before (${span}).`
             : `The model refitted every third month of the last ${t.years} years on the recessions known by then, and its odds of a recession starting within a year (to ${span.split(" to ")[1] ?? ""}).`}
-          {!live && at ? ` Worked out ${at.slice(0, 16).replace("T", " ")} UTC.` : ""}
+          {!live && at ? ` Worked out ${timeText(at)}.` : ""}
         </p>
         {t.n === 0 ? <p className="muted">Nothing to score yet.</p> : (
           <div className="table-wrap">
@@ -368,7 +407,7 @@ function LiveView({ res, entity }: { res: LiveScores; entity: string }) {
     <>
       <section className="card">
         <p className="small ink-2" style={{ margin: 0 }}>
-          {res.saved ? `${res.saved.toLocaleString()} forecasts saved${res.first ? ` since ${res.first.slice(0, 10)}` : ""}` : "No forecasts saved yet"}
+          {res.saved ? `${res.saved.toLocaleString()} forecasts saved${res.first ? ` since ${dayText(res.first.slice(0, 10))}` : ""}` : "No forecasts saved yet"}
           {res.keeping ? `; ${res.added.toLocaleString()} new after the latest refresh.` : ". Saving is off in Settings > Forecasts."}{" "}
           Only the first forecast made from each set of figures is kept, so a refresh that brings nothing new adds nothing.
           Weekly flu and RSV, fires and aftershocks are scored within days or weeks; fighting and prices within months; yearly figures, nowcasts, recession and coup odds take months to years.

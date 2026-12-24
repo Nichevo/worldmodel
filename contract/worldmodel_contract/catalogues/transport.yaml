@@ -121,7 +121,7 @@ events:
      detail: "Fifteen ships (the Yellow Fleet) were trapped in the canal for eight years.", url: "https://en.wikipedia.org/wiki/Yellow_Fleet"}
   - {subkind: canal, title: Ever Given blocks the Suez Canal, start: 2021-03-23, end: 2021-03-29, countries: [EGY],
      detail: "More than 350 ships queued; about 12% of world trade passes the canal.", url: "https://en.wikipedia.org/wiki/2021_Suez_Canal_obstruction"}
-  - {subkind: shipping, title: Houthi attacks on Red Sea shipping, start: 2023-11-19, countries: [YEM, EGY, DJI],
+  - {subkind: shipping, title: Houthi attacks on Red Sea shipping, start: 2023-11-19, countries: [YEM, EGY, DJI], place: "Bab el-Mandeb Strait, Suez Canal",
      detail: "Most container lines sent ships around the Cape of Good Hope; Suez Canal traffic fell by more than half.", url: "https://en.wikipedia.org/wiki/Red_Sea_crisis"}
   - {subkind: canal, title: Drought limits ships through the Panama Canal, start: 2023-06, end: 2024-09, countries: [PAN],
      detail: "Low water in Gatun Lake cut daily transits from about 36 to as few as 22.", url: "https://en.wikipedia.org/wiki/Panama_Canal"}

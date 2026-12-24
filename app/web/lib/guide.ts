@@ -1,11 +1,12 @@
 import type { GuideHow } from "@/lib/api";
+import { utc } from "@/lib/format";
 
 // Shared by the Source guide's list and source pages.
 export const HOW_CLASS: Record<GuideHow, string> = { download: "ok", key: "warn", pages: "critical", file: "off", computed: "off", live: "ok" };
 
 export const ago = (iso: string | null | undefined) => {
   if (!iso) return "–";
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  const days = Math.floor((Date.now() - new Date(utc(iso)).getTime()) / 86_400_000);
   return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 60 ? `${days} days ago` : `${Math.round(days / 30)} months ago`;
 };
 

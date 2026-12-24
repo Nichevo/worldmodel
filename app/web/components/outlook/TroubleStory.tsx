@@ -6,6 +6,7 @@ import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import ResearchNote from "@/components/ResearchNote";
 import { get } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 // Trouble, then and now: for one country, each kind of trouble's own past (how often, last time, worst, a strip),
 // the forecast's line over time (a dotted back-cast from today's model, then the real calls) and each change with
@@ -98,7 +99,7 @@ export function WhyMoved({ c, fam, name, label }: { c: Change; fam: string; name
   const ask = () => openAsk({ title: `Why ${label.toLowerCase()} moved for ${name}`, parts: [
     { key: "move", kind: "data", label: "The two calls", text: `${label}, ${name}: ${fmt(c.from, fam)} (made ${c.made_from}, for ${c.origin_from}) → ${fmt(c.to, fam)} (made ${c.made_to}, for ${c.origin_to})` },
     { key: "parts", kind: "data", label: "What moved it", text: c.parts.map((p) => `${p.label}${p.from || p.to ? `: ${p.from} → ${p.to}` : ""}: ${share(p.share, fam)}`).join("\n") || "No inputs kept; reasons now: " + c.why_to.join("; ") },
-    { key: "around", kind: "data", label: "What happened between the calls", text: c.around.map((a) => `${a.day} ${a.input ? "[input] " : ""}${a.text}`).join("\n") || "Nothing kept" }] });
+    { key: "around", kind: "data", label: "What happened between the calls", text: c.around.map((a) => `${dayText(a.day)} ${a.input ? "[input] " : ""}${a.text}`).join("\n") || "Nothing kept" }] });
   return (
     <div className="small" style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", padding: "6px 0" }}>
       <div>
@@ -131,7 +132,7 @@ export function WhyMoved({ c, fam, name, label }: { c: Change; fam: string; name
             {c.around.map((a, i) => (
               <li key={i} style={{ margin: "3px 0" }}>
                 <span className={`pill${a.input ? " tone-bad" : ""}`} style={{ marginRight: 6 }}>{a.input ? "input" : "around then"}</span>
-                <span className="muted">{a.day} </span>
+                <span className="muted">{dayText(a.day)} </span>
                 {a.url ? <a href={a.url} target="_blank" rel="noreferrer">{a.text}</a> : a.text}
                 {a.source ? <span className="muted"> ({a.source})</span> : null}
               </li>))}
@@ -151,7 +152,7 @@ function KindCard({ fam, k, name }: { fam: string; k: Kind; name: string }) {
       <h4 style={{ margin: "0 0 2px" }}>{k.label}</h4>
       {lt ? <div><b style={{ fontSize: 22 }}>{fmt(lt.value, fam)}</b>
         {fam === "fighting" && lt.lo != null && lt.hi != null ? <span className="small muted"> range {fmt(lt.lo, fam)} to {fmt(lt.hi, fam)}</span> : null}
-        <span className="small muted"> · for {lt.origin}, made {lt.made}</span></div>
+        <span className="small muted"> · for {lt.origin}, made {dayText(lt.made)}</span></div>
         : <div className="small muted">{NONE[fam]}</div>}
       {k.past ? <div style={{ marginTop: 6 }}>
         <div className="small"><b>{k.past.head}</b>{k.past.sub ? <span className="muted"> · {k.past.sub}</span> : null}</div>

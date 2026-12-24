@@ -36,7 +36,7 @@ function RegionsPage() {
           {country && <Link href={`/entity/${country}`}>Country page</Link>}
         </div>
       )}
-      {country && here && <RegionsCard key={country} entity={country} name={here.name} levels={here.below ? [here.level, "county"] : undefined}
+      {country && here && <RegionsCard wide key={country} entity={country} name={here.name} levels={here.below ? [here.level, "county"] : undefined}
         emptyNote={country === "NZL" ? "No figures for New Zealand's regions yet: they come from Stats NZ, which needs STATSNZ_API_KEY (Settings > Keys), then a refresh."
           : country === "AUS" ? "No figures for Australia's states yet: house prices come from the ABS with a refresh."
           : "No figures for these regions yet: they come with a refresh (Settings > Data, \u201cUS states and counties\u201d)."} />}

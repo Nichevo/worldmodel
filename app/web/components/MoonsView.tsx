@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { FACTS } from "@/lib/space";
 import { HOSTS, layout, moonList, type Host, type Moon } from "@/lib/moons";
+import { dayText } from "@/lib/format";
 
 // Every planet (and the dwarf planets with moons) with its moons packed around it, set around the
 // Sun, so the counts read at a glance: Saturn and Jupiter swamp the rest. Click any circle for its
@@ -106,7 +107,7 @@ export default function MoonsView({ jpl, fetched }: { jpl: [string, string, numb
         </svg>
         <p className="caption">
           {from === "jpl"
-            ? `Moons and their sizes from JPL's planetary satellite table (${fetched?.slice(0, 10) ?? ""}). `
+            ? `Moons and their sizes from JPL's planetary satellite table (${dayText(fetched)}). `
             : "Moons from the built-in list (named moons; sizes of the small outer moons are rounded estimates), until JPL's satellite table downloads. "}
           Grey dots are moons with only a provisional code so far. {scale === "readable" ? "Sizes are squeezed so the smallest moons can still be seen: bigger is bigger, but not to scale." : "Planets and moons to one scale (the Sun is not: it would be ten times as wide as Jupiter). Most moons are specks next to their planet."} Places around the Sun are for show, not where the planets are today (see From above).
         </p>

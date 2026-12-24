@@ -27,6 +27,7 @@ import {
   LAYOUTS, MAP_LAYERS, MAX_PANELS, MAX_PINS, MAX_SELECTION, NO_INDICATOR, fromQuery, reducer, selectionOf, toQuery,
   type Action, type Group, type Layout, type Panel as PanelState, type Pin, type Workspace,
 } from "@/lib/workspace";
+import { dayText } from "@/lib/format";
 
 // Grid areas per layout; the panels fill a, b, c ... in order.
 const AREAS: Record<Layout, string> = {
@@ -575,7 +576,7 @@ function LayoutsMenu({ ws, onLoad, onStartAgain, picker, extras }: { ws: Workspa
         {saved.length === 0 && <p className="caption">Nothing saved yet.</p>}
         {saved.map((l) => (
           <div className="row layout-row" key={l.name}>
-            <button className="link" onClick={() => load(l.query)} title={`Saved ${l.saved_at.slice(0, 10)}`}>{l.name}</button>
+            <button className="link" onClick={() => load(l.query)} title={`Saved ${dayText(l.saved_at)}`}>{l.name}</button>
             <button className="x" aria-label={`Delete ${l.name}`} onClick={() => remove(l.name)}>×</button>
           </div>
         ))}

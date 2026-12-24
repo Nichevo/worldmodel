@@ -59,7 +59,7 @@ nuclear:
   - {wikidata: Q148, name: China, from: 1964}
   - {wikidata: Q801, name: Israel, from: 1967, note: never declared}
   - {wikidata: Q668, name: India, from: 1974}
-  - {wikidata: Q258, name: South Africa, from: 1979, to: 1991, note: built six, then gave them up}
+  - {wikidata: Q258, name: South Africa, from: 1979, to: 1991, note: "built six, then gave them up"}
   - {wikidata: Q843, name: Pakistan, from: 1998}
   - {wikidata: Q423, name: North Korea, from: 2006}
 
@@ -280,7 +280,7 @@ aotearoa:
        what: "Ngāti Whātua defeated a Ngāpuhi war party that had a few muskets: one of the first battles with muskets."}
     - {year: 1821, title: Hongi Hika returns with muskets, lat: -35.27, lon: 173.95, wiki: Hongi_Hika,
        what: "Back from England and Sydney, the Ngāpuhi leader brought several hundred muskets."}
-    - {year: 1821, title: Mauinaina pā, lat: -36.9, lon: 174.88, wiki: Panmure,_New_Zealand,
+    - {year: 1821, title: Mauinaina pā, lat: -36.9, lon: 174.88, wiki: "Panmure,_New_Zealand",
        what: "Ngāpuhi took the Ngāti Pāoa pā at Tāmaki; many hundreds were killed."}
     - {year: 1822, title: Matakitaki pā, lat: -38.02, lon: 175.33, wiki: Pōtatau_Te_Wherowhero,
        what: "Ngāpuhi muskets overwhelmed a crowded Waikato pā."}

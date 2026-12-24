@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type GuessChart, type GuessResult } from "@/lib/api";
-import { formatValue } from "@/lib/format";
+import { formatValue, SOURCE_LABEL } from "@/lib/format";
 import { short } from "@/lib/sectors";
 
 // Draw your guess: the real line up to a year, then a blank area you draw the rest into with the
@@ -117,7 +117,7 @@ export default function GuessDraw({ entity, indicator, hideFrom, ask, onScored }
           <button className="link small" onClick={() => { setMine({}); setResult(null); last.current = null; }}>Try again</button>
         </>}
       </div>
-      <p className="caption">Source: {g.source_id}. Only actual figures, not projections.</p>
+      <p className="caption">Source: {SOURCE_LABEL[g.source_id] ?? g.source_id}. Only actual figures, not projections.</p>
     </div>
   );
 }

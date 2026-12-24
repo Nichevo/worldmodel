@@ -560,6 +560,7 @@ class _RuleTable(Connector):
     prefix = ""
     domain = "laws"
     label = ""
+    coded = ""  # what to say of figures that are steps on the source's own scale
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")
@@ -580,9 +581,30 @@ class _RuleTable(Connector):
             rule_table(_table(f), self.prefix, rows, names, datetime.now().year)
         if not rows:
             raise ConnectorError(f"{self.source_id}: no country and year columns with values found in {', '.join(f.name for f in files)}")
-        self.listed_indicators = [indicator(i, f"{n} ({self.label})", f"{n}, from {self.label}.", u, self.domain, self.source_id, i,
-                                            decimals=0 if u == YES_NO else 1) for i, (n, u) in names.items()]
+        self.listed_indicators = [indicator(i, f"{column_words(n)} ({self.label})", f"{column_words(n)}, from {self.label}."
+                                            + (f" The table calls it {n}." if column_words(n) != n else "") + (self.coded if u != YES_NO else ""),
+                                            u, self.domain, self.source_id, i, decimals=0 if u == YES_NO or self.coded else 1)
+                                  for i, (n, u) in names.items()]
         return rows.stage(con, self.source_id, vintage)
+
+
+# Short column names of the WORLD Policy tables, in words; the endings say which workers.
+COLUMN_WORDS = {"day_of_rest": "A weekly day of rest", "weekly_rest": "Weekly rest", "paid_anlv": "Paid annual leave",
+                "paid_anlv_tenure": "Paid annual leave: time in the job before it starts"}
+COLUMN_ENDS = {"_ag": "farm workers", "_dom": "domestic workers"}
+
+
+def column_words(column: str) -> str:
+    """A table's column name as a reader would say it: paid_anlv_ag is "Paid annual leave, farm workers"."""
+    if "_" not in column:
+        return column
+    if column in COLUMN_WORDS:
+        return COLUMN_WORDS[column]
+    for end, who in COLUMN_ENDS.items():
+        if column.endswith(end):
+            return f"{column_words(column[:-len(end)])}, {who}"
+    words = column.replace("_", " ").strip()
+    return words[:1].upper() + words[1:]
 
 
 def rule_table(table: list[list], prefix: str, rows: Rows, names: dict, this_year: int) -> None:
@@ -623,6 +645,8 @@ DATAVERSE_PAUSE = 3.0
 
 class WorldPolicy(_RuleTable):
     source_id, prefix, label = "world_policy", "world", "WORLD Policy Analysis Center"
+    stage_version = 2  # 2: rule names in words
+    coded = " The number is a step on WORLD's own scale; its codebook says what each step means."
     manual = False  # downloaded from Harvard Dataverse once the guestbook is filled in; files saved by hand still load
     keeps_files = True  # files not fetched again (unchanged checksum) are carried into the new vintage
     fetch_every_days = 90

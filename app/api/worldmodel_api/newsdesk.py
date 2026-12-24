@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -332,6 +333,16 @@ def _iso3s(v) -> list[str]:
     return [str(c) for c in (v or []) if isinstance(c, str) and len(c) == 3] if isinstance(v, list) else []
 
 
+def alert_words(what: str) -> str:
+    """Newsdesk's words for a jump, as plain counts: "jumped to 110.0x its usual day (110 articles in 24 h)" ->
+    "110 articles in 24 hours, against 1 or none on a usual day"."""
+    m = re.fullmatch(r"jumped to ([\d.]+)x its usual day \((\d+) articles in 24 h\)", what)
+    if not m or not float(m[1]):
+        return what.replace(" -> ", " to ")
+    usual = round(int(m[2]) / float(m[1]))
+    return f"{int(m[2]):,} articles in 24 hours, against {usual if usual > 1 else '1 or none'} on a usual day"
+
+
 def highlights(settings: dict, country: str | None = None) -> dict:
     """Newsdesk's Worth a look (its analysis pages' best finds of the last day or three) and the news share against
     the harm share for every country it has figures for. With a country: only the finds naming it."""
@@ -393,7 +404,7 @@ def coming_up(settings: dict, country: str | None = None, limit: int = 100) -> d
     if not want:
         for a in pkg.get("alerts") or []:
             if isinstance(a, dict) and a.get("kind") in ALERT_KINDS:
-                out["alerts"].append({"kind": a["kind"], "title": str(a.get("title") or ""), "what": str(a.get("what") or ""),
+                out["alerts"].append({"kind": a["kind"], "title": str(a.get("title") or ""), "what": alert_words(str(a.get("what") or "")),
                                       "at": a.get("at"), "link": fix_link(a.get("link"), own, url)})
     return out
 

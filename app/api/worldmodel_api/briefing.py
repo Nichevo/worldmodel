@@ -20,6 +20,8 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
+from worldmodel_contract import discover
+
 # Which kind of dataset event confirms a news item about each watch word.
 WORD_KIND = {
     "coup": {"coup"}, "assassination": {"leader", "notable", "conflict"}, "assassinated": {"leader", "notable", "conflict"},
@@ -278,7 +280,7 @@ def news_cards(items: list[dict], since: str, limit: int, entity: str | None = N
 
 def find_cards(finds: list[dict], limit: int) -> list[dict]:
     return [card("find", f["key"], f["headline"], detail=f.get("detail") or "", entities=f.get("entities") or [],
-                 source=f.get("kind", ""), href=f"/discover?q={f['headline'][:60]}", tone=f.get("tone", "neutral"),
+                 source=discover.KINDS.get(f.get("kind", ""), ""), href=f"/discover?q={f['headline'][:60]}", tone=f.get("tone", "neutral"),
                  group=f.get("category"), new=bool(f.get("new")), rating=f.get("rating", 0),
                  find_kind=f.get("kind"), chart=f.get("chart")) for f in finds[:limit]]
 

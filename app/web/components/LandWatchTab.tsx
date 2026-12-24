@@ -15,6 +15,7 @@ import { askHere } from "@/lib/spotting";
 import {
   CONF_LABEL, type Confidence, confClass, type LandLook, landLook, type LandPatch, linzBuildings, type Mark, setWatchMark, watchMarks, type WatchRate,
 } from "@/lib/watches";
+import { dayText } from "@/lib/format";
 
 type Linz = Awaited<ReturnType<typeof linzBuildings>>;
 const PLACES: [string, number, number][] = [
@@ -160,7 +161,7 @@ export default function LandWatchTab({ start }: { start?: { lon: number; lat: nu
             district&apos;s growth; &quot;added or changed in the last year&quot; includes outlines redrawn from newer photos, not only new buildings.</p>
           <div className="chips-row small">
             <button onClick={linzStart} disabled={linz?.state === "working"}>{linz?.state === "working" ? "Counting (about 3 minutes)…" : "Count now"}</button>
-            {linz?.checked && <span className="muted">Last counted {linz.checked.slice(0, 10)}</span>}
+            {linz?.checked && <span className="muted">Last counted {dayText(linz.checked)}</span>}
           </div>
           {linz?.error && <p className="small warn-text">{linz.error}</p>}
           {linz && !linz.has_key && !linz.error && <p className="small warn-text">Needs a free LINZ Data Service key (data.linz.govt.nz, My account &gt; API keys): add it as LINZ_DATA_API_KEY

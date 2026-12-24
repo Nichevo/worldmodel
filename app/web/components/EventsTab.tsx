@@ -14,9 +14,11 @@ import {
   type Unosat, unosatList,
 } from "@/lib/watches";
 import { distanceKm } from "@/lib/distance";
+import { dayText, plainText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const day = (s?: string | null) => (s ? s.slice(0, 10) : "");
+const dayWords = (s?: string | null) => dayText(day(s));
 const km = distanceKm;
 type Filter = "all" | "ems" | "red" | "orange";
 
@@ -46,6 +48,10 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
         const hit = d.rows.find((r) => r.id === start.event);
         if (hit) pick(hit);
         else setMissing(start.event);
+      } else if (start?.lon == null) { // nothing asked for: open on the newest large one, a red alert or one the mappers worked on
+        const newest = [...d.rows].filter((r) => r.lon != null).sort((a, b) => b.when.localeCompare(a.when));
+        const hit = newest.find((r) => r.alert === "red" || r.source === "ems") ?? newest.find((r) => r.alert === "orange") ?? newest[0];
+        if (hit) pick(hit);
       }
     }).catch((e) => setErr(errText(e)));
     maxarList().then((d) => setMaxar(d.rows)).catch(() => undefined);
@@ -86,13 +92,13 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   }
 
   const rows = useMemo(() => (list?.rows ?? []).filter((r) => (filter === "all" ? true : filter === "ems" ? r.source === "ems" : r.alert === filter))
-    .filter((r) => !q || `${r.label} ${r.country ?? ""} ${(r.countries ?? []).join(" ")}`.toLowerCase().includes(q.toLowerCase())), [list, filter, q]);
+    .filter((r) => !q || plainText(`${r.label} ${r.country ?? ""} ${(r.countries ?? []).join(" ")}`).includes(plainText(q))), [list, filter, q]);
   const overlays: Overlay[] = useMemo(() => (ems?.areas ?? []).flatMap((a) => a.products.flatMap((p) => p.layers.filter((l) => layersOn[l.id])
     .map((l) => ({ id: l.id, tiles: l.tiles, source_layer: l.source_layer, draw: l.draw, colour: l.colour, label: l.label })))), [ems, layersOn]);
   const extra = useMemo(() => pictureSources(pics?.pictures ?? []), [pics]);
   const pair = useMemo(() => eventPair(pics?.pictures ?? []), [pics]);
   const about = sel ? `${sel.label} (${sel.source === "ems" ? "Copernicus EMS activation" : `GDACS ${sel.alert ?? ""} alert`}), ${day(sel.when)}${sel.country ? `, ${sel.country}` : ""}. ${sel.about ?? ""}`
-    : place ? `A place at ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)} round ${place.day}.` : "";
+    : place ? `A place at ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)} round ${dayText(place.day)}.` : "";
   // Maxar's releases over the event's place (within about 50 km of its box), else by name
   const maxarHits = sel ? maxar.filter((m) => {
     if (m.box && sel.lon != null && sel.lat != null) {
@@ -114,8 +120,8 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   if (s.watch_disasters === false) return <div className="card"><p className="small">Disasters and events are switched off in <Link href="/settings#spotting">Settings &gt; Satellite</Link>.</p></div>;
   return (
     <>
-      <Grid style={{ gridTemplateColumns: "minmax(260px, 1fr) minmax(0, 2.4fr)", alignItems: "start", gap: 12 }}>
-        <div className="card" style={{ maxHeight: 760, overflow: "auto" }}>
+      <Grid className="list-first">
+        <div className="card list-first-list">
           <h3>Events</h3>
           <div className="chips-row small">
             {([["all", "All"], ["ems", "Mapped by EMS"], ["red", "Red alerts"], ["orange", "Orange"]] as const).map(([v, t]) => (
@@ -131,7 +137,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
                 <button className={`link${sel?.id === r.id ? " on" : ""}`} style={{ textAlign: "left", fontWeight: sel?.id === r.id ? 700 : 400 }} onClick={() => pick(r)}>
                   <span style={{ display: "inline-block", width: 9, height: 9, borderRadius: 5, marginRight: 6,
                     background: r.alert === "red" ? "#c92a2a" : r.alert === "orange" ? "#f08c00" : "#1971c2" }} />{r.label}</button>
-                <div className="muted">{day(r.when)}{r.country ? ` · ${r.country}` : r.countries?.length ? ` · ${r.countries.join(", ")}` : ""}{r.source === "ems" ? " · EMS maps" : ""}</div>
+                <div className="muted">{dayWords(r.when)}{r.country ? ` · ${r.country}` : r.countries?.length ? ` · ${r.countries.join(", ")}` : ""}{r.source === "ems" ? " · EMS maps" : ""}</div>
               </li>))}
           </ul>
           <h4>Any place and day</h4>
@@ -148,7 +154,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
           {sel && (
             <div className="card">
               <h3 style={{ marginTop: 0 }}>{sel.label}</h3>
-              <p className="small" style={{ margin: "2px 0" }}>{day(sel.when)}{sel.country ? `, ${sel.country}` : ""}{sel.severity ? `. ${sel.severity}` : ""}
+              <p className="small" style={{ margin: "2px 0" }}>{dayWords(sel.when)}{sel.country ? `, ${sel.country}` : ""}{sel.severity ? `. ${sel.severity}` : ""}
                 {sel.page && <> · <a href={sel.page} target="_blank" rel="noreferrer">{sel.source === "ems" ? "On Copernicus EMS" : "On GDACS"}</a></>}</p>
               {sel.about && <p className="small muted">{sel.about}</p>}
               {sel.source === "gdacs" && !ems && !emsErr && nearbyEms(sel).length === 0 && <p className="small muted">Copernicus EMS has not mapped this one (none within 600 km and three weeks).</p>}
@@ -164,8 +170,8 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
                 <tbody>{ems.areas.flatMap((a) => a.products.map((p, i) => (
                   <tr key={`${a.number}-${i}`}>
                     <td>{i === 0 && <>{a.bbox ? <button className="link" onClick={() => setPlace({ lon: (a.bbox![0] + a.bbox![2]) / 2, lat: (a.bbox![1] + a.bbox![3]) / 2, day: place?.day ?? day(ems.event_time), zoom: 13 })}>{a.name}</button> : a.name}</>}</td>
-                    <td>{p.label}{p.monitoring ? ` (update ${p.monitoring})` : ""}<br /><span className="muted">{day(p.delivered)}</span></td>
-                    <td>{p.pictures.map((x, j) => <div key={j}>{x.sensor} {x.detail ? `(${x.detail})` : ""} {day(x.taken)}</div>)}</td>
+                    <td>{p.label}{p.monitoring ? ` (update ${p.monitoring})` : ""}<br /><span className="muted">{dayWords(p.delivered)}</span></td>
+                    <td>{p.pictures.map((x, j) => <div key={j}>{x.sensor} {x.detail ? `(${x.detail})` : ""} {dayWords(x.taken)}</div>)}</td>
                     <td>{p.counts.filter((c) => c.affected != null || typeof c.total === "number").slice(0, 6).map((c, j) => (
                       <div key={j}>{c.thing ?? c.group}: {c.affected != null ? `${c.affected.toLocaleString()} of ` : ""}{typeof c.total === "number" ? c.total.toLocaleString() : c.total}{c.unit ? ` ${c.unit}` : ""}</div>))}</td>
                     <td>{p.layers.map((l) => (
@@ -182,8 +188,8 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
           {place ? (
             <>
               {pics?.notes.map((n, i) => <p key={i} className="small warn-text">{n}</p>)}
-              {!pics && <p className="small muted">Finding pictures before and after {place.day}…</p>}
-              {pics && !pics.pictures.length && <p className="small warn-text">No pictures were found round {place.day} here.</p>}
+              {!pics && <p className="small muted">Finding pictures before and after {dayText(place.day)}…</p>}
+              {pics && !pics.pictures.length && <p className="small warn-text">No pictures were found round {dayText(place.day)} here.</p>}
               <ThenNow key={`${place.lon},${place.lat},${place.day}`} start={{ lon: place.lon, lat: place.lat, zoom: place.zoom }} model={model} places={false}
                 extra={extra} pair={pair} overlays={overlays} onTimelapse={() => {}}
                 onAsk={(lon, lat, zoom, a, b) => void askEventChange(lon, lat, zoom, a, b, about, model)} />
@@ -201,14 +207,14 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
             <div className="card">
               {!!unosat?.length && <>
                 <h4 style={{ marginTop: 0 }}>UNOSAT assessments for {sel.country ?? "this country"}</h4>
-                <ul className="small">{unosat.map((u) => <li key={u.id}><a href={u.page} target="_blank" rel="noreferrer">{u.title}</a> <span className="muted">{u.when}</span>
+                <ul className="small">{unosat.map((u) => <li key={u.id}><a href={u.page} target="_blank" rel="noreferrer">{u.title}</a> <span className="muted">{dayText(u.when)}</span>
                   {u.damage && <span className="chip-conf conf-medium" style={{ marginLeft: 6 }}>damage</span>}</li>)}</ul>
                 <p className="caption">UNOSAT (UNITAR), via the Humanitarian Data Exchange: maps and files of damage, floods and shelters they counted from sharp pictures.</p>
               </>}
               {!!maxarHits.length && <>
                 <h4>Maxar/Vantor sharp pictures that may be this event</h4>
                 <ul className="small">{maxarHits.map((m) => <li key={m.id}><a href={m.page} target="_blank" rel="noreferrer">{m.title}</a>
-                  {m.first ? <span className="muted"> {m.first}{m.last && m.last !== m.first ? ` to ${m.last}` : ""}, {m.pictures} pictures</span> : null}
+                  {m.first ? <span className="muted"> {dayText(m.first)}{m.last && m.last !== m.first ? ` to ${dayText(m.last)}` : ""}, {m.pictures} pictures</span> : null}
                   {m.centre ? <> · <Link href={`/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14`}>Then and now</Link></> : null}</li>)}</ul>
                 <p className="caption">Maxar Open Data Program, now called Vantor (CC BY-NC 4.0): very sharp pictures released for big disasters, matched by place (or name).
                   Those covering the picked place are also in the Before and After lists above.</p>

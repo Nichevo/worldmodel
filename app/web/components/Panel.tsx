@@ -303,7 +303,7 @@ export default function Panel({
             {recOk && panel.view !== "table" ? (
               <button className="play" aria-label={recording ? "Stop recording and save the video" : "Record a video playing through the years"}
                 title={recording ? "Stop and save the video" : "Record a video: plays through every year and saves it (MP4 or WebM)"}
-                style={recording ? { color: "#c92a2a" } : undefined}
+                style={recording ? { color: "var(--bad)" } : undefined}
                 onClick={(e) => { e.preventDefault(); record(); }}>{recording ? "■" : "⏺"}</button>
             ) : null}
             <input

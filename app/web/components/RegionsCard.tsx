@@ -8,7 +8,8 @@ import EChart from "@/components/EChart";
 import { api, type Regions } from "@/lib/api";
 import { useSavePicture } from "@/lib/cards";
 import { cssVar, seriesColor } from "@/lib/colors";
-import { formatValue } from "@/lib/format";
+import { formatValue, plainText } from "@/lib/format";
+import { useRows } from "@/lib/rows";
 import { short } from "@/lib/sectors";
 
 // The map library loads only when a country has region outlines to draw.
@@ -25,7 +26,8 @@ const LEVEL_NAME: Record<string, [string, string]> = { state: ["State", "States"
 const MANY = 30; // bars beyond this show the highest and lowest only
 const LINES = 10; // lines drawn when there are more regions than this: the biggest
 
-export default function RegionsCard({ entity, name, levels, emptyNote }: { entity: string; name: string; levels?: string[]; emptyNote?: string }) {
+// wide: a page of its own (/regions): a taller map with every region ranked beside it.
+export default function RegionsCard({ entity, name, levels, emptyNote, wide = false }: { entity: string; name: string; levels?: string[]; emptyNote?: string; wide?: boolean }) {
   const router = useRouter();
   const [level, setLevel] = useState<string | undefined>(undefined);
   const [data, setData] = useState<Regions | null>(null);
@@ -34,6 +36,7 @@ export default function RegionsCard({ entity, name, levels, emptyNote }: { entit
   const [year, setYear] = useState<number | null>(null);
   const [view, setView] = useState<"map" | "bars" | "lines">("map");
   const [share, setShare] = useState(false);
+  const [find, setFind] = useState("");
   const { onReady, save, ask } = useSavePicture();
   const sub = level && levels && level !== levels[0] ? level : undefined; // a lower level (every US county) loads one figure at a time
   const wanted = sub ? pick ?? "usreg_population" : undefined;
@@ -95,6 +98,10 @@ export default function RegionsCard({ entity, name, levels, emptyNote }: { entit
         data: m.years.map((yr) => [yr, val(r.entity_id, yr)]).filter((p) => p[1] != null) })) };
   }, [m, y, shown, regions, val, unit, asShare]);
 
+  const ranked = useMemo(() => (shown !== "lines" && y != null ? regions.map((r) => ({ r, v: val(r.entity_id, y) })).filter((x) => x.v != null)
+    .sort((a, b) => b.v! - a.v!).map((x, i) => ({ ...x, n: i + 1 })) : []), [shown, y, regions, val]);
+  const found = useMemo(() => ranked.filter((x) => !find || plainText(x.r.name).includes(plainText(find))), [ranked, find]);
+  const listed = useRows(found, { step: 100, what: "places", again: `${find}|${m?.indicator_id}|${y}|${sub}` });
   if (!data?.measures.length || !m) {
     if (!emptyNote || !data) return null;
     return (
@@ -110,7 +117,6 @@ export default function RegionsCard({ entity, name, levels, emptyNote }: { entit
   const latest = (mm: Regions["measures"][number], e: string) => { const ys = mm.years.filter((yr) => mm.values[e]?.[String(yr)] != null); return ys.length ? mm.values[e][String(ys[ys.length - 1])] : null; };
   const sources = [...new Set(data.measures.map((x) => x.source_id).filter((s): s is string => !!s))];
   const sourceNames = [...new Set(data.measures.map((x) => x.source).filter(Boolean))];
-  const ranked = shown !== "lines" && y != null ? regions.map((r) => ({ r, v: val(r.entity_id, y) })).filter((x) => x.v != null).sort((a, b) => b.v! - a.v!) : [];
   return (
     <div className="card" id="regions">
       <div className="card-head">
@@ -138,10 +144,19 @@ export default function RegionsCard({ entity, name, levels, emptyNote }: { entit
         {shown !== "lines" && <label>Year <select value={y} onChange={(e) => setYear(+e.target.value)}>{m.years.map((yr) => <option key={yr}>{yr}</option>)}</select></label>}
         {canShare && <label><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> As a share of people</label>}
       </div>
-      {shown === "map"
-        ? <RegionMap shapes={shapes} values={mapValues} unit={unit} decimals={asShare ? 1 : m.decimals} onPick={(id) => router.push(`/entity/${id}`)} />
-        : <EChart option={option} height={shown === "bars" ? Math.max(300, Math.min(MANY, regions.length) * 17 + 40) : 320} label={title} onReady={onReady} />}
-      {ranked.length > 0 && (
+      <div className={wide && ranked.length > 0 ? "beside inside" : undefined}>
+        <div style={{ minWidth: 0 }}>{shown === "map"
+          ? <RegionMap shapes={shapes} values={mapValues} unit={unit} decimals={asShare ? 1 : m.decimals} height={wide ? 600 : undefined} onPick={(id) => router.push(`/entity/${id}`)} />
+          : <EChart option={option} height={shown === "bars" ? Math.max(300, Math.min(MANY, regions.length) * 17 + 40) : 320} label={title} onReady={onReady} />}</div>
+        {wide && ranked.length > 0 && <section className="beside-list" aria-label={`${lv[1]} in order`}><div className="card">
+          <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Find a ${lv[0].toLowerCase()}`} aria-label={`Find a ${lv[0].toLowerCase()}`} />
+          <div className="beside-scroll"><table className="small fits">
+            <thead><tr><th>{lv[0]}</th><th className="num">{unit}, {y}</th></tr></thead>
+            <tbody>{listed.rows.map((x) => <tr key={x.r.entity_id}><td><span className="muted">{x.n}</span> <Link href={`/entity/${x.r.entity_id}`}>{x.r.name}</Link></td>
+              <td className="num">{formatValue(x.v!, unit, asShare ? 1 : m.decimals)}</td></tr>)}</tbody></table>{listed.more}</div>
+        </div></section>}
+      </div>
+      {ranked.length > 0 && !wide && (
         <p className="small ink-2" style={{ margin: "6px 0 0" }}>
           Highest: {ranked.slice(0, 3).map((x) => `${x.r.name} ${formatValue(x.v!, unit, asShare ? 1 : m.decimals)}`).join(", ")}.
           {" "}Lowest: {ranked.slice(-3).reverse().map((x) => `${x.r.name} ${formatValue(x.v!, unit, asShare ? 1 : m.decimals)}`).join(", ")}.

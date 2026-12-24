@@ -10,12 +10,17 @@ network_tables.py, which loads the first three):
   with, it is the average of the eight weeks before.
 * traffic_impacts: for each event that reached a port or chokepoint, the ships against
   what was expected from the eight weeks before it (the normal of each week, scaled once at
-  the start, so a long disruption does not become its own normal): the worst week, calls
-  and tonnes lost until recovered, days to recover (two weeks back within 10%), the
-  busiest week after, and the curve of weeks -4 to +16. Events are PortWatch's disruptions
-  with the ports they reached, and the app's own disasters, epidemics, conflicts and
-  shipping blockages matched to the country's three busiest ports (or to a chokepoint by
-  name).
+  the start, so a long disruption does not become its own normal): the worst week from its
+  start to the week after its end, calls and tonnes lost until recovered (to four weeks after
+  the event where ships never came back: a lasting fall has other causes), days to recover
+  (two weeks back within 10%), the busiest week after, and the curve of weeks -4 to +16.
+  Events are PortWatch's disruptions with the ports they reached, and those of the app's own
+  that could stop ships, at the ports or straits they name; a war between countries, a coup
+  and the first months of Covid-19 at the country's three busiest ports too
+  (worldmodel_contract/porthits.py has the rules).
+  A hit is clear when the place has 20 ships a week or more and the fall is both 20% or more
+  and well outside the place's own ups and downs: a port with 25 calls a week has a week
+  20% short every month or two with nothing going on at all.
 
 Everything is a description of the data, not proof that the event caused the change.
 """
@@ -25,7 +30,6 @@ from __future__ import annotations
 import csv
 import json
 import logging
-import re
 import tempfile
 from collections import defaultdict
 from datetime import date, timedelta
@@ -34,6 +38,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 
+from worldmodel_contract import porthits
 from worldmodel_data.stepcache import OFF, StepCache, key, rows_hash
 
 log = logging.getLogger(__name__)
@@ -48,10 +53,13 @@ IMPACTS_DDL = """CREATE TABLE traffic_impacts (impact_id VARCHAR, event_key VARC
 PRE = 8            # weeks before an event that set its expected level
 BEFORE, AFTER = 4, 16  # the curve kept for each impact, in weeks around the start
 RECOVER_WITHIN = 26
+LOST_AFTER = 4     # weeks after the event that count as lost when ships never came back
+LOOK_AFTER = 1     # the worst week is looked for up to this many weeks after the event's last one
 BACK = 0.9         # within 10% of expected counts as back to normal
 MIN_WEEKLY = 20.0  # ports and chokepoints with fewer ships a week are too noisy to call
 CLEAR_FALL = -20.0
-EVENT_KINDS = ("disaster", "epidemic", "conflict", "infrastructure", "pollution", "coup", "outage")
+CLEAR_SPREADS = 2.5  # and this many times the place's usual spread from week to week
+EVENT_KINDS = ("disaster", "epidemic", "conflict", "infrastructure", "pollution", "coup")
 PORTS_PER_COUNTRY = 3
 
 
@@ -115,7 +123,7 @@ def impact(v: np.ndarray, t: np.ndarray | None, s: int, e: int) -> dict | None:
         return None
     base = float(v[s - PRE:s].mean())
     r = np.where(exp > 0, v / np.where(exp > 0, exp, 1), np.nan)
-    last_look = min(max(e, s) + 4, n - 1)
+    last_look = min(max(e, s) + LOOK_AFTER, n - 1)
     seg = r[s:last_look + 1]
     if np.isnan(seg).all():
         return None  # nothing expected in those weeks (a seasonal port in its off season): nothing to compare
@@ -126,7 +134,8 @@ def impact(v: np.ndarray, t: np.ndarray | None, s: int, e: int) -> dict | None:
         if r[i] >= BACK and r[i + 1] >= BACK:
             rec = i
             break
-    stop = rec if rec is not None else min(s + RECOVER_WITHIN, n)
+    # Never back within half a year: something else was going on too, so only the event and the month after count as lost
+    stop = rec if rec is not None else min(s + RECOVER_WITHIN, max(e, s) + 1 + LOST_AFTER, n)
     lost = float(np.nansum(exp[s:stop] - v[s:stop]))
     lost_t = None
     if t is not None:
@@ -143,9 +152,17 @@ def impact(v: np.ndarray, t: np.ndarray | None, s: int, e: int) -> dict | None:
             "lost_t": None if lost_t is None else round(lost_t), "rec": rec, "catchup": catch, "curve": curve}
 
 
-def shore_key(name: str) -> str:
-    words = re.findall(r"[a-z]+", str(name or "").lower().replace("ø", "o"))
-    return " ".join(w for w in words if w not in {"strait", "straits", "of", "the", "canal", "channel", "passage", "el"})
+def is_clear(base: float, worst_pct: float, spread: float | None) -> bool:
+    """Whether a fall stands out: a place with enough ships, short by CLEAR_FALL % or more, and by more
+    than CLEAR_SPREADS times what its ships usually go up and down by from week to week."""
+    return base >= MIN_WEEKLY and worst_pct <= CLEAR_FALL and worst_pct <= -100 * CLEAR_SPREADS * (spread or 0)
+
+
+def spreads(con: duckdb.DuckDBPyConnection) -> dict[tuple[str, str], float]:
+    """Each place's usual spread of ships against normal: the standard deviation its middle weeks
+    point to (from the median distance to the median), so past hits do not widen it."""
+    return {(k, p): 1.4826 * m for k, p, m in con.execute(
+        "SELECT place_kind, place_id, mad(ratio) FROM traffic_weekly WHERE ratio IS NOT NULL GROUP BY 1, 2").fetchall() if m is not None}
 
 
 def _has(con: duckdb.DuckDBPyConnection, table: str) -> bool:
@@ -281,16 +298,18 @@ def _names(con) -> tuple[dict[str, str], dict[str, str]]:
 
 def _impacts(con, places: dict) -> list[tuple]:
     port_names, choke_names = _names(con)
-    choke_by_key = {shore_key(n): cid for cid, n in choke_names.items() if n}
     # Each country's busiest ports in the year before a date are worked out once per country and year.
     yearly: dict[tuple[str, int], list[tuple[float, str]]] = defaultdict(list)  # (country, year) -> (calls a week, port)
+    named: dict[str, list[tuple[list[str], str]]] = defaultdict(list)           # country -> (what its ports are called, port)
     for (kind, pid), s in places.items():
         if kind == "port" and s["entity"]:
+            named[s["entity"]].append((porthits.port_words(port_names.get(pid)), pid))
             sums: dict[int, list[float]] = defaultdict(list)
             for w, v in zip(s["weeks"], s["v"]):
                 sums[w.year].append(v)
             for y, vals in sums.items():
                 yearly[(s["entity"], y)].append((float(np.mean(vals)), pid))
+    straits = [(porthits.strait_words(n), cid) for cid, n in choke_names.items() if n]
     first_year = min((y for _, y in yearly), default=2019)
 
     def busiest(ent: str, d: date) -> list[str]:
@@ -301,28 +320,27 @@ def _impacts(con, places: dict) -> list[tuple]:
     jobs: list[tuple] = []  # (event_key, origin, title, hazard, entity, start, end, kind, place)
     if _has(con, "port_disruptions"):
         for eid, pid, name, hazard, ent, start, end in con.execute(DISRUPTIONS_SQL).fetchall():
-            jobs.append((f"portwatch:{eid}", "portwatch", name, hazard, ent, start, end or start, "port", pid))
+            jobs.append((f"portwatch:{eid}", "portwatch", porthits.portwatch_title(name, hazard), porthits.portwatch_kind(hazard, name),
+                         ent, start, end or start, "port", pid))
     if _has(con, "events"):
-        got = con.execute(EVENTS_SQL).fetchall()
         seen = set()
-        for eid, title, kind, sub, ent, start, end, place in got:
-            hazard = (sub or kind).replace("_", " ")
-            ck = choke_by_key.get(shore_key(place)) if place else None
-            if ck is None and kind == "infrastructure" and title:
-                ck = next((cid for k, cid in choke_by_key.items() if k and k in shore_key(title)), None)
-            if ck:
-                key = (title, start, "chokepoint", ck)
-                if key not in seen:
-                    seen.add(key)
-                    jobs.append((f"event:{eid}", "events", title, hazard, ent, start, end or start, "chokepoint", ck))
+        for eid, title, kind, sub, ent, start, end, place in con.execute(EVENTS_SQL).fetchall():
+            got = porthits.reach(kind, sub, title)
+            if got is None:
                 continue
-            if not ent:
-                continue
-            for pid in busiest(ent, start):
-                key = (title, start, "port", pid)
-                if key not in seen:
-                    seen.add(key)
-                    jobs.append((f"event:{eid}", "events", title, hazard, ent, start, end or start, "port", pid))
+            hazard, how = got
+            text = porthits.plain(title, place)
+            hit = [("chokepoint", cid) for words, cid in straits if porthits.names_it(words, text)]
+            if ent:
+                ports = {pid for words, pid in named.get(ent, ()) if porthits.names_it(words, text)}
+                if how == "country":
+                    ports.update(busiest(ent, start))
+                hit += [("port", pid) for pid in sorted(ports)]
+            for where in hit:
+                if (title, start, where) not in seen:  # an event is listed once for each country it was in
+                    seen.add((title, start, where))
+                    jobs.append((f"event:{eid}", "events", title, hazard, ent, start, end or start, *where))
+    spread = spreads(con)
     out = []
     for event_key, origin, title, hazard, ent, start, end, kind, pid in jobs:
         s = places.get((kind, pid))
@@ -337,9 +355,9 @@ def _impacts(con, places: dict) -> list[tuple]:
         if not got:
             continue
         rec_days = None if got["rec"] is None else (got["rec"] - si) * 7
-        clear = got["base"] >= MIN_WEEKLY and got["worst_pct"] <= CLEAR_FALL
+        clear = is_clear(got["base"], got["worst_pct"], spread.get((kind, pid)))
         name = (port_names if kind == "port" else choke_names).get(pid) or pid
-        out.append((f"{event_key}|{kind}:{pid}", event_key, origin, title, hazard, ent, start.isoformat(),
+        out.append((f"{event_key}|{kind}:{pid}", event_key, origin, title, hazard, s["entity"] or ent, start.isoformat(),
                     max(end, start).isoformat(), kind, pid, name, round(got["base"], 1), got["worst_pct"],
                     s["weeks"][got["worst_i"]].isoformat(), got["lost"], got["lost_t"], rec_days, got["catchup"], clear,
                     json.dumps(got["curve"], separators=(",", ":"))))

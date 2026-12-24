@@ -9,7 +9,7 @@ import { LatestTable, latestText } from "@/components/PollutionCard";
 import { PortPressureStrip } from "@/components/PortPressure";
 import { api, type Accident, type TransportCountry } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
 
 // A country's transport and links to the world: its ports, airports, air, sea and rail
 // figures, the undersea cables and pipelines that reach it, the river basins it shares,
@@ -23,7 +23,7 @@ export function AccidentList({ rows, limit = 30 }: { rows: Accident[]; limit?: n
     <div style={{ overflowX: "auto", maxHeight: 420 }}>
       <table className="small"><thead><tr><th>When</th><th>What</th><th>Kind</th><th className="num">Deaths</th></tr></thead>
         <tbody>{rows.slice(0, limit).map((a) => (
-          <tr key={`${a.title}|${a.start_date}`}><td style={{ whiteSpace: "nowrap" }}>{a.start_date}</td>
+          <tr key={`${a.title}|${a.start_date}`}><td style={{ whiteSpace: "nowrap" }}>{dayText(a.start_date)}</td>
             <td>{a.url ? <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> : a.title}{a.place ? <span className="muted"> ({a.place})</span> : null}</td>
             <td>{a.subkind ?? ""}</td><td className="num">{a.deaths != null ? Math.round(a.deaths).toLocaleString() : ""}</td></tr>))}</tbody></table>
     </div>
@@ -51,8 +51,8 @@ export default function TransportCard({ entity, name }: { entity: string; name: 
     { key: "links", kind: "data", label: "Cables, pipelines and shared river basins",
       text: [`Undersea cables: ${cables.map((c) => c.name).join(", ")}`, `Gas pipelines: ${gas.map((c) => c.name).join(", ")}`,
         `River basins: ${basins.map((b) => `${b.name ?? b.id} (${Math.round((b.share ?? 0) * 100)}% of it here)`).join(", ")}`].join("\n") },
-    { key: "events", kind: "events", label: "Accidents and cuts", text: [...d.accidents.map((a) => `${a.start_date} ${a.title} (${a.deaths} deaths)`),
-      ...d.infrastructure.map((e) => `${e.start_date} ${e.title}`)].join("\n") }] });
+    { key: "events", kind: "events", label: "Accidents and cuts", text: [...d.accidents.map((a) => `${dayText(a.start_date)} ${a.title} (${a.deaths} deaths)`),
+      ...d.infrastructure.map((e) => `${dayText(e.start_date)} ${e.title}`)].join("\n") }] });
   return (
     <div className="card" id="transport-card">
       <div className="card-head"><h3>Transport and links</h3>

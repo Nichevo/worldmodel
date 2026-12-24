@@ -15,6 +15,7 @@ import {
 import { saveSettings, useSettings } from "@/lib/settings";
 import EChart from "@/components/EChart";
 import { cssVar } from "@/lib/colors";
+import { dayText } from "@/lib/format";
 
 type Base = "land" | "mapped";
 type Overlap = "once" | "full";
@@ -249,10 +250,10 @@ function Now({ got, error, cmp, o, set, goTo }: {
         : r.more ? <p className="muted small" role="status">Reading what the satellites see here{r.step ? ` (${r.step})` : ""}…</p>
         : <p className="muted small">The satellite land cover could not be read here.</p>}
       {r.ready
-        ? <p className="caption">{r.attribution}. Read from the ready-made New Zealand land use worked out {r.ready.built.slice(0, 10)}, on
+        ? <p className="caption">{r.attribution}. Read from the ready-made New Zealand land use worked out {dayText(r.ready.built)}, on
           squares about {r.ready.square_m} m across; zoom in close for figures read live from the map&apos;s shapes.</p>
         : <p className="caption">{r.attribution}. Small areas the map leaves out at this zoom are not counted; zoom in for finer figures.
-          Worked out {r.worked_out.slice(0, 10)} and kept for a month.</p>}
+          Worked out {dayText(r.worked_out)} and kept for a month.</p>}
       <ReadyNote />
     </>
   );

@@ -14,10 +14,12 @@ import FlightInfo from "@/components/FlightInfo";
 import { PlaneRecentFlights } from "@/components/Routes";
 import { mapLayersHref } from "@/lib/workspace";
 import { useSettings } from "@/lib/settings";
-import { ON_TIME_STATES, OnTimePill, SchedulePart, SchedulesBoard, type OnTime } from "@/components/ShipSchedule";
+import SchedulesBoard from "@/components/SchedulesBoard";
+import { ON_TIME_STATES, OnTimePill, SchedulePart, type OnTime } from "@/components/ShipSchedule";
 import type { LiveTab } from "@/lib/workspace";
 import { ServicesTab } from "@/components/ShipServices";
 import type { CameraBus } from "@/lib/camera";
+import { clock, timeText, dayText } from "@/lib/format";
 
 // A plane's flag (from the country that issued its transponder address) and its airline's logo.
 export function PlaneFlag({ code, title }: { code?: string | null; title?: string | null }) {
@@ -75,7 +77,7 @@ export type Plane = {
   from?: Airport | null; to?: Airport | null; route_plausible?: boolean;
 };
 
-const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const when = (t?: number | null) => (t ? timeText(t * 1000, { year: false }) : "");
 const n = (v?: number | null, d = 0) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "");
 const dot = (groups: { id: string; color: string }[], g: string) => (
   <i style={{ background: groups.find((x) => x.id === g)?.color ?? "#adb5bd", display: "inline-block", width: 9, height: 9, borderRadius: 5, marginRight: 6 }} />
@@ -164,7 +166,7 @@ export function Counts({ what, drill, box }: { what: "ships" | "planes"; drill: 
             : `${n(d.total)} planes; ${n(d.airline ?? 0)} on airline flights, ${n(d.military ?? 0)} military`}
         </span>}
       </div>
-      {err && <p className="small" style={{ color: "#c92a2a" }}>{err}</p>}
+      {err && <p className="small" style={{ color: "var(--bad)" }}>{err}</p>}
       {!d ? <p className="small muted">Counting…</p> : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
           {d.parts.map((part) => {
@@ -250,7 +252,7 @@ export function Sweeps() {
               <thead><tr><th>Started</th><th>What</th><th>Outcome</th><th>Minutes</th><th>Reports</th><th>New ships</th><th>Why</th></tr></thead>
               <tbody>{d.rows.map((r) => (
                 <tr key={`${r.what}${r.start}${r.end}`}>
-                  <td>{new Date(r.start * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td>{timeText(r.start * 1000, { year: false })}</td>
                   <td>{r.what === "sweep" ? "Whole-world sweep" : "Connection"}</td>
                   <td style={{ color: r.outcome === "finished" ? undefined : "#c92a2a" }}>{r.outcome}</td>
                   <td>{r.minutes}</td><td>{n(r.reports)}</td><td>{r.new_ships == null ? "" : n(r.new_ships)}</td>
@@ -325,7 +327,7 @@ export function Ships({ open, setOpen, init, box }: { open: string | null; setOp
           <tbody>
             {(d?.rows ?? []).map((r) => (
               <tr key={r.id} onClick={() => setOpen(String(r.id))} style={{ cursor: "pointer" }} className={open === String(r.id) ? "selected" : undefined}>
-                <td>{dot(SHIP_GROUPS, r.group)}{r.name ?? <span className="muted">MMSI {r.id}</span>}{r.sanctioned ? <b style={{ color: "#c92a2a" }}> sanctioned</b> : null}</td>
+                <td>{dot(SHIP_GROUPS, r.group)}{r.name ?? <span className="muted">MMSI {r.id}</span>}{r.sanctioned ? <b style={{ color: "var(--bad)" }}> sanctioned</b> : null}</td>
                 <td>{r.type ?? <span className="muted">not said</span>}</td>
                 <td>{r.flag ?? ""}</td>
                 <td>{r.length_m ? `${r.length_m} m` : ""}</td>
@@ -386,7 +388,7 @@ export function ShipCard({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="row"><h2 style={{ margin: 0 }}>{s?.name ?? `Ship ${id}`}</h2><span className="spacer" /><button className="close-x" onClick={onClose} aria-label="Close" title="Close">×</button></div>
         {err ? <p className="error">{err}</p> : !s ? <p className="muted">Loading…</p> : (
           <>
-            {s.sanctioned && <p><b style={{ color: "#c92a2a" }}>On a sanctions list</b> (OpenSanctions); see <Link href="/sanctions">Sanctions now</Link>.</p>}
+            {s.sanctioned && <p><b style={{ color: "var(--bad)" }}>On a sanctions list</b> (OpenSanctions); see <Link href="/sanctions">Sanctions now</Link>.</p>}
             {s.lat != null && s.lon != null && <SpotMap lon={s.lon} lat={s.lat} label={s.name ?? undefined}
               lines={j ? journeyLines(j, { lng: s.lon, lat: s.lat }, false) : null} />}
             <table className="small"><tbody>{rows.filter(([, v]) => v !== "" && v != null).map(([k, v]) => <tr key={k}><th style={{ textAlign: "left", paddingRight: 12 }}>{k}</th><td>{v}</td></tr>)}</tbody></table>
@@ -418,7 +420,7 @@ function SizePart({ id }: { id: string }) {
   }, [id]);
   if (!z) return null;
   const t = z.teu;
-  const mark = (ok: boolean | null) => (ok === false ? <b style={{ color: "#c92a2a" }}>Too big</b> : ok ? "Fits" : <span className="muted">Can&apos;t tell</span>);
+  const mark = (ok: boolean | null) => (ok === false ? <b style={{ color: "var(--bad)" }}>Too big</b> : ok ? "Fits" : <span className="muted">Can&apos;t tell</span>);
   const lim = (l: { length: number | null; beam: number | null; draught: number | null }) =>
     [l.length ? `${l.length} m long` : "", l.beam ? `${l.beam} m wide` : "", l.draught ? `${l.draught} m draught` : ""].filter(Boolean).join(", ");
   // One line when closed: containers, then what it is too big for (or that it fits everything checked).
@@ -426,7 +428,7 @@ function SizePart({ id }: { id: string }) {
   const fits = z.canals.filter((c) => c.ok === true).length + (z.port?.ok === true ? 1 : 0);
   const unknown = z.canals.length + (z.port ? 1 : 0) - over.length - fits;
   const teuShort = t ? (t.estimated ? `about ${t.teu.toLocaleString()} TEU` : `${t.teu.toLocaleString()} TEU`) : "";
-  const fitShort = over.length ? <><b style={{ color: "#c92a2a" }}>too big for</b> {over.join(", ")}{fits ? `; fits ${fits} other${fits > 1 ? "s" : ""}` : ""}</>
+  const fitShort = over.length ? <><b style={{ color: "var(--bad)" }}>too big for</b> {over.join(", ")}{fits ? `; fits ${fits} other${fits > 1 ? "s" : ""}` : ""}</>
     : fits ? <>fits {unknown ? `${fits} of ${fits + unknown} checked` : `all ${fits} canals, straits${z.port ? " and its next port" : ""} checked`}</>
     : <span className="muted">can&apos;t tell where it fits yet</span>;
   return (
@@ -493,8 +495,8 @@ function OwnerPart({ id }: { id: string }) {
   const g = o.gfw, w = o.wikidata;
   const lines: React.ReactNode[] = [];
   if (w && !w.error && !w.none) {
-    if (w.builder?.length) lines.push(<>Built by {w.builder.join(", ")}{w.launched ? `, launched ${w.launched}` : ""}</>);
-    else if (w.launched) lines.push(<>Launched {w.launched}</>);
+    if (w.builder?.length) lines.push(<>Built by {w.builder.join(", ")}{w.launched ? `, launched ${dayText(w.launched)}` : ""}</>);
+    else if (w.launched) lines.push(<>Launched {dayText(w.launched)}</>);
     if (w.owner?.length) lines.push(<>Owner: {w.owner.join(", ")}</>);
     if (w.operator?.length) lines.push(<>Operator: {w.operator.join(", ")}</>);
     if (w.class) lines.push(<>Class: {w.class}</>);
@@ -625,7 +627,7 @@ export function Planes({ open, setOpen, init, box }: { open: string | null; setO
                 <td>{p.altitude_m != null ? `${n(p.altitude_m)} m` : ""}</td>
                 <td>{p.speed_kmh != null ? `${n(p.speed_kmh)} km/h` : ""}</td>
                 <td>{p.climb_ms != null ? `${p.climb_ms > 0 ? "+" : ""}${p.climb_ms} m/s` : ""}</td>
-                <td>{p.squawk ?? ""}{["7500", "7600", "7700"].includes(String(p.squawk)) ? <b style={{ color: "#c92a2a" }}> emergency</b> : null}</td>
+                <td>{p.squawk ?? ""}{["7500", "7600", "7700"].includes(String(p.squawk)) ? <b style={{ color: "var(--bad)" }}> emergency</b> : null}</td>
                 <td>{when(p.seen)}</td>
               </tr>
             ))}
@@ -655,8 +657,8 @@ function FlightsPart({ icao, callsign }: { icao: string; callsign: string | null
       .then((x) => live && setD(x)).catch(() => live && setD({ flights: [], note: "Could not read the saved flights." }));
     return () => { live = false; };
   }, [icao, callsign, by, days]);
-  const day = (t: number) => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const hm = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const day = (t: number) => timeText(t * 1000, { year: false, weekday: true });
+  const hm = (t: number) => clock(t * 1000);
   return (
     <>
       <div className="row small" style={{ gap: 8, alignItems: "baseline" }}>

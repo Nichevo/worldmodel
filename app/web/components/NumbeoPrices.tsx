@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api, type NumbeoPrices as Prices } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 // Numbeo's prices for one city or country (meal out, rent, transport, groceries,
 // salary...), fetched only when the button is pressed and within the daily limit in
@@ -62,7 +63,7 @@ export default function NumbeoPrices({ kind, id, place }: { kind: "cities" | "en
             ))}
           </div>
           <p className="caption">
-            Numbeo, prices in US dollars, crowd-sourced; <a href={p.url} target="_blank" rel="noreferrer">page</a> fetched {p.fetched_at.slice(0, 10)}. <Link href="/prices">Compare with other places you have fetched</Link>.
+            Numbeo, prices in US dollars, crowd-sourced; <a href={p.url} target="_blank" rel="noreferrer">page</a> fetched {dayText(p.fetched_at)}. <Link href="/prices">Compare with other places you have fetched</Link>.
           </p>
         </>
       ) : (

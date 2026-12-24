@@ -103,10 +103,10 @@ def test_portwatch(built):
         "SELECT event_id, port_id, hazard, alert, entity_id, start_date, end_date, distance_km FROM port_disruptions").fetchall()}
     assert dis["1001"] == ("port2", "cyclone", "red", "NZL", date(2024, 6, 13), date(2024, 6, 17), 42.5)
     assert dis["1002"][0] == "" and dis["1002"][3] == "TON"  # reached no port
-    # The build works out weeks against normal and the cyclone's impact on Tauranga
+    # The build works out weeks against normal, the cyclone's impact on Tauranga and the Red Sea attacks' on the Suez Canal
     assert con.execute("SELECT count(*) FROM traffic_weekly WHERE place_kind = 'chokepoint'").fetchone()[0] > 150
-    imp = con.execute("SELECT place_name, hazard, origin FROM traffic_impacts").fetchall()
-    assert imp == [("Tauranga", "cyclone", "portwatch")]
+    imp = con.execute("SELECT place_name, hazard, origin FROM traffic_impacts ORDER BY 1").fetchall()
+    assert imp == [("Suez Canal", "blocked", "events"), ("Tauranga", "cyclone", "portwatch")]
 
 
 def test_supply_chain_pressure_and_time_in_port(built):

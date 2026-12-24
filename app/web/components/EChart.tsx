@@ -21,6 +21,33 @@ type Props = {
   update?: "replace" | "merge";
 };
 
+// Axis names and the page number of a long legend in the theme's own ink; the library's greys are lost on a dark page.
+function inTheme(o: echarts.EChartsOption): echarts.EChartsOption {
+  const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink-2").trim() || "#52514e";
+  type Axis = { nameTextStyle?: object }; type Legend = { pageTextStyle?: object };
+  const each = <T extends object>(x: T | T[] | undefined, fn: (y: T) => T) => (Array.isArray(x) ? x.map(fn) : x && fn(x));
+  const axis = (a: Axis) => ({ ...a, nameTextStyle: { color: ink, ...a.nameTextStyle } });
+  return { ...o, ...(o.xAxis ? { xAxis: each(o.xAxis as Axis, axis) } : {}), ...(o.yAxis ? { yAxis: each(o.yAxis as Axis, axis) } : {}),
+    ...(o.legend ? { legend: each(o.legend as Legend, (l) => ({ ...l, pageTextStyle: { color: ink, ...l.pageTextStyle } })) } : {}) } as echarts.EChartsOption;
+}
+
+// Names of the lines go above the chart unless it says otherwise (the library's own place for them is the bottom, on top of the
+// axis), and in one row with arrows when they need more rows than the chart leaves free above its lines.
+function legendOnTop(o: echarts.EChartsOption, width: number): echarts.EChartsOption {
+  if (!o.legend) return o;
+  const grid = Array.isArray(o.grid) ? o.grid[0] : o.grid;
+  const rows = Math.max(1, Math.floor((typeof grid?.top === "number" ? grid.top : 60) / 22));
+  const series = Array.isArray(o.series) ? o.series : o.series ? [o.series] : [];
+  const put = (l: echarts.LegendComponentOption): echarts.LegendComponentOption => {
+    if (l.show === false || l.orient === "vertical") return l;
+    const names = (l.data ?? [...new Set(series.map((x) => x.name))]).map((n) => String(typeof n === "object" && n ? n.name ?? "" : n ?? "")).filter(Boolean);
+    const long = names.reduce((n, x) => n + x.length * 6.5 + 42, 0) > width * rows;
+    const at = "top" in l || "bottom" in l ? l : { ...l, top: 0 };
+    return long && !l.type && at.bottom === undefined ? { ...at, type: "scroll" } as echarts.LegendComponentOption : at;
+  };
+  return { ...o, legend: Array.isArray(o.legend) ? o.legend.map(put) : put(o.legend) };
+}
+
 export default function EChart({ option, height = 300, label, onReady, update = "replace" }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
@@ -39,7 +66,7 @@ export default function EChart({ option, height = 300, label, onReady, update = 
   }, []);
 
   useEffect(() => {
-    const draw = () => chart.current?.setOption(option(), update === "merge" ? { replaceMerge: ["series"] } : { notMerge: true });
+    const draw = () => chart.current?.setOption(inTheme(legendOnTop(option(), el.current?.clientWidth || 600)), update === "merge" ? { replaceMerge: ["series"] } : { notMerge: true });
     draw();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", draw);

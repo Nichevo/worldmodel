@@ -5,6 +5,7 @@ import { get } from "@/lib/api";
 import { chrome } from "@/lib/charts";
 import { cssVar } from "@/lib/colors";
 import { entityColors } from "@/lib/look";
+import { dayText } from "./format";
 
 export type Measure = {
   id: string; disease: string; label: string; unit: string; kind: "pct" | "rate" | "count"; sources: string; main?: boolean;
@@ -36,6 +37,9 @@ export type Long = {
   pandemics: { name: string; start: number; end: number }[]; choices: Yearly[];
 };
 export type Outbreak = { entity: string; name: string; disease: string; title: string; day: string; place: string; url: string | null; detail: string | null };
+
+export type OutbreakGroup = { key: string; disease: string; name: string; places: { entity: string; name: string }[]; first: string; last: string; detail: string | null;
+  reports: { day: string; url: string | null; places: string[] }[] };
 
 export type Notifiable = { year: number | null; diseases: { key: string; name: string; cases: [number, number][]; rate: [number, number][];
   year: number; latest: number; latest_rate: number | null; usual: number | null; ratio: number | null }[] };
@@ -73,6 +77,7 @@ export const diseaseApi = {
   compare: (measure: string, entities: string[], years: number) => get<Compare>("/disease/compare", { measure, entities: entities.join(","), years }),
   card: (entity: string) => get<Card>(`/disease/card/${encodeURIComponent(entity)}`),
   long: (indicator: string, entities: string[]) => get<Long>("/disease/long", { indicator, entities: entities.join(",") }),
+  outbreakList: () => get<OutbreakGroup[]>("/disease/outbreak-list"),
   outbreaks: (entities?: string[], limit = 60) => get<Outbreak[]>("/disease/outbreaks", { entities: entities?.join(","), limit }),
 };
 
@@ -244,7 +249,7 @@ export function sparkPoints(spark: [string, number][], w: number, h: number): st
   return spark.map((p, i) => `${i ? "L" : "M"}${((i / (spark.length - 1)) * (w - 4) + 2).toFixed(1)},${(h - 2 - ((p[1] - lo) / (hi - lo || 1)) * (h - 4)).toFixed(1)}`).join("");
 }
 
-export const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" });
+export const weekLabel = (iso: string) => dayText(iso);
 export const trendWord = (t: string | null) => (t === "rising" ? "rising 3 weeks" : t === "falling" ? "falling 3 weeks" : t === "steady" ? "steady" : "");
 
 // One country's death rates by cause over the years, or one cause across countries.

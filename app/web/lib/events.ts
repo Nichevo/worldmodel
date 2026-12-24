@@ -24,7 +24,7 @@ export const KINDS: { kind: string; label: string; color: string }[] = [
   { kind: "disaster", label: "Disasters", color: "--series-1" },
   { kind: "epidemic", label: "Epidemics", color: "--series-1" },
   { kind: "notable", label: "Notable episodes", color: "--series-7" },
-  { kind: "episode", label: "Big episodes", color: "--div-neg-2" },
+  { kind: "episode", label: "Big episodes", color: "--episode" },
   { kind: "invention", label: "Inventions", color: "--series-3" },
   { kind: "crisiswatch", label: "CrisisWatch ratings", color: "--div-neg-2" },
   { kind: "un", label: "UN Security Council", color: "--series-2" },

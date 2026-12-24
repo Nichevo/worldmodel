@@ -3,6 +3,7 @@
 // A clicked plane's height and speed over this journey so far: two small line charts sharing a time axis
 // (from the positions saved here, which carry the speed the plane reported, or else OpenSky's track).
 import { useState } from "react";
+import { clock } from "@/lib/format";
 
 type Row = [number, number | null, number | null];
 
@@ -21,7 +22,7 @@ function Line({ rows, i, colour, unit, label, toUnit }: { rows: Row[]; i: 1 | 2;
     <div style={{ margin: "3px 0" }}>
       <div className="small" style={{ display: "flex", justifyContent: "space-between" }}>
         <b style={{ color: colour }}>{label}</b>
-        <span className="muted">{fmt(shown[1])} {unit}{hover != null ? ` at ${new Date(shown[0] * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}` : " now"} · top {fmt(top)}</span>
+        <span className="muted">{fmt(shown[1])} {unit}{hover != null ? ` at ${clock(shown[0] * 1000)}` : " now"} · top {fmt(top)}</span>
       </div>
       <svg width="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={`${label} over the journey`} style={{ display: "block", height: h }}
         onMouseLeave={() => setHover(null)}
@@ -44,7 +45,7 @@ export default function FlightProfile({ rows, from }: { rows: Row[]; from?: stri
   if (!rows || rows.length < 3) return null;
   const t0 = rows[0][0], t1 = rows[rows.length - 1][0];
   const span = Math.round((t1 - t0) / 60);
-  const clock = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const at = (t: number) => clock(t * 1000);
   return (
     <div style={{ marginTop: 4 }}>
       <Line rows={rows} i={1} colour="var(--series-1)" unit="m" label="Height" toUnit={(v) => v} />

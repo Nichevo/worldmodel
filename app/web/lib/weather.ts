@@ -5,6 +5,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { RasterTiles } from "@/components/WorldMap";
 import { get } from "@/lib/api";
+import { timeText } from "./format";
 
 export type WeatherField = "temp" | "rain" | "cloud" | "wind" | "pressure" | "waves" | "swell";
 type Fetching = { run: string; step: number; done: number; of: number } | null;
@@ -197,7 +198,7 @@ export function weatherRasters(letters: string, st: WeatherStatus | null, s: num
 const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 export const compass = (deg: number | null | undefined) => (deg === null || deg === undefined ? "" : COMPASS[Math.round(deg / 22.5) % 16]);
 export const fmtHour = (d: Date) =>
-  d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined });
+  timeText(d, { year: false, weekday: true });
 export function fromNow(d: Date): string {
   const h = Math.round((d.getTime() - Date.now()) / 3_600_000);
   if (Math.abs(h) < 1) return "now";

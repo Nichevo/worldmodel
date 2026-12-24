@@ -5,6 +5,8 @@ import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
 import Grid, { Guarded } from "@/components/Grid";
 import { crowdApi, type Pundit, type PunditCall, type PunditsView, pct, wilson } from "@/lib/predictions";
+import { dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // Pundits: named forecasters on Prediction Archive (pages saved by hand), how often their graded
 // calls came true, their open calls on your key countries, and calls graded lately.
@@ -25,7 +27,7 @@ function tone(p: Pundit): string {
 export function OutcomeBadge({ c }: { c: PunditCall }) {
   if (!c.outcome) return <span className="pundit-badge muted" title="Seen in search results, which do not show grades">Not graded yet</span>;
   const [label, cls] = OUTCOME[c.outcome] ?? [c.outcome, "muted"];
-  return <span className={`pundit-badge ${cls}`}>{c.outcome === "pending" && c.next_check ? `Open, next check ${c.next_check}` : label}</span>;
+  return <span className={`pundit-badge ${cls}`}>{c.outcome === "pending" && c.next_check ? `Open, next check ${dayText(c.next_check)}` : label}</span>;
 }
 
 export function CallRow({ c, showWho = true }: { c: PunditCall; showWho?: boolean }) {
@@ -39,7 +41,7 @@ export function CallRow({ c, showWho = true }: { c: PunditCall; showWho?: boolea
       </div>
       <div className="meta">
         {showWho && <>{c.predictor ?? "Unknown"}{c.accuracy != null && <> (hits {pct(c.accuracy)} of {(c.graded ?? 0).toLocaleString()} graded)</>} · </>}
-        made {c.made ?? "?"}{c.evaluated && <> · graded {c.evaluated}</>}{c.horizon && <> · horizon: {c.horizon}</>}
+        made {dayText(c.made) || "?"}{c.evaluated && <> · graded {c.evaluated}</>}{c.horizon && <> · horizon: {c.horizon}</>}
         {more && <> · <button className="link small" onClick={() => setOpen(!open)}>{open ? "Less" : "More"}</button></>}
       </div>
       {open && (
@@ -99,13 +101,13 @@ export default function PunditsTab({ country: start = "" }: { country?: string }
   return (
     <Guarded>
       <p className="small muted">{d.n_people.toLocaleString()} forecasters and {d.n_calls.toLocaleString()} calls from the pages you saved
-        {d.seen ? `, newest saved ${d.seen}` : ""}. Grades are Prediction Archive&apos;s own, made by an AI reader checking later news.</p>
+        {d.seen ? `, newest saved ${dayText(d.seen)}` : ""}. Grades are Prediction Archive&apos;s own, made by an AI reader checking later news.</p>
       <Grid className="two">
         <div className="card">
-          <div className="card-head"><h3>Open calls on {country ? <><Flag id={country} /> {country}</> : "your key countries"}</h3></div>
+          <div className="card-head"><h3>Open calls on {country ? <><Flag id={country} /> <EntityName id={country} /></> : "your key countries"}</h3></div>
           <div className="chips-row small">
             {d.key_countries.map((id) => <button key={id} className={country === id ? "on" : ""} onClick={() => setCountry(country === id ? "" : id)}>
-              <Flag id={id} /> {id}</button>)}
+              <Flag id={id} /> <EntityName id={id} /></button>)}
             <CountryChoice value={country} onChange={setCountry} />
             {country && <button onClick={() => setCountry("")}>All key countries</button>}
           </div>

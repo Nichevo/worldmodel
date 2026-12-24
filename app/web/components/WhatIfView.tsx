@@ -73,7 +73,7 @@ export default function WhatIfView({ initialKind, initialId }: { initialKind?: s
           <table className="small"><thead><tr><th>Country</th><th>Left</th><th>The others</th></tr></thead>
             <tbody>{(ans.rows as NetRow[]).map((r) => (
               <tr key={r.entity_id}><td>{r.name}</td>
-                <td>{r.left === 0 ? <b style={{ color: "#c92a2a" }}>none left</b> : `${r.left} of ${r.had}`}</td>
+                <td>{r.left === 0 ? <b style={{ color: "var(--bad)" }}>none left</b> : `${r.left} of ${r.had}`}</td>
                 <td className="muted">{r.others.join(", ")}{r.left > r.others.length ? ", …" : ""}</td></tr>))}</tbody></table>
         </>
       )}

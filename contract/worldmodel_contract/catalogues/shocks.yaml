@@ -54,7 +54,7 @@ areas:
          note: "Air travel and spending fall in a recession that was already under way."}
       - {start: 2008-07, title: Financial crisis, episode: gfc, url: "https://en.wikipedia.org/wiki/2000s_energy_crisis",
          note: "Prices peak at the top of the commodity boom, then collapse as the banking crisis sends the world into recession."}
-      - {start: 2014-06, title: Shale boom, OPEC holds output, url: "https://en.wikipedia.org/wiki/2010s_oil_glut",
+      - {start: 2014-06, title: "Shale boom, OPEC holds output", url: "https://en.wikipedia.org/wiki/2010s_oil_glut",
          note: "US shale output surges and in November OPEC decides not to cut; prices fall by more than half."}
       - {start: 2020-03, title: Covid-19 and price war, episode: covid, url: "https://en.wikipedia.org/wiki/2020_Russia%E2%80%93Saudi_Arabia_oil_price_war",
          note: "Lockdowns cut demand while Saudi Arabia and Russia fight over market share; US prices briefly go below zero in April."}

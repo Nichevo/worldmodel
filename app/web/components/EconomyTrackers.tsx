@@ -10,11 +10,12 @@ import { indicatorsById, openHistory } from "@/components/HistoryPopup";
 import { api, type CentralBanks, type EconCycles, type EconRevisions, type Indicator } from "@/lib/api";
 import { periodWords } from "@/lib/period";
 import { KEY_COUNTRIES } from "@/lib/topics";
+import { dayText } from "@/lib/format";
 
 // Economy hub trackers: Central banks, Cycles and Trade tabs, and the Revisions card on a country's
 // economy page. Every number opens the history pop-up.
 
-const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const DAY = (d: string) => dayText(d);
 const signed = (v: number | null | undefined, d = 2) => v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}`;
 const tone = (v: number | null | undefined, goodDown = true) => ({ color: v == null || v === 0 ? undefined
   : (v < 0) === goodDown ? "var(--pos, #174a9c)" : "var(--neg, #a8460a)" });

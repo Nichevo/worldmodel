@@ -73,7 +73,7 @@ def test_list_and_filters(client):
     assert client.get("/api/v1/relationships?q=inflat").json()["total"] == 1
     assert client.get("/api/v1/relationships?label=nonsense").status_code == 422
     assert r["rows"][0]["built_from"] is None and r["scan"]["built_from_label"] == "Built from each other"
-    assert client.get("/api/v1/relationships?built=only&hide_same=false").json()["total"] == 0
+    assert client.get("/api/v1/relationships?built=only&hide_same=false").json()["total"] == 1  # all people and all men
     assert client.get("/api/v1/relationships?built=hide").json()["total"] == 1
     assert client.get("/api/v1/relationships?built=nonsense").status_code == 422
     assert client.get("/api/v1/relationships?lag=1").json()["total"] == 1  # the pair comes first by 1 year

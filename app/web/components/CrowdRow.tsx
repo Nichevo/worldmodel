@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Flag from "@/components/Flag";
 import { CATEGORY_TEXT, chanceHidden, type CrowdQ, METACULUS_HIDDEN, pct, pts } from "@/lib/predictions";
+import { dayText } from "@/lib/format";
 
 // One crowd question in a list: its chance now, title, site, countries, and the week's move.
 export default function CrowdRow({ q, names }: { q: CrowdQ; names?: Record<string, string> }) {
@@ -17,7 +18,7 @@ export default function CrowdRow({ q, names }: { q: CrowdQ; names?: Record<strin
         <div className="meta">{q.site_name}
           {q.category ? ` · ${CATEGORY_TEXT[q.category] ?? q.category}` : ""}
           {q.countries?.length ? <> · {q.countries.map((c) => <span key={c}><Flag id={c} /> {names?.[c] ?? c} </span>)}</> : null}
-          {q.closes ? ` · closes ${q.closes.slice(0, 10)}` : ""}
+          {q.closes ? ` · closes ${dayText(q.closes)}` : ""}
           {q.forecasters ? ` · ${q.forecasters.toLocaleString()} forecasters` : ""}
           {q.volume ? ` · $${Math.round(q.volume).toLocaleString()} traded` : ""}
           {q.status === "resolved" ? ` · resolved ${q.resolution ?? ""}` : ""}

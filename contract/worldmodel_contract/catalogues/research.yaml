@@ -1721,7 +1721,7 @@ claims:
       - Religion matters more where it runs along the same lines as ethnic groups or politics.
     studies:
       - {id: fearon2003, says: supports, note: Mix of peoples no help once poverty and weak states are counted}
-      - {id: montalvo2005, says: mixed, note: Polarisation, not mix, goes with civil war}
+      - {id: montalvo2005, says: mixed, note: "Polarisation, not mix, goes with civil war"}
       - {id: basedau2016, says: supports, note: Demography alone did little; overlap with ethnic lines did more}
   page.religion.scan:
     claim: Religion lines up with many things across countries (children per woman, trust, laws on marriage, health), but a large part of most of those links goes with income, schooling and region rather than religion itself.
@@ -1730,7 +1730,7 @@ claims:
       - Links that are left after income and region are most often about family life and values (fertility, gender roles, attitudes to sexuality).
       - Testing hundreds of figures at once turns up some links by chance, so single surprising rows deserve a second look.
     studies:
-      - {id: norris2004, says: supports, note: Feeling secure (wealth, health) makes societies less religious}
+      - {id: norris2004, says: supports, note: "Feeling secure (wealth, health) makes societies less religious"}
       - {id: mccleary2006, says: mixed, note: Income and religiousness move both ways; faith and state rules matter}
   page.religion.conflicts:
     claim: A growing share of armed conflicts since the 1970s has been fought over religious claims, and such conflicts are harder to end with a deal.
@@ -1814,7 +1814,7 @@ claims:
       - Fuel feeds into food and transport prices.
       - The studies are about unrest in general, so treat this as a weak sign for fighting.
     studies:
-      - {id: weinberg2015, says: mixed, note: About food, but the same pass-through of prices}
+      - {id: weinberg2015, says: mixed, note: "About food, but the same pass-through of prices"}
     ours: pressure.fuel
     also: [forecast.fighting.fuel, forecast.fighting_start.fuel]
   pressure.export_prices:
@@ -1835,7 +1835,7 @@ claims:
       - The best-known study used rainfall to pick out falls in growth not caused by fighting.
     studies:
       - {id: miguel2004, says: supports}
-      - {id: fearon2003, says: supports, note: Poverty itself, more than any one year's growth}
+      - {id: fearon2003, says: supports, note: "Poverty itself, more than any one year's growth"}
     ours: pressure.recession
     also: [forecast.fighting.recession, forecast.fighting_start.recession]
   pressure.inflation_fx:
@@ -2009,7 +2009,7 @@ claims:
     studies:
       - {id: estrella1998, says: supports}
       - {id: wright2006, says: supports, note: The level of the central bank rate adds to the yield spread}
-      - {id: stock2003, says: mixed, note: Leading signals work in some countries and decades, not others}
+      - {id: stock2003, says: mixed, note: "Leading signals work in some countries and decades, not others"}
     also: [forecast.recession.cli_gap, forecast.recession.cli_chg, forecast.recession.g_last]
   forecast.downturn.g:
     claim: Recent growth is only a rough guide to next year's, and world conditions matter as much.
@@ -2155,7 +2155,7 @@ claims:
       - Stages are easy to fit after the fact and hard to call at the time.
     studies:
       - {id: dalio2021, says: mixed, note: The framework the arcs follow; not tested out of sample}
-      - {id: turchin2009, says: mixed, note: Long waves in farming states, two to three centuries}
+      - {id: turchin2009, says: mixed, note: "Long waves in farming states, two to three centuries"}
       - {id: kennedy1987, says: mixed, note: Decline when military reach outruns the economy}
     also: [page.long.arcs, page.long.stages]
   page.long.debt_cycle:
@@ -2339,8 +2339,8 @@ claims:
       - A wet-bulb of 35 °C (heat and humidity together) is beyond human survival for long.
       - In lab tests young healthy people lost control of body heat at a wet-bulb of about 31 °C.
     studies:
-      - {id: sherwood2010, says: mixed, note: The 35 °C limit is wet-bulb, not air temperature}
-      - {id: vecellio2022, says: mixed, note: Danger starts lower, around 31 °C wet-bulb}
+      - {id: sherwood2010, says: mixed, note: "The 35 °C limit is wet-bulb, not air temperature"}
+      - {id: vecellio2022, says: mixed, note: "Danger starts lower, around 31 °C wet-bulb"}
   layer.coral_alerts:
     claim: Weeks of unusually warm sea bleach corals, and bleaching now comes back too often for reefs to recover.
     facts:

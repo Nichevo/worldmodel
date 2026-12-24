@@ -15,6 +15,7 @@ import { useView } from "@/lib/tab";
 import { RELATIONSHIP_VIEWS } from "@/lib/views";
 import ResearchNote from "@/components/ResearchNote";
 import Tabs from "@/components/Tabs";
+import { timeText } from "@/lib/format";
 
 // Which figures move together, which tends to come first, and which links hold after
 // allowing for income and time; plus how figures changed after events. Never cause and effect.
@@ -174,7 +175,7 @@ function RelationshipsPage() {
 }
 
 function ScanLine({ scan }: { scan: RelationScan }) {
-  const when = new Date(scan.finished_at).toLocaleString();
+  const when = timeText(scan.finished_at);
   return (
     <p className="small ink-2" style={{ margin: 0 }}>
       Last scan {when}: {scan.indicators} indicators, {scan.pairs_tested.toLocaleString()} pairs tested

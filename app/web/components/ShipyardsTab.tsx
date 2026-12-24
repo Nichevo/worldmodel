@@ -11,9 +11,11 @@ import Grid from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { checkYard, markYard, yardDetail, type YardDetail, yardFile, yardList, type YardList, type YardRow } from "@/lib/shipyards";
+import { dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
-const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "–");
+const when = (iso: string | null | undefined) => (iso ? dayText(iso) : "–");
 
 function Spark({ s }: { s: { day: string; hulls: number }[] }) {
   if (s.length < 2) return null;
@@ -49,13 +51,13 @@ function YardCard({ id, onClose, onChanged }: { id: string; onClose: () => void;
       <p className="small ink-2" style={{ marginTop: 0 }}>
         {[y.country, y.owner, y.builds, y.ha ? `${Math.round(y.ha)} ha` : "", y.navy ? "builds for a navy" : ""].filter(Boolean).join(" · ")}
       </p>
-      <p className="small">Last check {when(d.last_check)}{d.next ? `, next about ${d.next}` : ""}.{d.error ? <span className="error"> {d.error}</span> : null}{note ? <span className="muted"> {note}</span> : null}</p>
+      <p className="small">Last check {when(d.last_check)}{d.next ? `, next about ${dayText(d.next)}` : ""}.{d.error ? <span className="error"> {d.error}</span> : null}{note ? <span className="muted"> {note}</span> : null}</p>
       {latest ? (
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {latest.files.map((f) => (
             <figure key={f} style={{ margin: 0, maxWidth: 420 }}>
-              <img src={yardFile(id, latest.day, f)} alt={f === "radar.jpg" ? `Radar picture of ${y.name}, ${latest.day}` : `Picture of ${y.name}`} style={{ width: "100%" }} />
-              <figcaption className="caption">{f === "radar.jpg" ? `Radar, ${latest.day}: steel shows bright, calm water dark` : "Newest clear picture (Sentinel-2)"}</figcaption>
+              <img src={yardFile(id, latest.day, f)} alt={f === "radar.jpg" ? `Radar picture of ${y.name}, ${dayText(latest.day)}` : `Picture of ${y.name}`} style={{ width: "100%" }} />
+              <figcaption className="caption">{f === "radar.jpg" ? `Radar, ${dayText(latest.day)}: steel shows bright, calm water dark` : "Newest clear picture (Sentinel-2)"}</figcaption>
             </figure>
           ))}
         </div>
@@ -66,7 +68,7 @@ function YardCard({ id, onClose, onChanged }: { id: string; onClose: () => void;
           <table className="small"><tbody>
             {d.events.slice(0, 30).map((e) => (
               <tr key={e.id}>
-                <td>{e.day}</td><td>{e.what}</td>
+                <td>{dayText(e.day)}</td><td>{e.what}</td>
                 <td className="chips-row">
                   <button className={e.mark === "right" ? "on" : ""} onClick={() => mark(e.id, e.mark === "right" ? "" : "right")}>Looks right</button>
                   <button className={e.mark === "wrong" ? "on" : ""} onClick={() => mark(e.id, e.mark === "wrong" ? "" : "wrong")}>Wrong</button>
@@ -89,7 +91,7 @@ function YardCard({ id, onClose, onChanged }: { id: string; onClose: () => void;
           <h4>Checks</h4>
           <table className="small"><tbody>
             {d.checks.map((c) => (
-              <tr key={c.day}><td>{c.day}</td><td>{c.mask_ready ? `${c.hulls} hulls afloat` : "learning the yard's water"}</td>
+              <tr key={c.day}><td>{dayText(c.day)}</td><td>{c.mask_ready ? `${c.hulls} hulls afloat` : "learning the yard's water"}</td>
                 <td className="muted">{c.new ? `${c.new} new` : ""}{c.gone ? ` ${c.gone} gone` : ""}</td>
                 <td>{c.files.map((f) => <a key={f} href={yardFile(id, c.day, f)} target="_blank" rel="noreferrer">{f.replace(".jpg", "")} </a>)}</td></tr>
             ))}
@@ -152,12 +154,12 @@ export default function ShipyardsTab() {
               {shown.slice(0, 300).map((y) => (
                 <tr key={y.id} className={open === y.id ? "on" : ""}>
                   <td><button className="link" onClick={() => setOpen(y.id)}>{y.name}</button>{y.typed ? "" : <span className="muted"> (OSM)</span>}</td>
-                  <td><i className="dot-sw" style={{ background: y.colour }} /> {y.country ?? ""}</td>
+                  <td><i className="dot-sw" style={{ background: y.colour }} /> <EntityName id={y.country} /></td>
                   <td className="muted">{y.builds ?? ""}</td>
                   <td className="num">{y.hulls ?? "–"}{y.new ? <span title="possible new hulls"> +{y.new}</span> : null}{y.gone ? <span title="possible hulls gone"> −{y.gone}</span> : null}</td>
                   <td><Spark s={y.series} /></td>
                   <td>{y.error ? <span className="error" title={y.error}>failed</span> : when(y.last_check)}</td>
-                  <td className="muted">{y.next ?? "soon"}</td>
+                  <td className="muted">{y.next ? dayText(y.next) : "soon"}</td>
                 </tr>
               ))}
             </tbody>

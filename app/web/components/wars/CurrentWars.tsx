@@ -12,11 +12,12 @@ import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark, MapOutline } from "@/components/WorldMap";
 import { chrome } from "@/lib/charts";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
 import { big, geo, HEADING_COLOR, SIDE_COLORS, type Heading, type WarProfile, type WarSummary } from "@/lib/geopol";
 import { cssVar } from "@/lib/colors";
 import { api, type NewsdeskUpdate } from "@/lib/api";
 import WarUpdates, { countUpdates, UpdateCounts } from "@/components/wars/WarUpdates";
+import { textIn } from "@/lib/look";
 
 // Wars > Current wars: every war in the contract's conflicts.yaml, with days running, deaths recorded since it began
 // (UCDP and ACLED apart), which way it is heading (our own figures: four weeks against the four before) and, for one
@@ -27,8 +28,8 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.cha
 export function HeadingChip({ h }: { h: Heading }) {
   if (!h.word) return <span className="muted small">no recent events held</span>;
   const arrow = h.word === "escalating" ? "▲" : h.word === "calming" ? "▼" : "▬";
-  return <span className="small" style={{ color: HEADING_COLOR[h.word], fontWeight: 600, whiteSpace: "nowrap" }}
-    title={h.now && h.prior ? `Last 4 weeks to ${h.to}: ${h.now.deaths} deaths in ${h.now.events} events; 4 weeks before: ${h.prior.deaths} in ${h.prior.events} (${h.source === "acled" ? "ACLED" : "UCDP"})` : undefined}>
+  return <span className="small" style={{ color: textIn(HEADING_COLOR[h.word]), fontWeight: 600, whiteSpace: "nowrap" }}
+    title={h.now && h.prior ? `Last 4 weeks to ${dayText(h.to)}: ${h.now.deaths} deaths in ${h.now.events} events; 4 weeks before: ${h.prior.deaths} in ${h.prior.events} (${h.source === "acled" ? "ACLED" : "UCDP"})` : undefined}>
     {arrow} {h.word}</span>;
 }
 
@@ -42,13 +43,13 @@ function HeadingBar({ h }: { h: Heading }) {
           <div key={s ?? ""} style={{ flex: 1, textAlign: "center" }}>
             <div style={{ height: 14, borderRadius: 4, background: h.word === s ? HEADING_COLOR[s!] : cssVar("--grid") || "#e9ecef",
               outline: h.before === s ? `2px dashed ${cssVar("--ink-2") || "#495057"}` : undefined, outlineOffset: 1 }} />
-            <div className="small" style={{ color: h.word === s ? HEADING_COLOR[s!] : undefined, fontWeight: h.word === s ? 600 : 400 }}>{s}</div>
+            <div className="small" style={{ color: h.word === s ? textIn(HEADING_COLOR[s!]) : undefined, fontWeight: h.word === s ? 600 : 400 }}>{s}</div>
           </div>
         ))}
       </div>
       <p className="caption" style={{ marginTop: 4 }}>
-        {h.now && h.prior ? <>Last four weeks to {h.to}: {h.now.deaths.toLocaleString()} deaths in {h.now.events.toLocaleString()} events, against {h.prior.deaths.toLocaleString()} in {h.prior.events.toLocaleString()} the four weeks before ({h.source === "acled" ? "ACLED" : "UCDP"}). Dashed: the same reading four weeks earlier ({h.before}).</> : h.why}
-        {h.crisiswatch?.length ? <> CrisisWatch: {h.crisiswatch.map((c) => `${c.entity_id} ${c.word} (${c.month})`).join(", ")}.</> : null}
+        {h.now && h.prior ? <>Last four weeks to {dayText(h.to)}: {h.now.deaths.toLocaleString()} deaths in {h.now.events.toLocaleString()} events, against {h.prior.deaths.toLocaleString()} in {h.prior.events.toLocaleString()} the four weeks before ({h.source === "acled" ? "ACLED" : "UCDP"}). Dashed: the same reading four weeks earlier ({h.before}).</> : h.why}
+        {h.crisiswatch?.length ? <> CrisisWatch: {h.crisiswatch.map((c) => `${c.entity_id} ${c.word} (${dayText(c.month)})`).join(", ")}.</> : null}
       </p>
     </div>
   );
@@ -112,16 +113,16 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
         <button className="link" onClick={onBack}>← All current wars</button>
         <h2 style={{ margin: 0 }}>{w.name}</h2>
         <AskButton title={`Current war: ${w.name}`} parts={() => [{ key: "data", kind: "data", label: "What the app holds on this war",
-          text: [`${w.name} (${w.kind_label}, since ${w.began}): ${w.note ?? ""}`,
+          text: [`${w.name} (${w.kind_label}, since ${dayText(w.began)}): ${w.note ?? ""}`,
             ...w.sides.map((s) => `Side: ${s.name}; backers: ${s.backers.map((b) => `${b.name} (${b.how.join(", ")}${b.alleged ? ", alleged" : ""})`).join("; ") || "none listed"}`),
             u ? `UCDP deaths since it began: ${u.deaths} (low ${u.low}, high ${u.high})` : "", a ? `ACLED deaths since it began: ${a.deaths}` : "",
             `Heading: ${w.heading.word ?? "unknown"} (four weeks before: ${w.heading.before ?? "unknown"})`].join("\n") }]} />
       </div>
-      <p className="ink-2">{w.kind_label} · {w.region} · since {w.began}. {w.note}</p>
+      <p className="ink-2">{w.kind_label} · {w.region} · since {dayText(w.began)}. {w.note}</p>
       <div className="tiles">
         <Tile label="Days since it began" value={w.days.toLocaleString()} note={w.began} />
         {u && <Tile label="Deaths recorded (UCDP)" value={big(u.deaths)} note={`range ${big(u.low)}–${big(u.high)}; ${big(u.last12)} in the last 12 months`} />}
-        {a && <Tile label="Deaths recorded (ACLED)" value={big(a.deaths)} note={`${big(a.last12)} in the last 12 months; to ${a.last}`} />}
+        {a && <Tile label="Deaths recorded (ACLED)" value={big(a.deaths)} note={`${big(a.last12)} in the last 12 months; to ${dayText(a.last)}`} />}
         {displaced > 0 && <Tile label="People displaced (UNHCR)" value={big(displaced)} note="inside the country and refugees abroad, all causes" />}
       </div>
       <div className="card">
@@ -145,7 +146,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
         </div>
         {w.others.length > 0 && <p className="small" style={{ marginBottom: 0 }}>Also involved: {w.others.map((o) => `${o.name}${o.role ? ` (${o.role})` : ""}`).join(" · ")}</p>}
       </div>
-      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)", gap: 12 }}>
+      <div className="map-beside">
         <div className="card" style={{ marginTop: 0 }}>
           <h3 style={{ marginTop: 0 }}>Where the fighting is, last 12 months</h3>
           <div className="map-box" style={{ height: 340 }}>

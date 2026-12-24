@@ -62,6 +62,15 @@ def test_disasters_carry_deaths_affected_and_damage(built):
     assert "Atlantis" not in str(got)
 
 
+def test_a_mistyped_end_year_is_left_out():
+    from worldmodel_data.connectors import emdat
+
+    head = ["DisNo.", "Disaster Type", "Disaster Subtype", "Event Name", "ISO", "Start Year", "Start Month", "Start Day", "End Year", "End Month", "End Day"]
+    got, _ = emdat.read([head, ["2000-0643-HND", "Storm", "Tropical cyclone", "Hurricane 'Keith'", "HND", 2000, 9, 29, 2026, 10, 3],
+                         ["1931-9001-AUS", "Drought", "Drought", "", "AUS", 1931, None, None, 1940, None, None]])
+    assert [(e[4], e[6]) for e in got] == [("Hurricane Keith", None), ("Drought", date(1940, 1, 1))]
+
+
 def test_a_toll_shared_by_countries_is_put_on_none_of_them():
     def item(q, iso3, label, deaths):
         return {"e": {"value": f"http://www.wikidata.org/entity/{q}"}, "iso3": {"value": iso3}, "eLabel": {"value": label},

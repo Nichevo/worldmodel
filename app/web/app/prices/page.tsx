@@ -8,6 +8,7 @@ import Grid from "@/components/Grid";
 import { api, type NumbeoCompare } from "@/lib/api";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { logHistory } from "@/lib/history";
+import { dayText } from "@/lib/format";
 
 // Numbeo prices side by side for every city and country fetched so far: one column per
 // place, one row per item, each compared with the first place picked; and a bar chart of
@@ -83,7 +84,7 @@ export default function PricesPage() {
             <span className="ink-2">Places:</span>
             {data.places.map((p) => (
               <button key={key(p)} className={`chip ${picked?.includes(key(p)) ? "" : "off"}`} aria-pressed={picked?.includes(key(p))} onClick={() => toggle(key(p))}
-                title={`Fetched ${p.fetched_at?.slice(0, 10)}`}>{p.name}</button>
+                title={`Fetched ${dayText(p.fetched_at)}`}>{p.name}</button>
             ))}
           </div>
           <section className="card">

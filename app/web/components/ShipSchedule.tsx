@@ -1,13 +1,13 @@
 "use client";
 
-// Are cargo ships on schedule (the API's schedules.py): a pill for the ships table, the Schedule
-// part of a ship's card (how late, three ways; the ETA over time; port calls; learned route) and
-// the Live page's Schedules tab (the ports' arrival lists as a board, and on-time
-// shares by line and port).
+// Are cargo ships on schedule (the API's schedules.py): a pill for the ships table and the Schedule
+// part of a ship's card (how late, three ways; the ETA over time; port calls; learned route). The
+// ports' arrival lists are SchedulesBoard.tsx.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { ServicePart } from "@/components/ShipServices";
+import { clock, dayText, timeText } from "@/lib/format";
 
 export type OnTime = "on_time" | "early" | "slipping" | "late" | "none" | "not_tracked";
 const PILL: Record<OnTime, { label: string; color: string }> = {
@@ -16,7 +16,7 @@ const PILL: Record<OnTime, { label: string; color: string }> = {
   slipping: { label: "Slipping", color: "#d9480f" },
   late: { label: "Late", color: "#c92a2a" },
   none: { label: "No ETA", color: "#868e96" },
-  not_tracked: { label: "Not tracked", color: "#868e96" },
+  not_tracked: { label: "As booked", color: "#868e96" }, // the port's booking has hardly moved, and we haven't heard the ship
 };
 export const ON_TIME_STATES = Object.entries(PILL).filter(([id]) => id !== "not_tracked").map(([id, p]) => ({ id: id as OnTime, label: p.label }));
 
@@ -26,7 +26,7 @@ export const hrs = (h?: number | null) => {
   if (a < 1) return "on the hour";
   return a >= 24 ? `${sign}${Math.floor(a / 24)} d${a % 24 ? ` ${a % 24} h` : ""}` : `${sign}${a} h`;
 };
-const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const when = (t?: number | null) => (t ? timeText(t * 1000, { year: false }) : "");
 /** A port's id as the API keeps it (its UN/LOCODE without spaces, else N and its name), and the link to its history. */
 export const portId = (locode?: string | null, name?: string | null) => {
   const k = (t?: string | null) => (t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -38,8 +38,9 @@ const BY: Record<string, string> = { line: "against the line's schedule", port: 
 export function OnTimePill({ state, late, by }: { state?: OnTime | null; late?: number | null; by?: string | null }) {
   if (!state) return null;
   const p = PILL[state] ?? PILL.none;
+  const why = state === "not_tracked" ? "The port's booking has moved by less than 12 hours. That is the port's word alone: the ship itself hasn't been heard." : by ? `${hrs(late)} ${BY[by] ?? ""}` : undefined;
   return (
-    <span title={by ? `${hrs(late)} ${BY[by] ?? ""}` : undefined} style={{ whiteSpace: "nowrap" }}>
+    <span title={why} style={{ whiteSpace: "nowrap" }}>
       <span style={{ display: "inline-block", padding: "0 7px", borderRadius: 999, fontSize: "0.85em", fontWeight: 600, color: p.color,
         background: `color-mix(in srgb, ${p.color} 15%, transparent)` }}>{p.label}</span>
       {state !== "none" && state !== "not_tracked" && typeof late === "number" ? <span className="muted"> {hrs(late)}</span> : null}
@@ -90,9 +91,9 @@ function EtaChart({ v }: { v: Voyage }) {
   let d = "";
   h.forEach(([s, e], i) => { d += i === 0 ? `M${X(s)},${Y(e)}` : `H${X(s)}V${Y(e)}`; });
   d += `H${X(x1)}`;
-  const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const day = (t: number) => dayText(t * 1000, { year: false });
   const tick = (t: number) => (y1 - y0 < 4 * 86400
-    ? `${day(t)} ${new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}` : day(t));
+    ? `${day(t)} ${clock(t * 1000)}` : day(t));
   const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad];
   const late = (v.moved_h ?? 0) >= 12;
   const col = late ? "#d9480f" : "#2b8a3e";
@@ -176,8 +177,8 @@ export function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | 
     {word}{showH ? <span className="muted" style={{ fontWeight: "normal" }}> {hrs(h)}</span> : null}</span>;
 }
 
-const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-const short = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const day = (t?: number | null) => (t ? timeText(t * 1000, { year: false, weekday: true }) : "");
+const short = (t: number) => timeText(t * 1000, { year: false });
 const hours = (h: number) => (Math.abs(h) >= 48 ? `${Math.round(h / 24)} days` : `${Math.round(Math.abs(h))} h`);
 
 // The call that matters now (in port, else the next booked), in one or two sentences.
@@ -235,78 +236,5 @@ function PunctualityPart({ p }: { p: Punctuality }) {
           More than a day either way is late or early, as the shipping industry counts it. Calls are kept as long as Settings › Transport › Keep schedules for.</p>
       </details>
     </>
-  );
-}
-
-type BoardRow = { name: string; imo: number | null; id: number | null; port: string; booked: number; first_booked: number; moved_h: number; changes: number;
-  own_eta: number | null; estimate: number | null; arrived_at: number | null; in_port: boolean; state: OnTime; late_h: number | null; measured_by: string;
-  prev: string | null; next: string | null; cargo: string | null; voyage: string | null; line: string | null };
-type Rel = { days: number; lines: { name: string; calls: number; on_time: number; share: number; avg_late_h: number }[];
-  ports: { name: string; calls: number; on_time: number; share: number; avg_late_h: number }[] };
-
-export function SchedulesBoard({ openShip }: { openShip: (id: string) => void }) {
-  const [port, setPort] = useState("");
-  const [days, setDays] = useState(7);
-  const [d, setD] = useState<{ rows: BoardRow[]; ports: string[]; notes: Record<string, string>; on: boolean; lists_on: boolean } | null>(null);
-  const [rel, setRel] = useState<Rel | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    get<typeof d>(`/live/schedules?${new URLSearchParams({ port, days: String(days) })}`).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message ?? e)));
-    return () => { live = false; };
-  }, [port, days]);
-  useEffect(() => { get<Rel>("/live/schedules/reliability?days=30").then(setRel).catch(() => {}); }, []);
-  if (err) return <p className="error">{err}</p>;
-  return (
-    <section className="card">
-      <p className="caption">Cargo and container ships booked into Auckland, Tauranga, Port Chalmers, the NSW ports, Melbourne, Hong Kong and Singapore (with its key), from the ports&apos; own arrival lists (read every hour, every change kept),
-        beside what each ship says (its ETA) and our estimate from its position and speed. On time means within a day of the first booking, as the shipping industry counts it.
-        Open a ship for its ETA over time and its route.</p>
-      <div className="table-tools small">
-        <label>Port <select value={port} onChange={(e) => setPort(e.target.value)}>
-          <option value="">Both</option>{(d?.ports ?? []).map((p) => <option key={p} value={p}>{p}</option>)}
-        </select></label>
-        <label>Arriving in the next <select value={days} onChange={(e) => setDays(+e.target.value)}>
-          <option value={2}>2 days</option><option value={7}>week</option><option value={30}>month</option>
-        </select></label>
-        <span className="muted">{d ? `${d.rows.length} ships` : "Loading…"}</span>
-      </div>
-      {d && (!d.on || !d.lists_on) && <p className="small muted">The port lists are only read while ships are collected and schedules are on (Settings › Transport).</p>}
-      {d && Object.values(d.notes).length > 0 && <p className="small muted">{Object.values(d.notes).join(" ")}</p>}
-      <div style={{ overflowX: "auto" }}>
-        <table className="small">
-          <thead><tr><th>Ship</th><th>Port</th><th>Booked arrival</th><th title="How far the port's booking has moved since we first saw it">Booking moved</th>
-            <th>Ship&apos;s own ETA</th><th>Our estimate</th><th>On time?</th><th>From → next</th><th>Cargo</th></tr></thead>
-          <tbody>
-            {(d?.rows ?? []).map((r) => (
-              <tr key={`${r.port}|${r.imo ?? r.name}|${r.first_booked}`} onClick={() => r.id && openShip(String(r.id))} style={{ cursor: r.id ? "pointer" : undefined }}>
-                <td>{r.name}{r.line ? <span className="muted"> · {r.line}</span> : null}{!r.id ? <span className="muted" title="Not heard on AIS yet, or no IMO match"> (not heard yet)</span> : null}</td>
-                <td>{r.port}</td>
-                <td>{when(r.booked)}{r.in_port ? <span className="muted"> (in port)</span> : r.arrived_at ? <span className="muted"> (arrived {when(r.arrived_at)})</span> : null}</td>
-                <td>{Math.abs(r.moved_h) >= 1 ? <>{hrs(r.moved_h)}{r.changes > 1 ? <span className="muted"> ({r.changes} changes)</span> : null}</> : <span className="muted">—</span>}</td>
-                <td>{when(r.own_eta)}</td>
-                <td>{when(r.estimate)}</td>
-                <td><OnTimePill state={r.state} late={r.late_h} by={r.measured_by} /></td>
-                <td>{[r.prev, r.next].filter(Boolean).join(" → ")}</td>
-                <td>{r.cargo ?? ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {d && !d.rows.length && <p className="small muted">No bookings kept yet: the lists are read an hour or so after the app starts.</p>}
-      {rel && (rel.lines.length > 0 || rel.ports.length > 0) && (
-        <>
-          <h3 className="small">Lines and ports, last {rel.days} days</h3>
-          <p className="small muted">Share of the calls we saw arrive within a day of their first booking. Our own small sample from two ports, not an industry table.</p>
-          <div className="row" style={{ gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
-            {([["Line", rel.lines], ["Port", rel.ports]] as const).map(([label, list]) => (
-              <table key={label} className="small"><thead><tr><th>{label}</th><th>Calls</th><th>On time</th><th>Average late</th></tr></thead>
-                <tbody>{list.map((x) => <tr key={x.name}><td>{x.name}</td><td>{x.calls}</td><td>{Math.round(x.share * 100)}%</td><td>{x.avg_late_h} h</td></tr>)}</tbody></table>
-            ))}
-          </div>
-        </>
-      )}
-    </section>
   );
 }

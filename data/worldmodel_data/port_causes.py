@@ -11,10 +11,11 @@ Made by the build after port pressure (traffic_weekly, traffic_impacts) and the 
   where both cover the same port and days.
 * traffic_impacts gains one row per strike and port (origin strikes, hazard strike), measured
   exactly as storms are, so Port pressure's patterns show what usually happens after a strike.
-* port_cause_weeks: each port's week with the days it held of strike, storm (PortWatch's
-  disruptions, droughts left out, at most three weeks each), gusts of 60 km/h or more, waves of
-  4 m or more, rain of 50 mm or more (port_weather) and national public holidays (events), the
-  calls short of normal, and the first cause that applies (strike, storm, weather, holiday).
+* port_cause_weeks: each port's week with the days it held of strike, storm (PortWatch's storms,
+  quakes and floods, at most three weeks each; its droughts, strikes and accidents left out), gusts
+  of 60 km/h or more, waves of 4 m or more, rain of 50 mm or more (port_weather) and national
+  public holidays (events), the calls short of normal, and the first cause that applies (strike,
+  storm, weather, holiday).
 
 All of it describes what coincided, not proof of cause.
 """
@@ -153,6 +154,7 @@ def _strike_impacts(con, strikes: list[dict]) -> list[tuple]:
         s["weeks"].append(w)
         s["v"].append(v or 0.0)
         s["t"].append(t or 0.0)
+    spread = port_pressure.spreads(con)
     out = []
     for st in strikes:
         s = series.get(st["port_id"])
@@ -168,7 +170,7 @@ def _strike_impacts(con, strikes: list[dict]) -> list[tuple]:
         if not got:
             continue
         rec_days = None if got["rec"] is None else (got["rec"] - si) * 7
-        clear = got["base"] >= port_pressure.MIN_WEEKLY and got["worst_pct"] <= port_pressure.CLEAR_FALL
+        clear = port_pressure.is_clear(got["base"], got["worst_pct"], spread.get(("port", st["port_id"])))
         key = f"strike:{st['strike_id']}"
         out.append((f"{key}|port:{st['port_id']}", key, "strikes", st["title"], "strike", st.get("entity_id"),
                     st["start_date"].isoformat(), st["end_date"].isoformat(), "port", st["port_id"], st["port_name"],
@@ -185,7 +187,7 @@ days AS (
     UNION ALL
     SELECT DISTINCT port_id, unnest(generate_series(start_date, least(coalesce(end_date, start_date), start_date + {STORM_MAX_DAYS - 1}),
                                     INTERVAL 1 DAY))::DATE, 'storm'
-    FROM port_disruptions WHERE port_id <> '' AND start_date IS NOT NULL AND coalesce(hazard, '') <> 'drought'
+    FROM port_disruptions WHERE port_id <> '' AND start_date IS NOT NULL AND coalesce(hazard, '') NOT IN ('drought', 'other')
     UNION ALL SELECT port_id, day, 'wind' FROM port_weather WHERE gust_kmh >= {GUST_KMH}
     UNION ALL SELECT port_id, day, 'swell' FROM port_weather WHERE wave_m >= {WAVE_M}
     UNION ALL SELECT port_id, day, 'rain' FROM port_weather WHERE rain_mm >= {RAIN_MM}

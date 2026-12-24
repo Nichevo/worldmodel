@@ -287,7 +287,7 @@ function MeasureGrid({ grid, state, set, cols, setCols }: { grid: RelLinksGrid |
                     onClick={() => c?.raw !== null && set({ measure: m.id, outcome: o.id })} title={c ? `${c.n} countries` : ""}>
                     {c?.raw === null || !c ? <span className="muted">–</span> : <>
                       <span className="muted" style={{ fontSize: "0.72rem" }}>{sign(c.raw)}</span> {sign(c.after)}
-                      {c.flag && <span style={{ display: "block", fontSize: "0.68rem" }} className="muted">{c.flag}</span>}</>}
+                      {c.flag && <span style={{ display: "block", fontSize: "0.72rem" }} className="muted">{c.flag}</span>}</>}
                   </td>);
               })}</tr>))}
           </tbody>

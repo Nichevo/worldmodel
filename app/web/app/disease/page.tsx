@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Beside from "@/components/Beside";
 import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Fold from "@/components/Fold";
 import Flag from "@/components/Flag";
 import Grid, { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
@@ -15,10 +17,12 @@ import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import {
   type Causes, causesOption, FORECAST_MEASURES, type ForecastMap, type ForecastView, type Compare, compareOption, diseaseApi, type Notifiable, notifiableOption, sparkPoints, fmt, heatOption, KEY, KEY_NAMES, LEVEL_TONE, type Long, longOption, type Measure, type Measures,
-  type Now, type Outbreak, type Seasons, seasonOption, trendWord, weekLabel,
+  type Now, type OutbreakGroup, type Seasons, seasonOption, trendWord, weekLabel,
 } from "@/lib/disease";
 import { entityColors } from "@/lib/look";
+import { dayText, plainText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useRows } from "@/lib/rows";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/tab";
 import { DISEASE_VIEWS, viewLabel } from "@/lib/views";
@@ -33,7 +37,7 @@ const INTRO: Record<Tab, string> = {
   compare: "New Zealand, Australia, the United Kingdom and the United States on one scale over the same years.",
   long: "Yearly cases reported to WHO, per million people, back as far as the records go. Pandemic years are shaded. Below, every notifiable disease in New Zealand since 2006.",
   causes: "What people die of: deaths per 100,000 people from each broad group of causes, age-standardised so countries with older people can be compared, from death certificates reported to the WHO Mortality Database.",
-  outbreaks: "WHO Disease Outbreak News: each report of an unusual outbreak, newest first.",
+  outbreaks: "Unusual outbreaks WHO has reported, the one reported last first. Press one for its latest news and every report.",
 };
 
 function DiseaseView() {
@@ -59,7 +63,7 @@ function DiseaseView() {
           const n = await diseaseApi.now(measure);
           return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
             { key: "data", kind: "data", label: `${n.measure?.label ?? measure}, latest week`,
-              text: n.rows.map((r) => `${r.name}: ${fmt(r.value, n.measure)} (usual ${fmt(r.usual, n.measure)}, ${n.levels?.[r.level] ?? r.level}) week of ${r.week}`).join("\n") }];
+              text: n.rows.map((r) => `${r.name}: ${fmt(r.value, n.measure)} (usual ${fmt(r.usual, n.measure)}, ${n.levels?.[r.level] ?? r.level}) week of ${dayText(r.week)}`).join("\n") }];
         }} />
         <span className="spacer" /><Link href="/settings#disease" className="small muted">Settings</Link></div>
       <Tabs page={DISEASE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)} />
@@ -134,6 +138,26 @@ function NowTab({ measure, m, onCountry }: { measure: string; m: Measure | null;
   const values = countries.map((r) => ({ entity_id: r.entity, value: r.ratio !== null ? r.ratio * 100 : r.value, status: "E" }));
   const byRatio = countries.some((r) => r.ratio !== null);
   const rows = d.rows.filter((r) => !filter || r.name.toLowerCase().includes(filter.toLowerCase()));
+  const none = showFc && !!fm && !fm.rows.length;
+  const levels = "Level: under 67% of usual is low, 67 to 150% usual, 150 to 300% high, over 300% well above usual. A place needs at least three earlier years to have a usual.";
+  const finder = (
+    <div className="chips-row small">
+      <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a place" aria-label="Find a place" />
+      <CardAsk onAsk={() => openAsk({ title: `${d.measure.label} now`, parts: [{ key: "data", kind: "data", label: "Latest week",
+        text: d.rows.map((r) => `${r.name}: ${fmt(r.value, m ?? d.measure)}, usual ${fmt(r.usual, m ?? d.measure)}, ${r.trend ?? ""}`).join("\n") }] })} />
+    </div>);
+  const places = (
+    <table className="small click-rows fits">
+      <thead><tr><th>Place</th><th className="num">Value</th><th className="num">Against usual</th><th>Level</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }} onClick={() => onCountry(r.entity)}
+          title={`Week of ${weekLabel(r.week)}${r.trend ? `, ${trendWord(r.trend)}` : ""}${r.usual !== null ? `; usual ${fmt(r.usual, d.measure)}` : ""}`}>
+          <td><button className="link"><Flag id={r.entity} />{r.name}</button> <span className="muted">{trendWord(r.trend)}</span></td>
+          <td className="num">{fmt(r.value, d.measure)}</td>
+          <td className="num">{r.ratio !== null ? `${Math.round(r.ratio * 100)}%` : "–"}</td>
+          <td><LevelPill level={r.level} words={d.levels} /></td>
+        </tr>))}</tbody>
+    </table>);
   return (
     <>
       {canForecast && (
@@ -146,67 +170,48 @@ function NowTab({ measure, m, onCountry }: { measure: string; m: Measure | null;
             usual, northern {fm.signals.northern?.ratio ? `${Math.round(fm.signals.northern.ratio * 100)}%` : "–"}</span>}
         </div>
       )}
-      {showFc && (
+      {showFc && !none && (
+        <Beside name="Forecast peaks" head={<h3 style={{ margin: 0 }}>Forecast peak in each place</h3>} list={!fm ? null :
+          <table className="small click-rows fits">
+            <thead><tr><th>Place</th><th className="num">Peak</th><th>Around</th><th className="num">Of usual</th></tr></thead>
+            <tbody>{fm.rows.map((r) => (
+              <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }} onClick={() => onCountry(r.entity)} title={`${r.season} season${r.weeks_seen ? "" : ", not started"}; likely ${fmt(r.peak_lo, m ?? d.measure)} to ${fmt(r.peak_hi, m ?? d.measure)}`}>
+                <td><button className="link"><Flag id={r.entity} />{r.name}</button></td>
+                <td className="num">{r.peak_passed ? <span className="muted">passed</span> : fmt(r.peak, m ?? d.measure)}</td>
+                <td className="muted">{weekLabel(r.peak_week)}</td>
+                <td className="num" style={{ color: r.vs_normal >= 1.3 ? "var(--bad)" : r.vs_normal <= 0.77 ? "var(--good)" : undefined }}>{Math.round(r.vs_normal * 100)}%</td>
+              </tr>))}</tbody>
+          </table>}>
         <div className="card">
           <h3>Forecast peak of each country&apos;s season under way (or next), as % of its usual peak</h3>
-          {!fm ? <p className="muted">Working out forecasts…</p> : !fm.rows.length ? <p className="muted">No forecasts: each needs three or more earlier seasons.</p> : (
+          {!fm ? <p className="muted beside-wait">Working out forecasts…</p> : (
             <>
-              <div className="map-box" style={{ height: 420 }}>
+              <div className="map-box beside-map" style={{ height: 520 }}>
                 <WorldMap fill values={fm.rows.filter((r) => /^[A-Z]{3}$/.test(r.entity)).map((r) => ({ entity_id: r.entity, value: Math.round(r.vs_normal * 100), status: "P" }))}
                   unit="% of usual peak" decimals={0} diverging={false} onPick={onCountry} />
               </div>
-              <table className="small">
-                <thead><tr><th>Place</th><th>Season</th><th style={{ textAlign: "right" }}>Forecast peak</th><th style={{ textAlign: "right" }}>Likely range</th>
-                  <th>Around</th><th style={{ textAlign: "right" }}>Of usual peak</th></tr></thead>
-                <tbody>{fm.rows.filter((r) => !filter || r.name.toLowerCase().includes(filter.toLowerCase())).slice(0, 60).map((r) => (
-                  <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }}>
-                    <td><button className="link" onClick={() => onCountry(r.entity)}><Flag id={r.entity} />{r.name}</button></td>
-                    <td className="muted">{r.season}{r.weeks_seen ? "" : " (not started)"}</td>
-                    <td style={{ textAlign: "right" }}>{r.peak_passed ? <span className="muted">passed</span> : fmt(r.peak, m ?? d.measure)}</td>
-                    <td style={{ textAlign: "right" }} className="muted">{fmt(r.peak_lo, m ?? d.measure)}-{fmt(r.peak_hi, m ?? d.measure)}</td>
-                    <td className="muted">{weekLabel(r.peak_week)}</td>
-                    <td style={{ textAlign: "right", color: r.vs_normal >= 1.3 ? "var(--bad)" : r.vs_normal <= 0.77 ? "var(--good)" : undefined }}>{Math.round(r.vs_normal * 100)}%</td>
-                  </tr>))}</tbody>
-              </table>
               <p className="caption">Each forecast scales the country&apos;s past seasons by how big the latest season was in the other hemisphere (at half
-                strength) and fits them to the weeks seen so far. Click a country for its forecast chart and how well past forecasts did.</p>
+                strength) and fits them to the weeks seen so far. Press a country for its forecast chart and how well past forecasts did.</p>
             </>
           )}
         </div>
+        </Beside>
       )}
-      {!showFc && countries.length > 1 && (
+      {none && <p className="small muted">No forecasts yet: each needs three or more earlier seasons. The latest week is shown instead.</p>}
+      {showFc && !none ? null : countries.length > 1 ? (
+        <Beside name="Places" head={<><h3 style={{ margin: 0 }}>Latest week in each place</h3>{finder}</>} list={places}>
         <div className="card">
           <h3>{byRatio ? "Latest week as % of the usual for the time of year" : `Latest week: ${d.measure.label}`}</h3>
-          <div className="map-box" style={{ height: 420 }}>
+          <div className="map-box beside-map" style={{ height: 520 }}>
             <WorldMap fill values={values.filter((v) => byRatio ? countries.find((c) => c.entity === v.entity_id)?.ratio !== null : true)}
               unit={byRatio ? "% of usual" : d.measure.unit} decimals={0} diverging={false} onPick={onCountry} />
           </div>
-          <p className="caption">Click a country to see its seasons. Places whose latest week is more than 8 weeks behind the newest are left off.</p>
+          <p className="caption">Press a country to see its seasons. Places whose latest week is more than 8 weeks behind the newest are left off. {levels}</p>
         </div>
+        </Beside>
+      ) : (
+        <div className="card"><div className="card-head"><h3>{d.measure.label}, latest week in each place</h3></div>{finder}{places}<p className="caption">{levels}</p></div>
       )}
-      <div className="card">
-        <div className="card-head"><h3>{d.measure.label}, latest week in each place</h3>
-          <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter places" aria-label="Filter places" />
-          <CardAsk onAsk={() => openAsk({ title: `${d.measure.label} now`, parts: [{ key: "data", kind: "data", label: "Latest week",
-            text: d.rows.map((r) => `${r.name}: ${fmt(r.value, m ?? d.measure)}, usual ${fmt(r.usual, m ?? d.measure)}, ${r.trend ?? ""}`).join("\n") }] })} /></div>
-        <table className="small">
-          <thead><tr><th>Place</th><th>Week of</th><th style={{ textAlign: "right" }}>Value</th><th style={{ textAlign: "right" }}>Usual</th>
-            <th style={{ textAlign: "right" }}>Against usual</th><th>Level</th><th>Trend</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }}>
-              <td><button className="link" onClick={() => onCountry(r.entity)}><Flag id={r.entity} />{r.name}</button></td>
-              <td className="muted">{weekLabel(r.week)}</td>
-              <td style={{ textAlign: "right" }}>{fmt(r.value, d.measure)}</td>
-              <td style={{ textAlign: "right" }} className="muted">{fmt(r.usual, d.measure)}</td>
-              <td style={{ textAlign: "right" }}>{r.ratio !== null ? `${Math.round(r.ratio * 100)}%` : "–"}</td>
-              <td><LevelPill level={r.level} words={d.levels} /></td>
-              <td className="muted">{trendWord(r.trend)}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-        <p className="caption">Level: below 67% of usual is low, 67-150% usual, 150-300% high, over 300% well above usual. A place needs at least three
-          earlier years to have a usual.</p>
-      </div>
     </>
   );
 }
@@ -323,7 +328,7 @@ function ForecastCard({ f, country }: { f: ForecastView; country: string }) {
       <p className="caption">Built from {x.from_seasons.length} earlier seasons ({x.from_seasons[0]} to {x.from_seasons[x.from_seasons.length - 1]}), each scaled to the usual peak
         and the other hemisphere&apos;s signal, and slid and fitted to the weeks seen; the dashed line is their weighted middle, the shading the middle 80%.
         A new strain can make any season break the pattern.{" "}
-        <Link href={`/predictions?tab=record&e=${country}`}>Week-by-week scores over the last few years, against plain guesses</Link>.</p>
+        <Link href={`/predictions?tab=record&model=disease&e=${country}`}>Week-by-week scores over the last few years, against plain guesses</Link>.</p>
     </div>
   );
 }
@@ -496,37 +501,31 @@ function CausesTab({ country, onCountry }: { country: string; onCountry: (c: str
 }
 
 function OutbreaksTab() {
-  const [items, setItems] = useState<Outbreak[] | null>(null);
+  const [items, setItems] = useState<OutbreakGroup[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [keyOnly, setKeyOnly] = useState(false);
-  const [disease, setDisease] = useState("");
-  useEffect(() => {
-    let live = true;
-    diseaseApi.outbreaks(keyOnly ? KEY : undefined, 300).then((x) => live && setItems(x)).catch((e) => live && setErr(String(e.message || e)));
-    return () => { live = false; };
-  }, [keyOnly]);
+  const [find, setFind] = useState("");
+  useEffect(() => { diseaseApi.outbreakList().then(setItems).catch((e) => setErr(String(e.message || e))); }, []);
+  const shown = useMemo(() => (items ?? []).filter((o) => (!keyOnly || o.places.some((p) => KEY.includes(p.entity)))
+    && (!find || plainText(`${o.name} ${o.places.map((p) => p.name).join(" ")}`).includes(plainText(find)))), [items, keyOnly, find]);
+  const { rows, more } = useRows(shown, { step: 40, what: "outbreaks", again: `${keyOnly}|${find}` });
   if (err) return <p className="error">{err}</p>;
   if (!items) return <p className="muted">Loading…</p>;
-  const kinds = [...new Set(items.map((i) => i.disease))].sort();
-  const shown = items.filter((i) => !disease || i.disease === disease);
   return (
     <div className="card">
       <div className="chips-row small">
-        <label><input type="checkbox" checked={keyOnly} onChange={(e) => setKeyOnly(e.target.checked)} /> Only New Zealand, Australia, UK and US</label>
-        <label>Disease <select value={disease} onChange={(e) => setDisease(e.target.value)}>
-          <option value="">All</option>{kinds.map((k) => <option key={k} value={k}>{k.replace(/_/g, " ")}</option>)}
-        </select></label>
+        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a disease or a country" aria-label="Find a disease or a country" style={{ width: 260 }} />
+        <button className={`chip${keyOnly ? " on" : ""}`} aria-pressed={keyOnly} onClick={() => setKeyOnly(!keyOnly)}>Only New Zealand, Australia, the UK and the US</button>
       </div>
-      {shown.length ? (
-        <table className="small"><tbody>{shown.map((o, i) => (
-          <tr key={`${o.entity}-${o.day}-${i}`}>
-            <td style={{ whiteSpace: "nowrap" }}>{o.day}</td>
-            <td style={{ whiteSpace: "nowrap" }}><Link href={`/entity/${o.entity}#disease`}><Flag id={o.entity} />{o.name}</Link></td>
-            <td>{o.url ? <a href={o.url} target="_blank" rel="noreferrer">{o.title}</a> : o.title}</td>
-          </tr>
-        ))}</tbody></table>
-      ) : <p className="muted">No outbreak reports loaded yet.</p>}
-      <p className="caption">Outbreak reports are kept as events but carry no death counts, so they stay off country charts&apos; event bands and don&apos;t crowd them.</p>
+      {!shown.length ? <p className="muted">{items.length ? "No outbreak matches." : "No outbreak reports loaded yet."}</p> : rows.map((o) => (
+        <Fold key={o.key} head={<span><b>{o.name}</b> <span className="ink-2">{o.places.slice(0, 3).map((p) => <span key={p.entity}><Flag id={p.entity} />{p.name} </span>)}{o.places.length > 3 ? `and ${o.places.length - 3} more ` : ""}</span>
+          <span className="muted small">{dayText(o.last)}{o.reports.length > 1 ? `, ${o.reports.length} reports since ${dayText(o.first)}` : ""}</span></span>}>
+          {o.detail && <p style={{ marginTop: 0 }}>{o.detail}{o.detail.length >= 500 ? "…" : ""}</p>}
+          <p className="small">Countries: {o.places.map((p, i) => <span key={p.entity}>{i ? ", " : ""}<Link href={`/entity/${p.entity}#disease`}>{p.name}</Link></span>)}</p>
+          <p className="small">WHO&apos;s reports: {o.reports.map((r, i) => <span key={`${r.day}${r.url}`}>{i ? ", " : ""}{r.url ? <a href={r.url} target="_blank" rel="noreferrer" title={r.places.join(", ")}>{dayText(r.day)}</a> : dayText(r.day)}</span>)}</p>
+        </Fold>))}
+      {more}
+      <p className="caption">WHO Disease Outbreak News. Reports on the same disease in the same country within a year are one outbreak. They carry no death counts, so they stay off country charts.</p>
     </div>
   );
 }

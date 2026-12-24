@@ -17,6 +17,7 @@ Now
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Callable
@@ -345,6 +346,50 @@ def outbreaks(q: Q, entities: list[str] | None, limit: int) -> list[dict]:
     return q(f"""SELECT e.entity_id AS entity, coalesce(n.short_name, n.name) AS name, e.subkind AS disease, e.title, e.start_date AS day,
                         e.place, e.url, e.detail FROM events e LEFT JOIN entities n ON n.entity_id = e.entity_id
                  WHERE e.source_id = 'who_don'{where} ORDER BY e.start_date DESC, e.entity_id LIMIT {int(limit)}""", params)
+
+
+SAME_OUTBREAK = 365  # days: a report within a year of the one before, on the same disease in one of the same countries
+
+
+def outbreak_list(q: Q) -> list[dict]:
+    """WHO's reports gathered into outbreaks, the one reported last first: each with its countries and its reports, newest first.
+    One report can name several countries (a row each here), and the next one fewer or more: they are the same outbreak."""
+    got = q("""SELECT e.entity_id AS entity, coalesce(n.short_name, n.name) AS name, e.subkind AS disease, e.title, e.start_date AS day, e.url, e.detail
+               FROM events e LEFT JOIN entities n ON n.entity_id = e.entity_id WHERE e.source_id = 'who_don' ORDER BY e.start_date, e.entity_id""", [])
+    reports: dict[tuple, dict] = {}
+    for r in got:
+        day = str(r["day"])[:10]
+        rep = reports.setdefault((r["disease"], day, r["url"] or r["title"]), {"day": day, "url": r["url"], "title": _report_title(r["title"]),
+                                                                              "detail": r["detail"], "disease": r["disease"], "places": {}})
+        rep["places"][r["entity"]] = r["name"] or r["entity"]
+    open_: dict[str, list[dict]] = {}
+    out: list[dict] = []
+    for rep in reports.values():
+        when = date.fromisoformat(rep["day"])
+        hits = [o for o in open_.get(rep["disease"], []) if (when - date.fromisoformat(o["reports"][-1]["day"])).days <= SAME_OUTBREAK
+                and o["places"].keys() & rep["places"].keys()]
+        if hits:
+            into = hits[0]
+            for o in hits[1:]:  # one report ties two together
+                into["reports"] = sorted(into["reports"] + o["reports"], key=lambda r: r["day"])
+                into["places"].update(o["places"])
+                open_[rep["disease"]].remove(o)
+                out.remove(o)
+        else:
+            into = {"disease": rep["disease"], "places": {}, "reports": []}
+            open_.setdefault(rep["disease"], []).append(into)
+            out.append(into)
+        into["reports"].append(rep)
+        into["places"].update(rep["places"])
+    return sorted(({"key": f"{o['disease']}|{o['reports'][0]['day']}|{next(iter(o['places']))}", "disease": o["disease"], "name": o["reports"][-1]["title"],
+                    "places": [{"entity": e, "name": n} for e, n in sorted(o["places"].items(), key=lambda x: x[1])],
+                    "first": o["reports"][0]["day"], "last": o["reports"][-1]["day"], "detail": o["reports"][-1]["detail"],
+                    "reports": [{"day": r["day"], "url": r["url"], "places": list(r["places"].values())} for r in reversed(o["reports"])]} for o in out),
+                  key=lambda o: o["last"], reverse=True)
+
+
+def _report_title(title: str | None) -> str:
+    return re.sub(r"\s*\(WHO outbreak news\)$", "", title or "").strip()
 
 
 def measures(q: Q) -> dict:

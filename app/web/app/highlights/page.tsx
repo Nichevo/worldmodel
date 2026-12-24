@@ -7,6 +7,7 @@ import Grid from "@/components/Grid";
 import { api, type Highlight, type HighlightKind } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
+import { timeText } from "@/lib/format";
 
 const KIND_LABEL: Record<HighlightKind, string> = { text: "Text", chart: "Charts and maps", table: "Tables", answer: "AI answers" };
 const KIND_ONE: Record<HighlightKind, string> = { text: "Text", chart: "Chart", table: "Table", answer: "AI answer" };
@@ -88,7 +89,7 @@ function HighlightCard({ h, onChange, onDelete }: { h: Highlight; onChange: (h: 
       <div className="card-head">
         <input className="title-input" value={title} aria-label="Title" onChange={(e) => setTitle(e.target.value)}
           onBlur={() => title !== h.title && patch({ title })} />
-        <span className="small muted">{KIND_ONE[h.kind]} · {h.created_at.slice(0, 16).replace("T", " ")}</span>
+        <span className="small muted">{KIND_ONE[h.kind]} · {timeText(h.created_at)}</span>
       </div>
       {h.picture && <img className="hl-picture" src={`/api/v1/highlights/${h.id}/picture`} alt={h.title} loading="lazy" />}
       {h.kind === "answer" && h.question && <p className="ask-q">{h.question}</p>}

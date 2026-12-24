@@ -1,0 +1,82 @@
+# What each source and live feed is about, one subject each, for grouping the Source guide and the topic filter on
+# Data status > Every source. A new source is added here too: test_every_source_has_a_subject fails while one is missing.
+
+- name: Many subjects
+  sources: [cia_factbook, cycles_curated, owid_grapher, owid_longrun, statsnz, un_sdg, undp_hdr, us_acs, wikidata, wikipedia, world_bank_wdi]
+
+- name: Economy, jobs and debt
+  sources: [bea_regional, bis_more, bls_laus_county, credit_ratings, crisis_history, eurostat_labour, fred_cycle, fred_us, ilostat_earnings, ilostat_hours,
+    ilostat_quarterly, imf_gdd, imf_mona, imf_weo, imf_weo_history, live_release_calendars, natixis_gri, oecd, oecd_cli, oecd_econ, oecd_eo, oecd_kei, rbnz,
+    remote_lwb, tax_foundation, us_unemployment, wb_gem, wb_gep, wid_gender]
+
+- name: Prices, markets and currencies
+  sources: [anz_cpi, ecb_fx, eurostat_hicp, fao_ffpi, fed_h10, fred_markets, mbie_fuel, wb_pinksheet, wfp_prices]
+
+- name: Homes and cost of living
+  sources: [abs_dwellings, bis, dallas_fed_ihpd, fhfa_hpi, numbeo, nz_property_sales, statsnz_consents, watch_consents, wherenext]
+
+- name: People, migration and education
+  sources: [nager_holidays, un_ims, un_wpp, un_wup, unhcr, us_census_pep, walkfree_gsi, wittgenstein]
+
+- name: Health and disease
+  sources: [cdc_nhsn, cdc_nndss, chr_health, delphi_fluview, ecdc_erviss, healthsites_osm, hmd_stmf, hospital_counts, national_hospitals, nhs_glp1, nz_notifiable,
+    nz_wastewater, opendengue, overture_hospitals, owid_covid, ukhsa, wahis_outbreaks, weight_curated, who_don, who_flunet, who_gho_disease, who_gho_ncd]
+
+- name: Energy
+  sources: [eia, eia_860m, eia_refineries, eia_seds, eurostat_power_trade, gem_infrastructure, gem_oil_gas_fields, gem_power, gie_agsi, grid_now_au, gridfinder,
+    grw_renewables, iea_data, iea_ev, jodi, live_grid_gb, live_grid_nz, mbie_energy, nsta_fields, nz_petroleum_reserves, osm_power_sites, owid_energy, sodir_fields,
+    uk_repd, unsd_energy, wb_gas_flaring, wikidata_fields, wri_gppd]
+
+- name: Mining, industry and big builds
+  sources: [gem_cement_plants, gem_chemicals, gem_coal_mines, gem_iron_mines, gem_steel_plants, mine_production, mining_polygons, nbs_transport_equipment,
+    nz_infra_pipeline, osm_construction, osm_industry_sites, usgs_mcs, wikidata_mines, wikidata_projects, wmd, worldsteel]
+
+- name: Trade, ships and ports
+  sources: [baci, bitre_sea_freight, carrier_schedules_cmacgm, carrier_schedules_hlag, carrier_schedules_maersk, census_port_trade, dft_port_freight,
+    eurostat_port_goods, eurostat_shipbuilding, eurostat_waterways, fred_shipbuilding, live_openwaters, live_port_movements, live_ships, nyfed_gscpi, osm_shipyards,
+    port_list_singapore, port_weather, portwatch, ship_owners_gfw, shipping_lanes, statsnz_port_trade, transport_curated, unctad_port_calls, unctad_ships,
+    watch_radar_ships, waterways, world_port_index, wto_disputes]
+
+- name: Planes, roads, rail and travel
+  sources: [airport_traffic, flight_fares, flight_schedule, live_adsb_lol, live_adsbdb, live_advisories, live_airport_delays, live_aviationweather, live_planes,
+    live_planespotters, live_road_counts, ne_railways, nfdh_rail_freight, nz_tourism, ourairports, taic_inquiries, tomtom_traffic, tomtom_traffic_live, trains_akl,
+    trains_wlg, un_tourism, vatsim_airspace, wef_ttdi]
+
+- name: Food, farming and land
+  sources: [council_trees, faostat, farm_grid, gfw_treecover, hyde_land, nz_forestry, nz_lcdb, usda_nass, watch_fields, watch_forest, watch_regions]
+
+- name: Climate and weather
+  sources: [berkeley_earth, carbon_pricing, cckp, cckp_normals, era5_drought, era5_monthly, ibtracs, koppen_beck, live_coral_reef_watch, live_ecmwf_open,
+    live_met_norway, live_noaa_gfs, live_open_meteo, live_rainviewer, live_weather_warnings, mfe_ghg, nasa_gistemp, nd_gain, net_zero_tracker, niwa_7station,
+    noaa_enso, noaa_gml, nsidc_ice_edges, nsidc_sea_ice, owid_climate, owid_co2, psmsl, speibase]
+
+- name: Nature, pollution and hazards
+  sources: [emdat, eppo_pests, gdacs, gem_faults, griis, gvp_volcanoes, hydrosheds, iucn_redlist, live_firms, live_wildlife, nature_curated, noaa_hazel, plates_bird,
+    usgs_earthquakes, watch_events, watch_slicks, wdpa, who_aqdb]
+
+- name: Government, laws and crime
+  sources: [epr, gunpolicy, idea_turnout, mit_county_elections, mit_elections, nz_corrections, nz_election_turnout, rules_curated, ti_cpi, un_treaties, un_vetoes,
+    unga_votes, unodc_crime, us_census_voting, wb_wgi, wbl, world_policy, world_prison_brief]
+
+- name: War, security and sanctions
+  sources: [acled, crisiswatch, deepstate, gfp, gsdb, kiel_ukraine, opensanctions, oryx, powell_thyne, relac, sipri_arms, ua_claimed_losses, ucdp_acd,
+    ucdp_candidate, ucdp_ged, views]
+
+- name: Religion, culture and history
+  sources: [ca_native_lands, cldr_languages, cliopatria, cow_religion, cshapes, dplace_ea, glottolog, historic_places, live_wikimedia_commons, native_land, notable,
+    ohm_states, osm_historic_sites, pew_religion, pew_restrictions, seshat_military, tribal_cessions, unesco_heritage, us_native_lands, wikidata_history]
+
+- name: Technology, internet and space
+  sources: [anthropic_aei, celestrak_satcat, cloudflare_radar, eurostat_ai, ioda, keepiton, live_jpl, live_satellites, ms_ai_diffusion, ookla_speedtest,
+    osm_datacentres, submarine_cables]
+
+- name: News and forecasts
+  sources: [live_gdelt, live_news_feeds, live_radio, live_wikipedia, manifold, metaculus, polymarket, prediction_archive]
+
+- name: Maps, pictures and places
+  sources: [gebco_gazetteer, geonames, ghsl_pop, ghsl_ucdb, linz_basemaps, linz_data, live_basemap, live_cameras_nsw, live_cameras_open, live_cameras_qld,
+    live_cameras_windy, live_nasa_gibs, live_overpass, live_street_photos, marine_regions, natural_earth, ne_admin1, night_lights_blackmarble, tz_boundaries,
+    us_shapes, watch_pictures, wikidata_places]
+
+- name: The app itself
+  sources: [assistant, brave_search, dateno, map_layers, my_tables, worldmodel]

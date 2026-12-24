@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { fuelColour } from "@/lib/fuels";
+import { timeText } from "@/lib/format";
 
 type Status = {
   state: "off" | "done" | "stuck" | "working" | "not_started"; say: string; switched_on: boolean; outlines: number;
@@ -19,7 +20,7 @@ const LOOK: Record<Status["state"], [string, string]> = {
   done: ["Complete", "#2f9e44"], working: ["Part read", "#f59f00"], stuck: ["Stuck", "#e03131"],
   not_started: ["Not started", "#868e96"], off: ["Switched off", "#868e96"],
 };
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+const when = (iso: string | null) => (iso ? timeText(iso, { year: false }) : "");
 const TRY: Record<string, string> = { new: "read more", unchanged: "nothing new", error: "failed", skipped: "skipped" };
 
 export default function SiteFetchStatus({ open: startOpen = false }: { open?: boolean }) {

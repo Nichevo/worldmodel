@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { openHistory } from "@/components/HistoryPopup";
 import { ProblemReportButton } from "@/components/ProblemReport";
 import { fig, news, type FigureOut, type WhatsNew } from "@/lib/whatsnew";
+import { timeText } from "@/lib/format";
 
 // "Since you last looked" at the top of the Briefing: economic figures out for your key countries (each against
 // what the app expected), records, watch lines crossed, big Stress now moves and sources that broke. Each count
@@ -16,7 +17,7 @@ const ago = (iso: string | null) => {
   const h = (Date.now() - new Date(iso).getTime()) / 3_600_000;
   return h < 1 ? "under an hour ago" : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`;
 };
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (iso: string) => timeText(iso, { year: false, weekday: true });
 
 export function surpriseText(f: FigureOut): string {
   if (f.surprise === "above") return "Surprise: above the 80% range";

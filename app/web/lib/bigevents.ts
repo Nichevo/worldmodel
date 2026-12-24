@@ -3,6 +3,7 @@
 
 import { get, send } from "@/lib/api";
 import type { EventPicture, Inside } from "@/lib/watches";
+import { timeText } from "./format";
 
 export type Kind = "EQ" | "TC" | "FL" | "WF" | "VO" | "TS" | "DR" | "OT";
 export const KIND_NAME: Record<Kind, string> = { EQ: "Earthquake", TC: "Cyclone", FL: "Flood", WF: "Wildfire", VO: "Volcano", TS: "Tsunami", DR: "Drought", OT: "Other" };
@@ -105,12 +106,12 @@ export function rangeText(r: Range | null | undefined, unit = ""): string {
   return `${f(r.min)} to ${f(r.max)}${unit}`;
 }
 
-// Time in the reader's zone: "Tue 16 Dec 03:12" and how long ago.
+// Time in the reader's zone: "Tue 16 Dec, 3:12 am" and how long ago.
 export function whenText(iso: string | null | undefined): { local: string; ago: string } {
   if (!iso) return { local: "", ago: "" };
   const d = new Date(iso);
   if (Number.isNaN(+d)) return { local: iso, ago: "" };
-  const local = d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", hour: "2-digit", minute: "2-digit" });
+  const local = timeText(d, { year: "auto", weekday: true });
   const mins = Math.round((Date.now() - +d) / 60000);
   const ago = mins < 0 ? "" : mins < 60 ? `${mins} min ago` : mins < 48 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
   return { local, ago };

@@ -11,6 +11,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { deleteTimelapse, frameUrl, makeTimelapse, type Timelapse, TIMELAPSE_PLACES, timelapses } from "@/lib/thennow";
+import { dayText } from "@/lib/format";
 
 const KINDS: [keyof Pick<Required<Timelapse["years"][number]>, "water" | "green" | "built">, string, string][] = [
   ["water", "Water", "#1c7ed6"], ["green", "Green land (trees, grass, crops)", "#2b8a3e"], ["built", "Built-up or bare", "#c92a2a"]];
@@ -84,7 +85,7 @@ export default function TimelapseView({ start }: { start?: { bbox: number[]; nam
   };
   const ask = () => {
     if (!tl) return;
-    const rows = frames.map((f) => `${f.year}: water ${Math.round(f.water ?? 0)} ha, green ${Math.round(f.green ?? 0)} ha, built-up or bare ${Math.round(f.built ?? 0)} ha (picture of ${f.date}, ${f.platform}, ${f.cloud}% cloud in the scene)`);
+    const rows = frames.map((f) => `${f.year}: water ${Math.round(f.water ?? 0)} ha, green ${Math.round(f.green ?? 0)} ha, built-up or bare ${Math.round(f.built ?? 0)} ha (picture of ${dayText(f.date)}, ${f.platform}, ${f.cloud}% cloud in the scene)`);
     openAsk({ title: `Timelapse: ${tl.name}`, parts: [
       { key: "box", kind: "page", label: "The box", text: `${tl.name}: ${tl.km[0]} by ${tl.km[1]} km (west ${tl.bbox[0]}, south ${tl.bbox[1]}, east ${tl.bbox[2]}, north ${tl.bbox[3]}). `
         + "Figures are measured from one Landsat picture a year (30 m pixels): water where NDWI > 0.1, green where NDVI > 0.3, built-up or bare where NDBI > 0 and NDVI < 0.2. "
@@ -127,7 +128,7 @@ export default function TimelapseView({ start }: { start?: { bbox: number[]; nam
                 {frames.length > 0 && <input type="range" min={0} max={frames.length - 1} value={Math.max(0, frames.findIndex((f) => f.year === year))}
                   onChange={(e) => { setPlaying(false); setYear(frames[+e.target.value].year); }} style={{ width: 320 }} aria-label="Year" />}
                 <b>{cur ? cur.year : ""}</b>
-                {cur && <span className="muted">{cur.date} · {cur.platform} · {cur.cloud}% cloud in the scene</span>}
+                {cur && <span className="muted">{dayText(cur.date)} · {cur.platform} · {cur.cloud}% cloud in the scene</span>}
                 <button className="link small" onClick={ask} disabled={!frames.length}>Ask AI about the changes</button>
                 <button className="link small" onClick={() => { if (confirm(`Delete the timelapse "${tl.name}"?`)) void deleteTimelapse(tl.id).then(() => { setOpen(null); load(); }); }}>Delete</button>
               </div>

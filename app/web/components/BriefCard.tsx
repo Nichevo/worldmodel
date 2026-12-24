@@ -7,6 +7,7 @@ import { api, type BriefCard as Card } from "@/lib/api";
 import { openAsk, toast } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 import { sparkPath } from "@/lib/look";
+import { dayText } from "@/lib/format";
 
 // One card for everything the app hears about: news and CrisisWatch (feeds), Discover finds,
 // events, things due and your own kept items. Every card has the same buttons: open it in
@@ -18,10 +19,11 @@ export const GROUP_LABEL: Record<string, string> = {
   crowd: "Crowd forecast", prediction: "Your prediction", alert: "Watchlist",
 };
 
-export default function BriefCard({ card, names, compact = false }: { card: Card; names: Record<string, string>; compact?: boolean }) {
+export default function BriefCard({ card, names, compact = false, about }: { card: Card; names: Record<string, string>; compact?: boolean; about?: string }) {
   const s = useSettings();
   const [kept, setKept] = useState(false);
-  const who = card.entities.slice(0, 3);
+  const others = card.entities.filter((e) => e !== about); // on a country's own page its name goes without saying
+  const who = others.slice(0, 3);
   const label = card.group === "watch"
     ? (card.confirmed ? "Confirmed" : `Reported${card.n_outlets && card.n_outlets > 1 ? ` by ${card.n_outlets} outlets` : ""}`)
     : GROUP_LABEL[card.group ?? ""] ?? KIND_LABEL[card.kind];
@@ -36,7 +38,7 @@ export default function BriefCard({ card, names, compact = false }: { card: Card
       .catch((e) => toast(`Not kept: ${e.message || e}`));
   };
   const ask = () => openAsk({ title: card.title, entity: card.entities[0], parts: [{ key: "card", kind: "highlight",
-    label: `${label}${card.date ? `, ${card.date}` : ""}`, text: [card.title, card.detail, card.source && `Source: ${card.source}`, card.url ?? ""].filter(Boolean).join("\n") }] });
+    label: `${label}${card.date ? `, ${dayText(card.date)}` : ""}`, text: [card.title, card.detail, card.source && `Source: ${card.source}`, card.url ?? ""].filter(Boolean).join("\n") }] });
   return (
     <article className={`brief-card tone-${card.tone} kind-${card.kind}${edge ? ` edge-${edge}` : ""}${card.group === "watch" && !card.confirmed ? " reported" : ""}${compact ? " compact" : ""}`}>
       <div className="brief-body">
@@ -47,15 +49,15 @@ export default function BriefCard({ card, names, compact = false }: { card: Card
             <span className={`brief-kind kind-${card.kind}`}>{label}</span>
             {card.word && <span className="chip-tag">{card.word}</span>}
             {card.new && <span className="chip-tag new">new</span>}
-            {card.date && <span className="muted">{card.date.length > 7 && card.group === "crisiswatch" ? card.date.slice(0, 7) : card.date}</span>}
+            {card.date && <span className="muted">{dayText(card.group === "crisiswatch" ? card.date.slice(0, 7) : card.date)}</span>}
             {who.map((e) => <Link key={e} href={`/entity/${e}`} className="brief-who"><Flag id={e} />{names[e] ?? e}</Link>)}
-            {card.entities.length > 3 && <span className="muted">+{card.entities.length - 3}</span>}
+            {others.length > 3 && <span className="muted">+{others.length - 3}</span>}
           </div>
           {!compact && card.detail && <p className="brief-detail small">{card.detail}</p>}
         </div>
       </div>
       <div className="brief-actions small">
-        {card.source && <span className="muted">{card.source}</span>}
+        {card.source && card.source !== label && <span className="muted">{card.source}</span>}
         <span className="spacer" />
         {card.url && <a href={card.url} target="_blank" rel="noreferrer">Source</a>}
         <button className="link" onClick={keep} disabled={kept} title="Keep this in Highlights">{kept ? "Kept" : "Save"}</button>

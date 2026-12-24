@@ -437,11 +437,16 @@ TABLES: dict[str, Table] = {
         }, ("impact_id",),
             "Made by the build: what each event did to the ships at a port or chokepoint, against what was expected "
             "from the eight weeks before (origin portwatch: PortWatch's disruptions and the ports they reached; "
-            "events: the app's events matched to a country's busiest ports or a chokepoint). worst_pct is the lowest "
-            "week against expected, lost_calls and lost_tonnes add up the shortfall until recovered, recover_days "
-            "counts to the first of two weeks back within 10% (empty if not within 26 weeks), catchup_pct is the "
-            "busiest week after. clear is false when the place is too small (under 20 calls a week) or the fall is "
-            "under 20%. curve is JSON: the ratio to expected for weeks -4 to +16. Absent before 1.16.0."),
+            "events: the app's events that could stop ships, at the ports and straits they name, and wars between "
+            "countries, coups and Covid-19 at the country's busiest ports too; strikes: port strikes). hazard is a kind "
+            "from porthits.KINDS, entity_id the place's own country. worst_pct is the lowest week against expected, up "
+            "to the week after the event's end, lost_calls and lost_tonnes add up the shortfall until recovered (or, if "
+            "never, to four weeks after the event), "
+            "recover_days counts to the first of two weeks back within 10% (empty if not within 26 weeks), catchup_pct "
+            "is the busiest week after. clear is false when the place is too small (under 20 calls a week), the fall is "
+            "under 20% or it is within the place's own ups and downs (2.5 times its usual spread from week to week). "
+            "Rows for one place with the same worst_week are one fall with several events. curve is JSON: the ratio to "
+            "expected for weeks -4 to +16. Absent before 1.16.0."),
         Table("port_weather", {
             "port_id": "VARCHAR", "day": "DATE", "gust_kmh": "DOUBLE", "rain_mm": "DOUBLE", "wave_m": "DOUBLE",
             "source_id": "VARCHAR", "vintage": "VARCHAR",

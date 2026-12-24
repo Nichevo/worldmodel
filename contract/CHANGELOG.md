@@ -3,6 +3,29 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, catalogue addition (2026-12-24, no schema change)
+
+- `traffic_impacts` counts fewer hits (new module `porthits.py`): the app's own events are looked for only at the ports
+  and straits their title or place names, and internet outages, cut cables, road and air accidents, heatwaves and
+  outbreaks other than Covid-19 not at all; `hazard` is now one of `porthits.KINDS`; `entity_id` is the place's own
+  country; `clear` also asks that the fall stands out from the place's usual ups and downs. The worst week is looked
+  for up to one week after the event's end (it was four).
+- Disasters whose EM-DAT end year is a typing slip (Hurricane Keith of 2000 "ending" in 2026) have no end date.
+- New catalogue `source_subjects.yaml` (`catalogue.source_subjects()`): every source under one of 20 subjects, for the
+  Source guide and Data status. A source added to the registry is added there too, or
+  `test_every_source_has_a_subject` fails.
+- Some World Bank shares carry the unit of their own name (high-technology exports are "% of manufactured exports",
+  not "% of GDP"); the values are the same.
+- WORLD Policy Analysis rules are named in words, not by their column codes.
+- About 40 names and notes in the catalogues that were cut off at a comma are whole again
+  (`test_no_text_in_the_lists_is_cut_at_a_comma`).
+- `discover.for_country(find, entity)`: a find shared by several countries as one country's page should say it; members of
+  a merged find carry their own `headline`. A merged record reads "23 countries had their highest house prices in years".
+- `relations.built_from` also knows families of figures that are near-copies (`_KIN`).
+- API: `GET /flows` has a kind `goods` (biggest goods partners, CEPII BACI). `GET /records` and `/whatsnew` leave out years,
+  quarters and months that are not over, and name near-copies of a record under `also`. `GET /discover-entity/{id}` gives
+  the country's own wording. New: `/disease/outbreak-list`, `/forecast-scores/league`, `/transport/pressure/span`.
+
 ## 1.26.0 (2026-12-22)
 
 - New table `ohm_states`: OpenHistoricalMap's countries and empires, one row per boundary relation with exact

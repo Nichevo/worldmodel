@@ -10,6 +10,7 @@ import { PLACE_LOOK, placeSpecs } from "@/lib/placeIcons";
 import { landUseSpecs, LANDUSE_LAYER, MAP_SITES, portSpec, SITE_KINDS, siteSpecs } from "@/lib/siteOutlines";
 import { MAP_LAYERS } from "@/lib/workspace";
 import { PAGES } from "@/lib/pagesList";
+import { timeText } from "@/lib/format";
 
 // Self check: what a review does by hand, in one click, on this PC's own data. It checks every
 // map layer's style against MapLibre's rules, asks every API call that needs no inputs, opens
@@ -190,7 +191,7 @@ function PastChecks() {
           <thead><tr><th>When</th><th>How</th><th className="num">OK</th><th className="num">Slow</th><th className="num">Problems</th><th>New since the check before</th></tr></thead>
           <tbody>{d.checks.slice(0, 26).map((c) => (
             <tr key={c.at + c.how}>
-              <td className="small nowrap">{new Date(c.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td>
+              <td className="small nowrap">{timeText(c.at, { year: false })}</td>
               <td className="small">{c.how === "weekly" ? "Weekly" : "On this page"}</td>
               <td className="num">{(c.counts.ok ?? 0).toLocaleString()}</td><td className="num">{c.counts.slow ?? 0}</td><td className="num">{c.counts.fail ?? 0}</td>
               <td className="small">{c.new.length ? c.new.slice(0, 4).map((r) => `${r.what} (${r.status === "slow" ? r.detail : "problem"})`).join("; ")
@@ -226,7 +227,7 @@ export default function SelfCheckPage() {
     await step("API", () => checkApi(setBusy));
     await step("Pages", () => checkPages(setBusy));
     setBusy(null);
-    setDoneAt(new Date().toLocaleString());
+    setDoneAt(timeText(new Date()));
     // Kept with the weekly checks (Past checks): what needs a look, and how many things passed.
     const summed = all.filter((r) => /^\d/.test(r.what));
     const ok = summed.reduce((n, r) => n + Number.parseInt(r.what, 10) - all.filter((x) => x.part === r.part && !/^\d/.test(x.what) && x.status !== "ok").length, 0)

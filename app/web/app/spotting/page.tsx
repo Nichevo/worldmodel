@@ -38,6 +38,7 @@ import SideTabs from "@/components/SideTabs";
 import { useView } from "@/lib/tab";
 import { SATELLITE_VIEWS, viewHref, viewLabel } from "@/lib/views";
 import { weekCount } from "@/lib/watches";
+import { timeText, dayText } from "@/lib/format";
 
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools, as one grouped list down the left side (lib/views.ts SATELLITE_VIEWS, components/SideTabs).
@@ -143,7 +144,7 @@ function AreaSummary({ kind, req, bbox, fly, labels, onSpots, onResult }: {
       {res ? (
         <>
           <p className="small muted">{res.name}{kind === "land" ? `, ${res.from} to ${res.to}` : ""}: read from {res.read.toLocaleString()} map squares at about {res.pixel_m.toLocaleString()} m a pixel
-            {res.missing ? ` (${res.missing} could not be had)` : ""}, worked out {res.worked_out.slice(0, 10)}. Coarser than the map, so treat the totals as estimates.</p>
+            {res.missing ? ` (${res.missing} could not be had)` : ""}, worked out {dayText(res.worked_out)}. Coarser than the map, so treat the totals as estimates.</p>
           <table className="summary-table small">
             <thead><tr><th>{kind === "land" ? "Kind of change" : "Water"}</th><th style={{ textAlign: "right" }}>Area</th></tr></thead>
             <tbody>{Object.entries(res.ha).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
@@ -654,7 +655,7 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
             <thead><tr><th>Scan</th><th>Model</th><th>Progress</th><th>Found</th><th /></tr></thead>
             <tbody>{list.scans.map((s) => (
               <tr key={s.id} className={open === s.id ? "on" : ""}>
-                <td><button className="link" onClick={() => setOpen(s.id)}>{s.name}</button><br /><span className="muted">{s.created.slice(0, 16).replace("T", " ")} · {s.state}</span>
+                <td><button className="link" onClick={() => setOpen(s.id)}>{s.name}</button><br /><span className="muted">{timeText(s.created)} · {s.state}</span>
                   {s.error && <><br /><span className="error">{s.error}</span></>}{s.note && <><br /><span className="muted">{s.note}</span></>}</td>
                 <td>{s.model}</td>
                 <td style={{ minWidth: 140 }}>{s.done.toLocaleString()} of {s.total.toLocaleString()}{s.skipped ? ` (${s.skipped.toLocaleString()} sea)` : ""}
