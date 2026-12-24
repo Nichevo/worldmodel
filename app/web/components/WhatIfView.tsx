@@ -39,7 +39,7 @@ export default function WhatIfView({ initialKind, initialId }: { initialKind?: s
   };
   return (
     <div className="card" id="whatif">
-      <h3>What if it&apos;s cut</h3>
+      <h3>Pick what is cut</h3>
       <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <div className="seg">{(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
           <button key={k} className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => pickKind(k)}>{KIND_LABEL[k]}s</button>))}</div>

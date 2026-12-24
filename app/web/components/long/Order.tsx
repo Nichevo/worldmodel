@@ -13,7 +13,7 @@ import { chrome } from "@/lib/charts";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { axisYear, yl } from "@/lib/long";
 
-// C. Then and now: each power's share of the world, lined up at its own peak.
+// Empires then and now: each power's share of the world, lined up at its own peak.
 export function ThenAndNow({ o }: { o: LongOverview }) {
   const [measure, setMeasure] = useState<"output" | "people" | "land">("output");
   const [aligned, setAligned] = useState(true);
@@ -53,13 +53,13 @@ export function ThenAndNow({ o }: { o: LongOverview }) {
       }),
     } as EChartsOption, aligned ? (v) => (v === 0 ? "peak" : `${v > 0 ? "+" : ""}${v} yrs`) : undefined);
   }, [d, aligned, peak100, zoom.apply]);
-  const title = `Then and now: ${d?.name ?? ""}`;
+  const title = `Empires then and now: ${d?.name ?? ""}`;
   const note = d?.note ?? "";
   const empty = d && !d.lines.some((l) => l.peak);
   return (
     <div className="card">
       <div className="card-head">
-        <h3>C. Empires then and now: rise and fall, lined up at each power&apos;s peak</h3>
+        <h3>Empires then and now: rise and fall, lined up at each power&apos;s peak</h3>
         <CardAsk onAsk={() => ask(title, note, ["owid_longrun", "cliopatria"])} />
         <button className="link small" onClick={() => save(title, note, ["owid_longrun", "cliopatria"], "then-and-now", measure)}>Save picture</button>
       </div>
@@ -144,14 +144,14 @@ export function Factors({ o }: { o: LongOverview }) {
   );
 }
 
-// D. The big cycle: where today's countries might sit in the six stages of an internal order.
+// The big cycle: where today's countries might sit in the six stages of an internal order.
 export function Cycle({ o }: { o: LongOverview }) {
   const [d, setD] = useState<LongCycle | null>(null);
   useEffect(() => { api.longCycle().then(setD).catch(() => setD(null)); }, []);
   if (!d) return <p className="muted">Loading…</p>;
   return (
     <div className="card">
-      <div className="card-head"><h3>D. The big cycle: where countries might be now</h3></div>
+      <div className="card-head"><h3>The big cycle: where countries might be now</h3></div>
       <div className="cycle">
         {d.stages.map((s) => (
           <div key={s.n} className="cycle-stage">

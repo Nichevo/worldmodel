@@ -1,4 +1,4 @@
-// What the open page is about (a country, a city, a figure), for the browser tab's name.
+// What is open on the page (a country, a city, one of its views), for the browser tab's name.
 import { useEffect } from "react";
 
 let name = "";

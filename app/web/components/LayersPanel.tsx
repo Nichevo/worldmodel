@@ -291,7 +291,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         if (!p) continue;
         const r = e.deaths ? Math.min(11, 4 + Math.log10(e.deaths + 1) * 1.6) : 5;
         marks.push({ key: `e:${e.event_id}:${e.entity_id}`, lng: p[0], lat: p[1], color: color(e.group), r, opacity: fade(e.start_date),
-          href: e.url ?? `/events?entity=${e.entity_id}`,
+          href: e.url ?? `/events?entity=${e.entity_id}&year=${e.start_date.slice(0, 4)}`,
           label: `<b>${esc(e.title)}</b><br/>${esc(e.entity_name ?? e.entity_id)} · ${esc(e.start_date)}${e.place ? `<br/>${esc(e.place)}` : ""}`
             + (e.deaths ? `<br/>${Math.round(e.deaths).toLocaleString()} deaths` : "") });
       }

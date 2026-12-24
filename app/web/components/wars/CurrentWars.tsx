@@ -110,7 +110,7 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
     <Grid>
       <div className="title-row">
         <button className="link" onClick={onBack}>← All current wars</button>
-        <h1 style={{ margin: 0 }}>{w.name}</h1>
+        <h2 style={{ margin: 0 }}>{w.name}</h2>
         <AskButton title={`Current war: ${w.name}`} parts={() => [{ key: "data", kind: "data", label: "What the app holds on this war",
           text: [`${w.name} (${w.kind_label}, since ${w.began}): ${w.note ?? ""}`,
             ...w.sides.map((s) => `Side: ${s.name}; backers: ${s.backers.map((b) => `${b.name} (${b.how.join(", ")}${b.alleged ? ", alleged" : ""})`).join("; ") || "none listed"}`),
@@ -213,10 +213,6 @@ export default function CurrentWars() {
   const counts = { escalating: list.filter((w) => w.heading.word === "escalating").length, calming: list.filter((w) => w.heading.word === "calming").length };
   return (
     <Grid>
-      <div className="title-row">
-        <h1 style={{ margin: 0 }}>Current wars</h1>
-        <span className="muted small">{list.length} wars and insurgencies · {counts.escalating} escalating, {counts.calming} calming</span>
-      </div>
       <div className="row wrap" style={{ gap: 10 }}>
         <label className="small">Region <select value={region} onChange={(e) => setRegion(e.target.value)}><option value="">All</option>{regions.map((r) => <option key={r}>{r}</option>)}</select></label>
         <label className="small">Kind <select value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All</option>{kinds.map((k) => <option key={k} value={k}>{list.find((w) => w.kind === k)?.kind_label}</option>)}</select></label>
@@ -224,6 +220,7 @@ export default function CurrentWars() {
           {([["deaths", "Deadliest"], ["heading", "Escalating first"], ["days", "Longest"]] as const).map(([k, l]) => (
             <button key={k} className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>))}
         </div>
+        <span className="muted small">{list.length} wars and insurgencies · {counts.escalating} escalating, {counts.calming} calming</span>
       </div>
       <div style={{ overflowX: "auto" }}>
         <table className="summary-table">

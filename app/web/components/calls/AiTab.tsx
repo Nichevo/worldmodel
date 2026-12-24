@@ -1,6 +1,6 @@
 "use client";
 
-// Predictions > AI forecaster: how it works, its calls with each try's forecaster and critic rounds, and the
+// Forecasts > AI forecaster: how it works, its calls with each try's forecaster and critic rounds, and the
 // past-question test (questions created after the model's training cut-off, scored against the crowd).
 import { useEffect, useState } from "react";
 import { answerWords, JobSteps, Tries, useJob } from "@/components/calls/AiForecast";

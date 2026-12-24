@@ -8,11 +8,13 @@ import DeadEnd from "@/components/DeadEnd";
 import Flag from "@/components/Flag";
 import Grid from "@/components/Grid";
 import SiteFetchStatus from "@/components/SiteFetchStatus";
+import Tabs from "@/components/Tabs";
 import { csvText, fileName, saveText } from "@/lib/download";
 import {
   fmt, layerApi, rate, showOnMapHref, type Grade, type LayerCoverage, type LayerDetail, type LayerGaps, type LayerInfo, type LayerItem,
   type LayerRow,
 } from "@/lib/layerDetails";
+import { useTab } from "@/lib/tab";
 import { useTabName } from "@/lib/tabname";
 import { KEY_COUNTRIES } from "@/lib/topics";
 
@@ -20,8 +22,8 @@ import { KEY_COUNTRIES } from "@/lib/topics";
 // and per 10,000 km², the size total where the source gives one and how that compares with an
 // official figure, the spread of sizes, and every item. A click on a country lists its items.
 type Tab = "countries" | "groups" | "items" | "sizes" | "coverage";
-const TABS: [Tab, string][] = [["countries", "By country"], ["groups", "By group"], ["items", "Every item"], ["sizes", "Sizes"],
-  ["coverage", "Coverage"]];
+const TABS: { id: Tab; label: string }[] = [{ id: "countries", label: "By country" }, { id: "groups", label: "By group" }, { id: "items", label: "Every item" },
+  { id: "sizes", label: "Sizes" }, { id: "coverage", label: "Coverage" }];
 const GROUP_TYPES: [string, string][] = [["bloc", "Blocs"], ["alliance", "Alliances"], ["continent", "Continents"], ["subregion", "Regions"],
   ["income_group", "Income groups"], ["group", "Other groups"]];
 const KEYS = KEY_COUNTRIES.map((k) => k.id);
@@ -32,7 +34,7 @@ function LayerPage() {
   const { id } = useParams<{ id: string }>();
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find(([t]) => t === params.get("tab"))?.[0] ?? "countries") as Tab;
+  const [tab] = useTab(TABS.map((t) => t.id), "countries");
   const country = params.get("country") ?? "";
   const [d, setD] = useState<LayerDetail | null>(null);
   useTabName(d && cap(d.layer.many));
@@ -43,7 +45,7 @@ function LayerPage() {
     layerApi.detail(id).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
   }, [id]);
-  const go = (t: Tab, c = "") => router.replace(`/layers/${id}?tab=${t}${c ? `&country=${encodeURIComponent(c)}` : ""}`, { scroll: false });
+  const go = (t: Tab, c = "") => router.push(`/layers/${id}?tab=${t}${c ? `&country=${encodeURIComponent(c)}` : ""}`, { scroll: false });
   const mapHref = showOnMapHref(id);
   if (err) return <DeadEnd what="map layer" id={id} error={err} list={{ href: "/layers", label: "All map layers" }} />;
   if (!d) return <p className="muted">Counting…</p>;
@@ -90,12 +92,9 @@ function LayerPage() {
           : <>Run <code>.\refresh.bat</code>, which loads the map layers and lists their items.</>}</p>
       ) : (
         <>
-          <div className="seg" role="tablist">
-            {TABS.filter(([k]) => (k !== "groups" || (L.by_country && L.kind !== "trees")) && (k !== "countries" || L.by_country) && (k !== "sizes" || hasSizes)
-              && (k !== "coverage" || (L.by_country && L.kind === "stored")))
-              .map(([k, label]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
-                {k === "countries" && L.group_label === "Council" ? "By council" : label}</button>)}
-          </div>
+          <Tabs tab={tab} tabs={TABS.filter(({ id: k }) => (k !== "groups" || (L.by_country && L.kind !== "trees")) && (k !== "countries" || L.by_country)
+            && (k !== "sizes" || hasSizes) && (k !== "coverage" || (L.by_country && L.kind === "stored")))
+            .map((t) => (t.id === "countries" && L.group_label === "Council" ? { ...t, label: "By council" } : t))} />
           {country ? <Items layer={L} country={country} name={[...d.countries, ...d.groups].find((r) => r.key === country)?.name ?? country}
             onBack={() => go(tab)} />
             : tab === "items" || !L.by_country ? <Items layer={L} />

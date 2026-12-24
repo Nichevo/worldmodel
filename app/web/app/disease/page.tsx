@@ -10,6 +10,7 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import Grid, { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
+import Tabs from "@/components/Tabs";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import {
@@ -19,14 +20,13 @@ import {
 import { entityColors } from "@/lib/look";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
-import { useTab } from "@/lib/tab";
+import { useView } from "@/lib/tab";
+import { DISEASE_VIEWS, viewLabel } from "@/lib/views";
 
 // Flu, COVID, RSV, measles and other infections: how much there is now against the usual for the
 // time of year, this season against past ones, the key countries side by side, a century of yearly
 // cases, and outbreak news.
 type Tab = "now" | "seasons" | "compare" | "long" | "causes" | "outbreaks";
-const TABS: [Tab, string][] = [["now", "Now"], ["seasons", "Seasons"], ["compare", "Compare"], ["long", "Long view"], ["causes", "Causes of death"],
-  ["outbreaks", "Outbreaks"]];
 const INTRO: Record<Tab, string> = {
   now: "The latest week in each country against what is usual for that week of the year (the average of the same weeks in 2015-2019, or of earlier years leaving out 2020 and 2021 where 2015-2019 is missing).",
   seasons: "This season against earlier ones, week by week. Southern countries' seasons run January to December; northern ones July to June, so a winter is not split in two. The shaded band is the normal range of 2015-2019.",
@@ -39,14 +39,14 @@ const INTRO: Record<Tab, string> = {
 function DiseaseView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useTab(TABS.map(([t]) => t), "now");
+  const [tab, setTab] = useView<Tab>(DISEASE_VIEWS);
   const [measure, setMeasure] = useState(params.get("measure") ?? "flu_pct_positive");
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [meta, setMeta] = useState<Measures | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const go = (t: Tab, m = measure, c = country) => {
     setTab(t); setMeasure(m); setCountry(c);
-    router.replace(`/disease?tab=${t}&measure=${m}&country=${c}`, { scroll: false });
+    router[t === tab ? "replace" : "push"](`/disease?tab=${t}&measure=${m}&country=${c}`, { scroll: false }); // a new tab can be stepped back from
   };
   useEffect(() => { logHistory({ kind: "page", title: "Disease", url: "/disease", detail: "page" }); }, []);
   useEffect(() => { diseaseApi.measures().then(setMeta).catch((e) => setErr(String(e.message || e))); }, []);
@@ -55,15 +55,14 @@ function DiseaseView() {
   return (
     <Grid className="sector-page">
       <div className="title-row"><h1>Disease</h1>
-        <AskButton title={`Disease: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
+        <AskButton title={`Disease: ${viewLabel(DISEASE_VIEWS, tab)}`} parts={async () => {
           const n = await diseaseApi.now(measure);
           return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
             { key: "data", kind: "data", label: `${n.measure?.label ?? measure}, latest week`,
               text: n.rows.map((r) => `${r.name}: ${fmt(r.value, n.measure)} (usual ${fmt(r.usual, n.measure)}, ${n.levels?.[r.level] ?? r.level}) week of ${r.week}`).join("\n") }];
         }} />
         <span className="spacer" /><Link href="/settings#disease" className="small muted">Settings</Link></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""}
-        onClick={() => go(t)}>{label}</button>)}</div>
+      <Tabs page={DISEASE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)} />
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {err && <p className="error">{err}</p>}
       {weekly && meta && <MeasurePick meta={meta} value={measure} onChange={(x) => go(tab, x)} />}

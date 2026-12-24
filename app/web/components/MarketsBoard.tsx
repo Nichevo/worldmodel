@@ -38,7 +38,7 @@ export default function MarketsBoard() {
   return (
     <>
       <div className="card">
-        <div className="card-head"><h3>Markets <Help note="markets" /></h3><Link className="small" href="/currencies">Every currency</Link></div>
+        <div className="card-head"><h3>Latest, and how far each has moved <Help note="markets" /></h3><Link className="small" href="/currencies">Every currency</Link></div>
         {empty ? <p className="muted">No market figures stored yet. They come from FRED (daily), the ECB and Fed exchange rates, the OECD (monthly) and the World Bank Pink Sheet during <code>.\refresh.bat</code>.</p> : (
           <Grid className="two">
             {d.groups.filter((g) => g.rows.length).map((g) => (

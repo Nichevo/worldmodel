@@ -39,16 +39,17 @@ function fromApi(h: SearchHit, want: string): Scored {
     score: (h.score === 0 ? 5 : Math.max(matchScore(h.name, want), 0.9)) - (BEHIND[h.detail] ?? 0) };
 }
 
-const PAGES = JUMP_ITEMS.map((j) => ({ key: `p:${j.href}`, group: "Pages and views" as const, label: j.label, detail: j.view ? j.detail : "page", about: j.detail, view: j.view, href: j.href }));
-const LAYERS = MAP_LAYERS.map((m) => ({ key: `l:${m.id}`, group: "Map layers" as const, label: m.label, detail: "on the map", about: m.hint ?? "", href: mapLayersHref(m.letter) }));
+const PAGES = JUMP_ITEMS.map((j) => ({ key: `p:${j.href}:${j.label}`, group: "Pages and views" as const, label: j.label, detail: j.view ? j.detail : "page", about: j.view ? j.about ?? "" : j.detail, on: j.view ? j.detail : "", href: j.href }));
+const LAYERS = MAP_LAYERS.map((m) => ({ key: `l:${m.id}`, group: "Map layers" as const, label: m.label, detail: "on the map", about: m.hint ?? "", on: "", href: mapLayersHref(m.letter) }));
 
 export function rank(want: string, hits: SearchHit[], offered: (href: string) => boolean = () => true): Found[] {
   const w = want.trim().toLowerCase();
   if (!w) return [];
-  // a page's note counts for less than its name, a view's page a little ("sectors prices")
+  // a view with its page's name counts for less than a name alone ("sectors prices"), and the note about it for less again
   const own = [...PAGES.filter((p) => offered(p.href)), ...LAYERS].map((i) => {
     const s = matchScore(i.label, w);
-    return { ...i, score: s >= 3 ? s : Math.max(s, matchScore(`${i.label} ${i.about}`, w) >= 3 ? ("view" in i && i.view ? 1.5 : 0.5) : 0) };
+    const more = i.on && matchScore(`${i.label} ${i.on}`, w) >= 3 ? 1.5 : matchScore(`${i.label} ${i.on} ${i.about}`, w) >= 3 ? 0.5 : 0;
+    return { ...i, score: s >= 3 ? s : Math.max(s, more) };
   }).filter((i) => i.score > 0);
   const all: Scored[] = [...own, ...hits.map((h) => fromApi(h, w))];
   const groups = ORDER.map((g) => {

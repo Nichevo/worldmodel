@@ -9,10 +9,13 @@ import Grid from "@/components/Grid";
 import SmallMultiples from "@/components/SmallMultiples";
 import IndicatorSelect from "@/components/IndicatorSelect";
 import Search from "@/components/Search";
+import Tabs from "@/components/Tabs";
 import { api, type Entity, type Indicator, type SeriesRow } from "@/lib/api";
 import { entityColors } from "@/lib/look";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { COMPARE_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
 import TwoPeriods from "@/components/analysis/TwoPeriods";
 
 const MAX = 8; // one categorical colour each; more would need folding or small multiples
@@ -20,14 +23,17 @@ const MAX = 8; // one categorical colour each; more would need folding or small 
 function Compare() {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = params.get("tab") === "periods" ? "periods" : "places";
+  const [tab] = useView<"places" | "periods">(COMPARE_VIEWS);
+  // both views keep their choices in the address, so switching between them loses neither
+  const put = (next: Record<string, string>, how: "push" | "replace" = "replace") => {
+    const q = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(next)) if (v) q.set(k, v); else q.delete(k);
+    router[how](`/compare?${q.toString().replaceAll("%2C", ",")}`, { scroll: false });
+  };
   const pp = { entity: params.get("entity") || "NZL", a: params.get("a") || "1990-1999", b: params.get("b") || "2010-2019",
     event: params.get("event") || "", peers: params.get("peers") || "oecd" };
   const setPeriods = (n: Partial<typeof pp>) => {
-    const m = { ...pp, ...n };
-    const q = new URLSearchParams({ tab: "periods", entity: m.entity, a: m.a, b: m.b, peers: m.peers });
-    if (m.event) q.set("event", m.event);
-    router.replace(`/compare?${q}`, { scroll: false });
+    put({ ...pp, ...n, tab: "periods" });
   };
   const ids = useMemo(() => (params.get("ids") || "NZL,AUS").split(",").filter(Boolean).slice(0, MAX), [params]);
   const indicatorId = params.get("indicator") || "tfr";
@@ -47,7 +53,7 @@ function Compare() {
   const indicator = indicators.find((i) => i.indicator_id === indicatorId);
 
   const update = (next: string[], ind = indicatorId, v = view) =>
-    router.replace(`/compare?ids=${next.join(",")}&indicator=${ind}${v === "multiples" ? "&view=multiples" : ""}`);
+    put({ ids: next.join(","), indicator: ind, view: v === "multiples" ? "multiples" : "", tab: "" });
   // Colours come from the page's CSS, which the server cannot read: worked out after the page
   // opens, or the swatches stayed blank (React does not patch a mismatched style).
   const [mounted, setMounted] = useState(false);
@@ -70,30 +76,21 @@ function Compare() {
     });
   }, [indicator, ids]);
 
-  const tabs = (
-    <div className="seg" role="tablist">
-      <button role="tab" aria-selected={tab === "places"} className={tab === "places" ? "on" : ""} onClick={() => router.replace("/compare")}>Places</button>
-      <button role="tab" aria-selected={tab === "periods"} className={tab === "periods" ? "on" : ""} onClick={() => setPeriods({})}>Two periods</button>
-    </div>
-  );
+  const tabs = <Tabs page={COMPARE_VIEWS} tab={tab} onPick={(t) => put({ tab: t === "places" ? "" : t }, "push")} />;
   if (tab === "periods") return (
     <Grid>
-      <div>
-        <h1>Compare</h1>
-        <p className="ink-2" style={{ marginTop: 0 }}>One country or group in two spans of years, or before and after one of its events.</p>
-      </div>
+      <h1 style={{ marginBottom: 0 }}>Compare</h1>
       {tabs}
+      <p className="ink-2" style={{ margin: 0 }}>One country or group in two spans of years, or before and after one of its events.</p>
       <TwoPeriods {...pp} set={setPeriods} />
     </Grid>
   );
 
   return (
     <Grid>
-      <div>
-        <h1>Compare</h1>
-        <p className="ink-2" style={{ marginTop: 0 }}>Pick up to {MAX} countries, regions or blocs and one indicator.</p>
-      </div>
+      <h1 style={{ marginBottom: 0 }}>Compare</h1>
       {tabs}
+      <p className="ink-2" style={{ margin: 0 }}>Pick up to {MAX} countries, regions or blocs and one indicator.</p>
       <div className="controls">
         <label>
           Indicator{" "}

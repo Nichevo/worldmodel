@@ -8,6 +8,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import ZonesCard, { PATHS } from "@/components/ZonesCard";
 import { api, type ZonesInfo } from "@/lib/api";
 import { zoneTiles } from "@/lib/climate";
+import { useEntityNames } from "@/lib/flags";
 import { useSettings } from "@/lib/settings";
 
 // The Climate page's Zones tab: a map of the Köppen-Geiger zones for any period (and path
@@ -15,6 +16,7 @@ import { useSettings } from "@/lib/settings";
 
 export default function ZonesTab({ country, onCountry }: { country: string; onCountry: (c: string) => void }) {
   const s = useSettings();
+  const nameOf = useEntityNames();
   const [info, setInfo] = useState<ZonesInfo | null>(null);
   const [period, setPeriod] = useState("1991-2020");
   const [path, setPath] = useState(s.zones_scenario || "ssp245");
@@ -55,7 +57,7 @@ export default function ZonesTab({ country, onCountry }: { country: string; onCo
           <Link href="/settings#nature"> Settings</Link>. Click a country for its breakdown below.</p>
       </div>
       <div className="chips-row small"><CountryChoice value={country} onChange={onCountry} /></div>
-      <ZonesCard entity={country} name={country} showLink={false} />
+      <ZonesCard entity={country} name={nameOf(country)} showLink={false} />
     </Guarded>
   );
 }

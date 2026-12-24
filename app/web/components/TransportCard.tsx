@@ -30,7 +30,7 @@ export function AccidentList({ rows, limit = 30 }: { rows: Accident[]; limit?: n
   );
 }
 
-export default function TransportCard({ entity, name, showLink = true }: { entity: string; name: string; showLink?: boolean }) {
+export default function TransportCard({ entity, name }: { entity: string; name: string }) {
   const [d, setD] = useState<TransportCountry | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function TransportCard({ entity, name, showLink = true }: { entit
   const tabs = Object.entries(d.tabs).filter(([, ids]) => ids.some((i) => d.latest[i]));
   const nets = d.networks ?? {};
   const empty = !tabs.length && !d.ports.length && !d.airports.length && !d.accidents.length && !Object.values(nets).some((v) => v.length);
-  if (empty && showLink) return null;
+  if (empty) return null;
   const cables = nets.cables ?? [], gas = nets.gas_pipelines ?? [], oil = nets.oil_pipelines ?? [], basins = nets.basins ?? [];
   const ask = () => openAsk({ title: `${name}: transport and links`, entity, parts: [
     { key: "data", kind: "data", label: "Latest transport figures", text: tabs.map(([t, ids]) => `${TAB_NAMES[t]}:\n${latestText(ids, d.latest, d.names)}`).join("\n\n") },
@@ -56,7 +56,7 @@ export default function TransportCard({ entity, name, showLink = true }: { entit
   return (
     <div className="card" id="transport-card">
       <div className="card-head"><h3>Transport and links</h3>
-        <span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/transport?tab=country&country=${entity}`}>Transport page</Link></> : null}</span></div>
+        <span><CardAsk onAsk={ask} /> <Link className="small" href="/transport">Transport page</Link></span></div>
       <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
         {d.ports.length ? <div><h4>Busiest ports ({d.ports[0].year})</h4><table className="small"><tbody>{d.ports.map((p) => (

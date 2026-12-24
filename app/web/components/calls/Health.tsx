@@ -1,6 +1,6 @@
 "use client";
 
-// Predictions > Forecast health: for each kind of the app's forecasts, is it running, is it fresh, has it a
+// Forecasts > Forecast health: for each kind of the app's forecasts, is it running, is it fresh, has it a
 // back-test grade, and did the guard checks hold any back.
 import Link from "next/link";
 import { useEffect, useState } from "react";

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { ECharts, EChartsOption } from "echarts";
 import EChart from "@/components/EChart";
 import Grid from "@/components/Grid";
 import PlacePicker, { type Place } from "@/components/PlacePicker";
 import Search from "@/components/Search";
+import Tabs from "@/components/Tabs";
 import WorldMap from "@/components/WorldMapLazy";
 import BigEventsTab from "@/components/BigEventsTab";
 import { MilestoneForm } from "@/components/Timeline";
@@ -16,6 +17,8 @@ import { aroundOption } from "@/lib/charts";
 import { KINDS, kindColor, kindLabel, kindVar, sizeText, when, yearOf } from "@/lib/events";
 import { cssVar } from "@/lib/colors";
 import { compact, formatValue, SOURCE_LABEL, localDay } from "@/lib/format";
+import { EVENT_VIEWS, viewIds } from "@/lib/views";
+import { useTab } from "@/lib/tab";
 
 // Events across countries: a year at a glance, an indicator in the years around a
 // kind of event (World Cups, coups, disasters...) and your own milestones.
@@ -32,26 +35,22 @@ export default function EventsPage() {
 
 function Events() {
   const params = useSearchParams();
-  const router = useRouter();
-  const tab = (params.get("tab") as Tab) || "year";
-  const go = (t: Tab) => router.replace(`/events?tab=${t}`);
+  // a link that names a country, a kind or a year wants those events: Year at a glance; else the page opens on its first view
+  const picked = ["entity", "kinds", "year"].some((k) => params.get(k));
+  const [tab] = useTab(viewIds(EVENT_VIEWS) as Tab[], picked ? "year" : "big");
   return (
     <Grid>
       <div>
         <h1>Events</h1>
-        <p className="ink-2" style={{ marginTop: 0 }}>
+        <p className="ink-2" style={{ margin: 0, maxWidth: 860 }}>
           Elections, coups, conflicts, sporting events, disasters and the recessions, booms and inflation spikes worked out from the
           data, plus your own milestones. They also show as bands and lines on the charts (<Link href="/settings#events">Settings</Link>).
-          {" "}Conflict ratings month by month: <Link href="/crisiswatch">CrisisWatch map</Link>. Places no country owns: <Link href="/zones">Beyond borders</Link>.
+          {" "}Conflict ratings month by month: <Link href="/crisiswatch">CrisisWatch</Link>. Places no country owns: <Link href="/zones">Beyond borders</Link>.
         </p>
-        <div className="tabs" role="tablist">
-          {([["big", "Big events"], ["year", "Year at a glance"], ["around", "Around an event"], ["mine", "Your milestones"]] as [Tab, string][]).map(([t, l]) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>{l}</button>
-          ))}
-        </div>
       </div>
+      <Tabs page={EVENT_VIEWS} tab={tab} />
       {tab === "big" && <BigEventsTab />}
-      {tab === "year" && <YearView />}
+      {tab === "year" && <YearView key={params.toString()} entity={params.get("entity")} kinds={params.get("kinds")} asked={+(params.get("year") ?? 0)} />}
       {tab === "around" && <AroundView event={params.get("event")} entity={params.get("entity")} />}
       {tab === "mine" && <MineView />}
     </Grid>
@@ -69,13 +68,14 @@ const HEAVY = ["leader", "holiday", "outage"];
 // Inventions are general, not news about a country, so they come only on the pages about them.
 const YEAR_KINDS = KINDS.map((k) => k.kind).filter((k) => k !== "invention");
 
-function YearView() {
-  const [year, setYear] = useState(new Date().getFullYear() - 1);
+// The address can name where it starts: /events?entity=NZL&kinds=disaster,election&year=2026 (a country or group, the kinds shown, the year).
+function YearView({ entity, kinds: only, asked }: { entity: string | null; kinds: string | null; asked: number }) {
+  const [year, setYear] = useState(asked || new Date().getFullYear() - 1);
   const [span, setSpan] = useState(1);  // how many years, ending at `year`
   const [rows, setRows] = useState<EventRow[] | null>(null);
   const [busy, setBusy] = useState(true);
-  const [off, setOff] = useState<Set<string>>(new Set(HEAVY));
-  const [places, setPlaces] = useState<Place[]>([]);
+  const [off, setOff] = useState<Set<string>>(() => new Set(only ? YEAR_KINDS.filter((k) => !only.split(",").includes(k)) : HEAVY));
+  const [places, setPlaces] = useState<Place[]>(entity ? [{ id: entity, name: entity, group: false }] : []);
   const [words, setWords] = useState("");
   const [q, setQ] = useState("");
   const [minDeaths, setMinDeaths] = useState(0);
@@ -86,17 +86,20 @@ function YearView() {
   const first = year - span + 1;
   useEffect(() => { api.eventKinds().then((k) => setSources([...new Set(k.flatMap((x) => x.sources))].sort())).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => setQ(words.trim()), 300); return () => clearTimeout(t); }, [words]);
-  const placeKey = places.map((p) => p.id).join(",");
+  useEffect(() => {
+    if (entity) api.entities().then((l) => { const e = l.find((x) => x.entity_id === entity); if (e) setPlaces((ps) => ps.map((p) => (p.id === entity ? { id: entity, name: e.short_name, group: e.type !== "country" } : p))); }).catch(() => {});
+  }, [entity]);
+  const placeKey = places.map((p) => p.id).join(","), groups = places.some((p) => p.group);
   const left = HEAVY.filter((k) => off.has(k)).join(",");  // the kinds not asked for
   useEffect(() => {
     let live = true;
     setBusy(true);
     api.events({ start: String(first), end: String(year), entities: placeKey ? placeKey.split(",") : undefined,
-      members: places.some((p) => p.group), q: q || undefined, sources: source ? [source] : undefined, limit: LIMIT,
+      members: groups, q: q || undefined, sources: source ? [source] : undefined, limit: LIMIT,
       kinds: left ? YEAR_KINDS.filter((k) => !left.split(",").includes(k)) : undefined })
       .then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); }).finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
-  }, [first, year, span, placeKey, q, source, left]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [first, year, span, placeKey, groups, q, source, left]);
   const kept = useMemo(() => (rows ?? []).filter((r) => !minDeaths || (r.deaths ?? 0) >= minDeaths), [rows, minDeaths]);
   const shown = kept.filter((r) => !off.has(r.kind));
   const count = useMemo(() => kept.reduce((m, r) => m.set(r.kind, (m.get(r.kind) ?? 0) + 1), new Map<string, number>()), [kept]);

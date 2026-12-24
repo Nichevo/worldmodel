@@ -1,6 +1,6 @@
 "use client";
 
-// Predictions > Coming up: "Worth a look" (one card per topic), then every open call in four lanes by when
+// Forecasts > Coming up: "Worth a look" (one card per topic), then every open call in four lanes by when
 // it is due, most worth a look first (taking turns between models so one cannot fill a lane), one card per
 // series (the later weeks folded in), each on the same card with its grade.
 import Link from "next/link";

@@ -350,7 +350,7 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
     if family == "stat":
         return f"/indicator/{m}?country={e}"
     if family == "nowcast":
-        return f"/outlook?tab=nowcast&country={e}"
+        return "/outlook?tab=nowcasts"
     if family in ("fighting", "coup"):
         return f"/entity/{e}"
     if family == "fighting_start":
@@ -374,7 +374,7 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
     if family == "crisis":
         return "/crisiswatch"
     if family == "crop":
-        return "/spotting"
+        return f"/spotting?tab=home&door=commodity&pick=commodity:{m.split('|', 1)[-1]}"
     if family == "port":
         return "/transport?tab=pressure"
     if family == "downturn":
@@ -386,7 +386,7 @@ def _href(family: str, m: str, e: str, base: dict | None = None) -> str:
     if family == "aftershock":
         b = base or {}
         return f"/?at={b['lon']},{b['lat']},7&show=earthquakes" if b.get("lat") is not None and b.get("lon") is not None else "/?show=earthquakes"
-    return f"/outlook?country={e}"
+    return f"/outlook?tab=recession&country={e}"
 
 
 def log_calls(names: dict[str, str]) -> list[dict]:

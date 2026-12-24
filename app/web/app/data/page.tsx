@@ -8,10 +8,12 @@ import ScrapersCard from "@/components/ScrapersCard";
 import FetchMethodsCard from "@/components/FetchMethods";
 import ProblemsCard from "@/components/Problems";
 import SureTab from "@/components/SureTab";
+import Tabs from "@/components/Tabs";
 import QualityTab from "@/components/QualityTab";
 import { RefreshHistoryCard, StorageCard } from "@/components/RefreshHistory";
 import { api, type AddressCheck, type Dataset, type Meta, type Source } from "@/lib/api";
-import { useTab } from "@/lib/tab";
+import { useView } from "@/lib/tab";
+import { DATA_VIEWS } from "@/lib/views";
 import Link from "next/link";
 import { InboxCard, JobPanel, SourceHealthCard, useJob } from "@/components/Upkeep";
 import { ProblemReportButton } from "@/components/ProblemReport";
@@ -63,12 +65,8 @@ function DataPage() {
   const [checks, setChecks] = useState<Check[]>([]);
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [tab, setTab] = useTab<DataTab>(["status", "quality", "disagree"], "status");
+  const [tab] = useView<DataTab>(DATA_VIEWS);
   const { job, start } = useJob();
-  const switchTab = (t: DataTab) => {
-    setTab(t);
-    window.history.replaceState(null, "", t === "status" ? "/data" : `/data?tab=${t}`);
-  };
 
   useEffect(() => {
     api.meta().then(setMeta);
@@ -93,11 +91,7 @@ function DataPage() {
         )}
       </div>
 
-      <div className="seg" role="tablist">
-        <button role="tab" aria-selected={tab === "status"} className={tab === "status" ? "on" : ""} onClick={() => switchTab("status")}>Sources and checks</button>
-        <button role="tab" aria-selected={tab === "quality"} className={tab === "quality" ? "on" : ""} onClick={() => switchTab("quality")}>Quality</button>
-        <button role="tab" aria-selected={tab === "disagree"} className={tab === "disagree" ? "on" : ""} onClick={() => switchTab("disagree")}>Where sources disagree</button>
-      </div>
+      <Tabs page={DATA_VIEWS} tab={tab} />
       {tab === "quality" ? <QualityTab /> : tab === "disagree" ? <SureTab /> : <>
       <div className="small" style={{ margin: 0 }}>What needs you is gathered on the <Link href="/todo">To do</Link> page.
         Something not working? <Link href="/selfcheck">Run a self check</Link> of every page, map layer, API call and collector,

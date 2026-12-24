@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { follow } from "@/lib/follow";
 import { onTour, readTour, setTour, type TourState } from "@/lib/tour";
 
 // The guided tour's bar along the bottom of the window: what this stop shows, and Back / Next.
@@ -22,28 +23,10 @@ export default function TourBar() {
       if (here && !stop?.target) window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
-    // Cards above it often load after it, pushing it down: follow it for a few seconds, until you scroll yourself.
-    let tries = 0, el: Element | null = null, follow = 0, yours = false;
-    const mine = () => { yours = true; };
-    window.addEventListener("wheel", mine, { passive: true });
-    window.addEventListener("touchmove", mine, { passive: true });
-    window.addEventListener("keydown", mine);
-    const timer = setInterval(() => {
-      if (!el) {
-        const found = document.querySelector(stop.target!);
-        if (found && found.getBoundingClientRect().height > 0) el = found; // an empty wrapper (card with nothing to show) does not count
-        if (el) { el.classList.add("tour-target"); el.scrollIntoView({ behavior: "smooth", block: "start" }); }
-        else if (++tries > 40) { clearInterval(timer); setMissing(true); }
-        return;
-      }
-      if (yours || ++follow > 25) { clearInterval(timer); return; }
-      const top = el.getBoundingClientRect().top;
-      if (Math.abs(top - 80) > 120) el.scrollIntoView({ behavior: "auto", block: "start" });
-    }, 200);
-    return () => {
-      clearInterval(timer); (el as Element | null)?.classList.remove("tour-target");
-      window.removeEventListener("wheel", mine); window.removeEventListener("touchmove", mine); window.removeEventListener("keydown", mine);
-    };
+    let el: Element | null = null;
+    const end = follow(() => document.querySelector(stop.target!), { smooth: true, missing: () => setMissing(true),
+      found: (x) => { el = x; x.classList.add("tour-target"); } });
+    return () => { end(); el?.classList.remove("tour-target"); };
   }, [stop?.target, stop?.path, here, t?.step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!t || !stop) return null;

@@ -7,7 +7,7 @@ learned from a forecaster's own record (Platt scaling) made bot chances better c
 
 Guard checks (Settings > Forecasts > Guard checks)
     Before a forecast is kept in the running record it is checked. One that fails is held, not kept,
-    with the reason, and shown on Predictions > Look back under "Held, not logged":
+    with the reason, and shown on Forecasts > Look back under "Held, not logged":
         not a number       the forecast is missing, infinite or not a number
         chance out of 0-1  a chance below 0% or above 100%
         outside own range  the forecast lies outside its own 80% range

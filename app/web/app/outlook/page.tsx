@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
@@ -15,13 +15,14 @@ import ScoreHelp from "@/components/calls/ScoreHelp";
 import NzNowcasts from "@/components/outlook/NzNowcasts";
 import { NewsComingUp } from "@/components/NewsdeskFinds";
 import { type AttentionTop, type Calendar, type OddsAll, type OddsReply, oddsTone, outlookApi } from "@/lib/outlook";
-import ForecastHub from "@/components/ForecastHub";
+import { useTab } from "@/lib/tab";
+import { FORECAST_VIEWS, viewLabel } from "@/lib/views";
+import ForecastFrame from "@/components/ForecastFrame";
 import ResearchNote from "@/components/ResearchNote";
 import { stressColour } from "@/lib/stress";
 import { type Past, StripBar, TroubleStoryBody, fmt as fmtTrouble, fmtChange } from "@/components/outlook/TroubleStory";
 
 type Tab = "trouble" | "recession" | "nowcasts" | "nzcast" | "calendar" | "attention";
-const TABS: [Tab, string][] = [["trouble", "Trouble ahead"], ["recession", "Recession odds"], ["nowcasts", "Nowcasts"], ["nzcast", "NZ visitors and trade"], ["calendar", "Release calendar"], ["attention", "Wikipedia attention"]];
 const KEY = ["NZL", "AUS", "GBR", "USA"];
 const NAMES: Record<string, string> = { NZL: "New Zealand", AUS: "Australia", GBR: "United Kingdom", USA: "United States" };
 const INTRO: Record<Tab, string> = {
@@ -34,33 +35,24 @@ const INTRO: Record<Tab, string> = {
 };
 
 function OutlookView() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "recession");
-  // The menu's direct links change only the address, so follow it.
-  const urlTab = params.get("tab");
-  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (t: Tab) => { setTab(t); router.replace(`/outlook?tab=${t}`, { scroll: false }); };
-  useEffect(() => { logHistory({ kind: "page", title: "Outlook", url: "/outlook", detail: "page" }); }, []);
+  const country = useSearchParams().get("country");
+  const [tab] = useTab(Object.keys(INTRO) as Tab[], country ? "recession" : "trouble"); // a link that names only a country is after its recession odds
+  const name = `Forecasts: ${viewLabel(FORECAST_VIEWS, tab)}`;
+  useEffect(() => { logHistory({ kind: "page", title: name, url: `/outlook?tab=${tab}`, detail: "page" }); }, [name, tab]);
   return (
-    <Grid className="sector-page">
-      <ForecastHub />
-      <div className="title-row"><h1>Outlook</h1>
-        <AskButton title={`Outlook: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
-          const o = await outlookApi.odds(KEY);
-          return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
-            { key: "data", kind: "data", label: "Recession odds", text: o.countries.map((c) => `${c.name}: ${c.odds ?? "no reading"}% (${c.month ?? ""})`).join("\n") }];
-        }} />
-        <span className="spacer" /><Link href="/settings#outlook" className="small muted">Settings</Link></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+    <ForecastFrame tab={tab} intro={INTRO[tab]} settings="outlook" ask={
+      <AskButton title={name} parts={async () => {
+        const o = await outlookApi.odds(KEY);
+        return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
+          { key: "data", kind: "data", label: "Recession odds", text: o.countries.map((c) => `${c.name}: ${c.odds ?? "no reading"}% (${c.month ?? ""})`).join("\n") }];
+      }} />}>
       {tab === "trouble" && <TroubleTab />}
-      {tab === "recession" && <RecessionTab start={params.get("country") ?? "NZL"} />}
+      {tab === "recession" && <RecessionTab start={country ?? "NZL"} />}
       {tab === "nowcasts" && <div className="cards-2">{KEY.map((e) => <NowcastCard key={e} entity={e} name={NAMES[e]} />)}</div>}
       {tab === "nzcast" && <NzNowcasts />}
       {tab === "calendar" && <CalendarTab />}
       {tab === "attention" && <AttentionTab />}
-    </Grid>
+    </ForecastFrame>
   );
 }
 

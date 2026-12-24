@@ -5,7 +5,7 @@
 #   nz: true when it touched New Zealand directly
 #   charts: indicator ids read from the series table; "long:<id>" reads the long-run table
 #     (Maddison and others) for episodes before the yearly series start (about 1960).
-# The Episodes page also lists the recessions, booms and crises the app finds in the data itself.
+# Shocks and crises > Episodes also lists the recessions, booms and crises the app finds in the data itself.
 
 kinds:
   financial: Financial

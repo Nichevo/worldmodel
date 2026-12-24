@@ -119,16 +119,17 @@ export default function EconomyGrid() {
 
   return (
     <Grid>
-      <div className="title-row">
-        <h2 style={{ margin: 0 }}>World grid <Help note="economy_grid" /></h2>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <p className="ink-2" style={{ maxWidth: 860, margin: 0 }}>
+          Every country&apos;s newest figures side by side: monthly where published, quarterly or yearly otherwise, with the period in small
+          type. Shaded against the set&apos;s middle value (blue above, orange below). A country&apos;s full list, with charts, is the Economy now card on its
+          page. <Help note="economy_grid" />
+        </p>
+        <span className="spacer" />
         <AskButton title="Economy now: world grid" parts={() => [{ key: "grid", kind: "data", label: "World grid",
           text: ["Country," + d.columns.map((c) => c.label).join(","), ...rows.map((r) => [r.name, ...d.columns.map((c) => {
             const x = r.cells[c.id]; return x && !x.stale ? `${x.value} (${x.period})` : ""; })].join(","))].join("\n") }]} />
       </div>
-      <p className="ink-2" style={{ maxWidth: 860 }}>
-        Every country&apos;s newest figures side by side: monthly where published, quarterly or yearly otherwise, with the period in small
-        type. Shaded against the set&apos;s middle value (blue above, orange below). A country&apos;s full list, with charts, is the Economy now card on its page.
-      </p>
       <div className="chips-row" role="group" aria-label="Countries">
         {d.sets.map((s) => (
           <button key={s} className={`chip${(set || d.set) === s ? " on" : ""}`} onClick={() => go({ set: s })}>{s}</button>
@@ -199,8 +200,8 @@ export default function EconomyGrid() {
       <p className="caption">
         {rows.length} countries. Sources: OECD key short-term indicators and confidence surveys, World Bank Global Economic Monitor, BIS, then
         the IMF and World Bank yearly figures, and the other free sources listed in Settings › Outlook; each country&apos;s cell uses the first
-        that has a figure from the last three years. Click a cell for its whole history. The release calendar is on the{" "}
-        <Link href="/outlook?tab=calendar">Outlook</Link> page.
+        that has a figure from the last three years. Click a cell for its whole history. What comes out next is in{" "}
+        <Link href="/outlook?tab=calendar">Forecasts &gt; Release calendar</Link>.
       </p>
       {hover.el}
     </Grid>

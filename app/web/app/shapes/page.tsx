@@ -9,6 +9,7 @@ import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Grid from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
+import Tabs from "@/components/Tabs";
 import WorldMap, { makeScale } from "@/components/WorldMap";
 import { api, get, type Indicator } from "@/lib/api";
 import { cssVar, useCss } from "@/lib/colors";
@@ -18,14 +19,14 @@ import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
 import { continentColor, continentVar } from "@/lib/look";
 import { areaKm2, dorling, EE_H, EE_W, eeOutline, eePath, equalEarth, mercatorStretch, moveTo, polygons } from "@/lib/shapes";
-import { useTab } from "@/lib/tab";
+import { useView } from "@/lib/tab";
+import { SHAPE_VIEWS, viewLabel } from "@/lib/views";
 
 // Map shapes: how big countries really are. True size (drag a country over another), the
 // Equal Earth map (every country at its real area), cartograms (countries as circles or
 // squares sized by a figure, with Play over the years), and totals told in countries.
 
 type Tab = "true" | "equal" | "cartogram" | "sizes";
-const TABS: [Tab, string][] = [["true", "True size"], ["equal", "Equal-area map"], ["cartogram", "Cartogram"], ["sizes", "Size in countries"]];
 const INTRO: Record<Tab, string> = {
   true: "The usual web map (Mercator) stretches shapes more the further they are from the equator: Greenland looks as big as Africa but is a fourteenth of its size. Pick countries and drag them about; each keeps its real size, so it grows on this map as it moves towards a pole and shrinks towards the equator.",
   equal: "The Equal Earth projection keeps every country at its real area, at the cost of bending shapes near the edges. Colour it by any figure.",
@@ -38,22 +39,18 @@ type Ghost = { id: string; name: string; at: [number, number] };
 const START: Ghost[] = [{ id: "NZL", name: "New Zealand", at: [-2, 54] }, { id: "GRL", name: "Greenland", at: [20, 4] }];
 
 function ShapesView() {
-  const router = useRouter();
-  const [tab, setTab] = useTab(TABS.map(([t]) => t), "true");
+  const [tab] = useView<Tab>(SHAPE_VIEWS);
   const [indicators, setIndicators] = useState<Indicator[]>([]);
   useEffect(() => {
     api.indicators().then(setIndicators).catch(() => undefined);
     logHistory({ kind: "page", title: "Map shapes", url: "/shapes", detail: "page" });
   }, []);
-  const go = (t: Tab) => { setTab(t); router.replace(`/shapes?tab=${t}`, { scroll: false }); };
   return (
     <Grid className="sector-page">
       <div className="title-row"><h1>Map shapes</h1>
-        <AskButton title={`Map shapes: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={() => [
+        <AskButton title={`Map shapes: ${viewLabel(SHAPE_VIEWS, tab)}`} parts={() => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
-      <div className="seg" role="tablist">
-        {TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}
-      </div>
+      <Tabs page={SHAPE_VIEWS} tab={tab} />
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {tab === "true" && <TrueSize />}
       {tab === "equal" && <EqualArea indicators={indicators} />}

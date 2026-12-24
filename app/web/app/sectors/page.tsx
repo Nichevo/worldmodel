@@ -2,6 +2,7 @@
 
 import Grid from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
+import { useView } from "@/lib/tab";
 import { SECTORS_VIEWS } from "@/lib/views";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -214,16 +215,11 @@ function ByCountry({ country, setCountry }: { country: string; setCountry: (c: s
 }
 
 type Tab = "overview" | "sectors" | "leaders" | "supplier" | "mines" | "fields" | "shipyards" | "prices" | "markets" | "country" | "compare";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["sectors", "Every sector"], ["leaders", "Who leads"], ["supplier", "If a supplier stops"], ["mines", "Mines"], ["fields", "Oil and gas fields"], ["shipyards", "Shipyards"], ["prices", "Commodity prices"], ["markets", "Markets"], ["country", "By country"], ["compare", "Compare"]];
 
 function SectorsPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const first = params.get("tab");
-  const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === first) ? (first as Tab) : "overview");
-  // The menu's direct links change only the address, so follow it.
-  const urlTab = params.get("tab");
-  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useView<Tab>(SECTORS_VIEWS);
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [ids, setIdsState] = useState<string[]>((params.get("ids") ?? "").split(",").filter(Boolean));
   const [focus, setFocus] = useState<string | undefined>(params.get("group") ?? undefined);
@@ -243,7 +239,7 @@ function SectorsPage() {
     setCountry(c);
     setIdsState(i);
     setFocus(g);
-    router.replace(url(t, c, i, g), { scroll: false });
+    router[t === tab ? "replace" : "push"](url(t, c, i, g), { scroll: false }); // a new view can be stepped back from
     if (t !== "sectors" || !g) window.scrollTo({ top: 0 });
   };
   if (error) return <p className="error">{error}</p>;

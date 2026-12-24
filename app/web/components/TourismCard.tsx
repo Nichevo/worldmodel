@@ -14,7 +14,7 @@ import { compact } from "@/lib/format";
 
 const TAB_NAMES: Record<string, string> = { visitors: "Visitors", money: "Money", standing: "Standing", nz: "New Zealand in full" };
 
-export default function TourismCard({ entity, name, showLink = true }: { entity: string; name: string; showLink?: boolean }) {
+export default function TourismCard({ entity, name }: { entity: string; name: string }) {
   const [d, setD] = useState<TourismCountry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [allSites, setAllSites] = useState(false);
@@ -26,7 +26,7 @@ export default function TourismCard({ entity, name, showLink = true }: { entity:
   if (error) return <div className="card"><h3>Tourism</h3><p className="error">{error}</p></div>;
   if (!d) return null;
   const tabs = Object.entries(d.tabs).filter(([, ids]) => ids.some((i) => d.latest[i]));
-  if (!tabs.length && !d.sites.length && !d.origins.length && showLink) return null;
+  if (!tabs.length && !d.sites.length && !d.origins.length) return null;
   const ask = () => openAsk({ title: `${name}: tourism`, entity, parts: [
     { key: "data", kind: "data", label: "Latest tourism figures", text: tabs.map(([t, ids]) => `${TAB_NAMES[t]}:\n${latestText(ids, d.latest, d.names)}`).join("\n\n") },
     { key: "origins", kind: "data", label: "Where visitors come from", text: d.origins.map((o) => `${o.name}: ${o.value} (${o.year})`).join("\n") },
@@ -35,7 +35,7 @@ export default function TourismCard({ entity, name, showLink = true }: { entity:
   return (
     <div className="card" id="tourism-card">
       <div className="card-head"><h3>Tourism</h3>
-        <span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/tourism?tab=country&country=${entity}`}>Tourism page</Link></> : null}</span></div>
+        <span><CardAsk onAsk={ask} /> <Link className="small" href="/tourism">Tourism page</Link></span></div>
       <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
         {d.origins.length ? <div><h4>Where visitors come from ({d.origins[0].year})</h4><table className="small"><tbody>{d.origins.map((o) => (

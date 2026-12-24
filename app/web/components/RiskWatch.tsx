@@ -196,7 +196,7 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
         {d ? ` (${d.forecast_ports} ports with weather history)` : ""} weighed by how much they mattered before, GDACS storm alerts nearby, Strike watch,
         fighting nearby and CrisisWatch, and how past dips like this one went on. Low is under 20%, medium under 40%. The impact is this place&apos;s own past hits, or
         the middle hit for its kind of place scaled to its size: small under 5% of a normal month lost, moderate under 15%, large under 35%.
-        Log this call puts it in Predictions; it settles from the weekly figures.{d?.as_of ? ` Weeks to ${d.as_of}.` : ""}
+        Log this call puts it in your log (Forecasts); it settles from the weekly figures.{d?.as_of ? ` Weeks to ${d.as_of}.` : ""}
       </p>
     </div>
   );

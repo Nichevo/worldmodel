@@ -4,7 +4,7 @@ import DeadEnd from "@/components/DeadEnd";
 import Grid, { CardGuard } from "@/components/Grid";
 import Help from "@/components/Help";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import ChartCard from "@/components/ChartCard";
@@ -72,6 +72,7 @@ import FlowsCard from "@/components/maps/FlowsCard";
 import Timeline from "@/components/Timeline";
 import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
+import Tabs from "@/components/Tabs";
 import { api, type Divergence, type EntityDetail, type Indicator, type ProfileRow } from "@/lib/api";
 import { formatValue, SOURCE_LABEL } from "@/lib/format";
 import { KINDS, kindVar, useChartEvents, useProfileKinds } from "@/lib/events";
@@ -82,7 +83,7 @@ import LeadersCard from "@/components/analysis/LeadersCard";
 import GroupCard from "@/components/groups/GroupCard";
 import VotesStrip from "@/components/VotesStrip";
 import { eventsText, type AskPart } from "@/lib/ai";
-import { useTab } from "@/lib/tab";
+import { follow, useHash } from "@/lib/follow";
 import { useTabName } from "@/lib/tabname";
 
 const CHARTS: { id: string; kind?: "line" | "bar" }[] = [
@@ -151,7 +152,7 @@ export default function EntityPage() {
   const [picker, setPicker] = useState(false);
   const chartEvents = useChartEvents(entity ? [entity.entity_id] : [], profileKinds ?? undefined);
   const terms = useGovernments(entity?.entity_id ?? null, settings.party_colours, settings.party_office);
-  const [tabAsked, setTabAsked] = useTab<string>([...SECTIONS.map((s) => s.key), "overview", "everything"], "");
+  const tabAsked = useSearchParams().get("tab");
 
   if (error) return <DeadEnd what="country or place" id={id} error={error} />;
   if (!entity) return <p className="muted">Loading…</p>;
@@ -234,17 +235,11 @@ export default function EntityPage() {
   const show = (key: string) => !hidden.includes(key);
   const chartIds = settings.profile_charts === "none" ? [] : settings.profile_charts ? settings.profile_charts.split(",") : CHARTS.map((c) => c.id);
   // Tabs: Overview (the key cards and the charts), one per section, and Everything (the whole page).
-  const tabs = [{ key: "overview", title: "Overview" },
-    ...SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key))).map((sec) => ({ key: sec.key, title: sec.short })),
-    { key: "everything", title: "Everything" }];
-  const tab = tabs.some((t) => t.key === tabAsked) ? tabAsked : settings.profile_tab === "everything" ? "everything" : "overview";
+  const tabs = [{ id: "overview", label: "Overview" },
+    ...SECTIONS.filter((sec) => cards.some((c) => c.section === sec.key && c.on && show(c.key))).map((sec) => ({ id: sec.key, label: sec.short })),
+    { id: "everything", label: "Everything" }];
+  const tab = tabs.find((t) => t.id === tabAsked)?.id ?? (settings.profile_tab === "everything" ? "everything" : "overview");
   const top = tab === "overview" || tab === "everything";
-  const pickTab = (t: string) => {
-    setTabAsked(t);
-    const u = new URL(window.location.href);
-    u.searchParams.set("tab", t);
-    window.history.replaceState(null, "", u.toString());
-  };
 
   return (
     <Grid>
@@ -299,9 +294,8 @@ export default function EntityPage() {
         </p>
       </div>
 
-      <div className="seg profile-tabs" role="tablist" aria-label="Parts of this page">
-        {tabs.map((t) => <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => pickTab(t.key)}>{t.title}</button>)}
-      </div>
+      <Tabs tabs={tabs} tab={tab} />
+      <OpenCard cards={cards} tab={tab} />
 
       {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("latest") < 0 && <LatestOn entity={entity.entity_id} name={entity.short_name} />}
       {top && !isGroup && settings.profile_cards_hidden.split(",").indexOf("coming") < 0 && <EntityComingUp entity={entity.entity_id} name={entity.short_name} />}
@@ -423,6 +417,22 @@ export default function EntityPage() {
         hidden={hidden} setHidden={(keys) => saveSettings({ profile_cards_hidden: keys.join(",") })} />
     </Grid>
   );
+}
+
+// A link can name one card or section of the page (/entity/NZL#housing, #card-housing, #money): opens the tab it is on,
+// if another is open, and scrolls to it.
+function OpenCard({ cards, tab }: { cards: { key: string; section: string }[]; tab: string }) {
+  const hash = useHash();
+  useEffect(() => {
+    if (!hash) return;
+    const key = hash.replace(/^card-/, "").replaceAll("-", "_");
+    const card = cards.find((c) => c.key === key);
+    const on = card?.section ?? SECTIONS.find((s) => s.key === hash)?.key ?? (["latest", "coming-up", "charts"].includes(hash) ? "overview" : null);
+    const shown = !on || tab === on || tab === "everything" || tab === "overview" && !!card && OVERVIEW_CARDS.includes(card.key);
+    if (!shown) window.history.replaceState(null, "", `?tab=${on}#${hash}`);
+    return follow(() => document.getElementById(card ? `card-${card.key}` : hash));
+  }, [hash]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 // Indicators where this country's sources disagree in their latest common year.

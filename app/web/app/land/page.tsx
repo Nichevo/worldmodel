@@ -13,6 +13,7 @@ import LandCompare from "@/components/LandCompare";
 import LandYears from "@/components/land/LandYears";
 import FoodLeaders from "@/components/land/FoodLeaders";
 import TopCrops from "@/components/land/TopCrops";
+import SideTabs from "@/components/SideTabs";
 import WorldMap from "@/components/WorldMapLazy";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
@@ -22,13 +23,13 @@ import {
 } from "@/lib/land";
 import { LAND_COVER } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
+import { useTab } from "@/lib/tab";
+import { LAND_VIEWS, viewLabel } from "@/lib/views";
 
 // Land: what the world's land is used for since 1700, where it goes, cities and how they
 // spread, trees, New Zealand's land cover in detail, and land beside climate.
 
 type Tab = "use" | "crops" | "food" | "maps" | "compare" | "where" | "cities" | "trees" | "nz" | "climate";
-const TABS: [Tab, string][] = [["use", "Land use"], ["crops", "Top crops"], ["food", "Who grows the most"], ["maps", "Land cover maps"], ["compare", "Compare countries"], ["where", "Where the land goes"], ["cities", "Cities"], ["trees", "Trees"],
-  ["nz", "New Zealand"], ["climate", "Land and climate"]];
 const INTRO: Record<Tab, string> = {
   food: "Which country produces the most of each food, as FAOSTAT counts it: crops, farm animal products, made foods and farm animals. Each bubble is one food, placed with its top producer. Play the years to watch the lead move; click a bubble for who led when and where New Zealand stands.",
   use: "Cropland, meadows and pastures, and forest by country or for the world: FAOSTAT from 1961, and HYDE's long run back to 1700 (dashed; modelled from population and old maps, so rough).",
@@ -47,23 +48,18 @@ const NOT_LOADED = <p>Nothing stored for this yet. It comes with <code>.\refresh
 function LandView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "use");
-  const [entity, setEntity] = useState(params.get("country") ?? "world");
-  const go = (t: Tab) => { setTab(t); router.replace(`/land?tab=${t}${entity !== "world" ? `&country=${entity}` : ""}`, { scroll: false }); };
-  const pickCountry = (c: string) => { setEntity(c); router.replace(`/land?tab=${tab}${c !== "world" ? `&country=${c}` : ""}`, { scroll: false }); };
+  const [tab] = useTab(Object.keys(INTRO) as Tab[], "use");
+  // The country is in the address too, for links within the page (a country in "Biggest changes", say).
+  const entity = params.get("country") ?? "world";
+  const place = entity !== "world" ? `&country=${entity}` : "";
+  const pickCountry = (c: string) => router.replace(`/land?tab=${tab}${c !== "world" ? `&country=${c}` : ""}`, { scroll: false });
   useEffect(() => { logHistory({ kind: "page", title: "Land", url: "/land", detail: "page" }); }, []);
-  // Links within the page (a country in "Biggest changes", say) change the address only: follow it.
-  const urlTab = params.get("tab") as Tab | null;
-  const urlCountry = params.get("country");
-  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
-  useEffect(() => { setEntity(urlCountry ?? "world"); }, [urlCountry]);
   return (
     <Grid className="sector-page">
       <div className="title-row"><h1>Land</h1>
-        <AskButton title={`Land: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
+        <AskButton title={`Land: ${viewLabel(LAND_VIEWS, tab)}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+      <SideTabs page={LAND_VIEWS} tab={tab} intro={INTRO[tab]} onPick={(t) => router.push(`/land?tab=${t}${place}`, { scroll: false })}>
       {tab === "use" && <UseTab entity={entity} pick={pickCountry} />}
       {tab === "crops" && <TopCrops />}
       {tab === "food" && <FoodLeaders />}
@@ -76,6 +72,7 @@ function LandView() {
       {tab === "trees" && <TreesTab entity={entity === "world" ? "NZL" : entity} pick={pickCountry} />}
       {tab === "nz" && <NzTab />}
       {tab === "climate" && <ClimateTab entity={entity === "world" ? "NZL" : entity} pick={pickCountry} />}
+      </SideTabs>
     </Grid>
   );
 }
@@ -180,7 +177,7 @@ function WhereTab() {
   ];
   return (
     <div className="card">
-      <div className="card-head"><h3>Where the land goes{w.year ? `, ${w.year}` : ""}</h3>
+      <div className="card-head"><h3>The whole world{w.year ? `, ${w.year}` : ""}</h3>
         {w.years.length > 1 ? <label className="small">Year <input type="range" min={w.years[0]} max={w.years.at(-1)} value={w.year ?? w.years.at(-1)}
           onChange={(e) => setYear(+e.target.value)} aria-label="Year" /> <b>{w.year}</b></label> : null}</div>
       {!w.agri_ha ? NOT_LOADED : (

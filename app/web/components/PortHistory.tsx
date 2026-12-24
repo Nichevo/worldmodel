@@ -222,7 +222,7 @@ export default function PortHistory({ openShip, initial = "" }: { openShip: (id:
   return (
     <section className="card">
       <div className="row" style={{ alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-        <h2 style={{ margin: 0 }}>Port history{h ? `: ${name}` : ""}</h2>
+        <h2 style={{ margin: 0 }}>{h ? name : "Pick a port"}</h2>
         <span className="spacer" />
         {h && <CardAsk onAsk={() => openAsk({ title: `Port history: ${name}`, parts: [{ key: "data", kind: "data", label: "Calls, lateness and time in port", text: text() }] })} />}
       </div>

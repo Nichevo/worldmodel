@@ -30,7 +30,7 @@ export function latestText(ids: string[], latest: Latest, names: IndicatorNames)
   return ids.filter((i) => latest[i]).map((i) => `${names[i]?.name ?? i}: ${formatValue(latest[i].value, names[i]?.unit ?? "", names[i]?.decimals ?? 1)} (${latest[i].year})`).join("\n");
 }
 
-export default function PollutionCard({ entity, name, showLink = true }: { entity: string; name: string; showLink?: boolean }) {
+export default function PollutionCard({ entity, name }: { entity: string; name: string }) {
   const [d, setD] = useState<PollutionCountry | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -41,13 +41,13 @@ export default function PollutionCard({ entity, name, showLink = true }: { entit
   if (error) return <div className="card"><h3>Pollution</h3><p className="error">{error}</p></div>;
   if (!d) return null;
   const tabs = Object.entries(d.tabs).filter(([, ids]) => ids.some((i) => d.latest[i]));
-  if (!tabs.length && !d.events.length && showLink) return null;
+  if (!tabs.length && !d.events.length) return null;
   const ask = () => openAsk({ title: `${name}: pollution`, entity, parts: [{ key: "data", kind: "data", label: "Latest pollution figures",
     text: tabs.map(([t, ids]) => `${TAB_NAMES[t]}:\n${latestText(ids, d.latest, d.names)}`).join("\n\n") },
     { key: "events", kind: "data", label: "Pollution events", text: d.events.map((e) => `${e.start_date?.slice(0, 7)} ${e.title}`).join("\n") }] });
   return (
     <div className="card" id="pollution-card">
-      <div className="card-head"><h3>Pollution</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/pollution?tab=country&country=${entity}`}>Pollution page</Link></> : null}</span></div>
+      <div className="card-head"><h3>Pollution</h3><span><CardAsk onAsk={ask} /> <Link className="small" href="/pollution">Pollution page</Link></span></div>
       <Grid className="two">
         {tabs.map(([t, ids]) => <div key={t}><h4>{TAB_NAMES[t]}</h4><LatestTable ids={ids} latest={d.latest} names={d.names} /></div>)}
       </Grid>

@@ -38,7 +38,7 @@ export default function EpisodePage() {
   const span = e.years[0] === e.years[1] ? `${e.years[0]}` : `${e.years[0]}–${e.years[1]}`;
   return (
     <Grid className="sector-page">
-      <p className="small"><Link href="/episodes">Episodes</Link> · {e.kind_name}{e.nz ? " · touches New Zealand" : ""}</p>
+      <p className="small"><Link href="/episodes">Shocks and crises: Episodes</Link> · {e.kind_name}{e.nz ? " · touches New Zealand" : ""}</p>
       <div className="title-row"><h1>{e.title}, {span}</h1></div>
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{e.summary} <ResearchNote at={`episode.${id}`} /> <ResearchNote at="page.crises.main" label="Research on crises" /></p>
       <p className="small">{e.countries.map((c, i) => <span key={c} className="chip small"><Flag id={c} />{e.country_names[i]}</span>)}

@@ -1,6 +1,6 @@
 "use client";
 
-// Outlook > NZ nowcasts: overseas visitor arrivals and goods trade by sea for the months Stats NZ has not
+// Forecasts > NZ visitors and trade: overseas visitor arrivals and goods trade by sea for the months Stats NZ has not
 // published yet, from flights landing and tonnes through the ports, each with how it did in its back-test.
 import { useEffect, useState } from "react";
 import CardAsk from "@/components/CardAsk";

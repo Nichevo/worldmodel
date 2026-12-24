@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { AnswerText, statsLine } from "@/components/AskAI";
 import Grid, { Guarded } from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import { api, type AIAnswer, type AIUsage } from "@/lib/api";
 import { keep } from "@/lib/ai";
 import { saveText } from "@/lib/download";
 import { useSettings } from "@/lib/settings";
+import { AI_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
 
 // AI notes: every question asked of the local AI, with what went with it, the
 // answer, its speed and tokens, a rating, tags and a note. A Statistics tab adds up
@@ -22,10 +25,8 @@ export default function AIPage() {
 }
 
 function AINotes() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const tab = params.get("tab") === "stats" ? "stats" : "notes";
-  const focus = params.get("answer");
+  const [tab] = useView<"notes" | "stats">(AI_VIEWS);
+  const focus = useSearchParams().get("answer");
   const s = useSettings();
   return (
     <Grid>
@@ -35,11 +36,8 @@ function AINotes() {
           Questions asked of the local AI and its answers, kept on this computer. {s.ai_enabled ? <>Ask from any chart, panel or page with <b>Ask AI</b>, or select text and pick Ask AI.</>
             : <>Local AI is switched off; switch it on in <Link href="/settings#ai">Settings</Link>.</>}
         </p>
-        <div className="seg">
-          <button className={tab === "notes" ? "on" : ""} aria-pressed={tab === "notes"} onClick={() => router.replace("/ai")}>Questions and answers</button>
-          <button className={tab === "stats" ? "on" : ""} aria-pressed={tab === "stats"} onClick={() => router.replace("/ai?tab=stats")}>Statistics</button>
-        </div>
       </div>
+      <Tabs page={AI_VIEWS} tab={tab} />
       {tab === "stats" ? <Stats /> : <Notes focus={focus} />}
     </Grid>
   );

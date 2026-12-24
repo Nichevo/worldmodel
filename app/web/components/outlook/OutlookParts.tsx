@@ -289,7 +289,7 @@ export function OutlookCard({ entity, name }: { entity: string; name: string }) 
     { key: "data", kind: "data", label: "Odds and nowcast", text: `${o?.odds !== null && o ? `Recession odds ${o.odds}% (${o.month}); ${driversText(o)}.` : ""} ${n?.estimate !== null && n ? `Nowcast ${n.quarter}: ${n.estimate}% (range ${n.low} to ${n.high}).` : ""}` }] });
   return (
     <div className="card" id="outlook">
-      <div className="card-head"><h3>Outlook</h3><span><CardAsk onAsk={ask} /> <Link className="small" href={`/outlook?country=${entity}`}>More</Link></span></div>
+      <div className="card-head"><h3>Outlook</h3><span><CardAsk onAsk={ask} /> <Link className="small" href={`/outlook?tab=recession&country=${entity}`}>More</Link></span></div>
       <div className="outlook-mini">
         {o && o.odds !== null && <OddsDial p={o.odds} label="recession within a year" size={116} />}
         <div className="small">

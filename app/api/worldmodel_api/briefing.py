@@ -252,7 +252,7 @@ def event_cards(events: list[dict], *, due: bool = False) -> list[dict]:
         detail = " · ".join(x for x in (e.get("place") or "", size, (e.get("detail") or "")[:300]) if x)
         out.append(card("due" if due else "event", f"ev:{e['event_id']}:{e['entity_id']}", e["title"], detail=detail,
                         day=str(e["start_date"])[:10], entities=[e["entity_id"]], source=e.get("source_id") or "",
-                        url=e.get("url"), href=f"/events?entity={e['entity_id']}", group=e.get("kind"),
+                        url=e.get("url"), href=f"/events?entity={e['entity_id']}&year={str(e['start_date'])[:4]}", group=e.get("kind"),
                         tone="neutral" if due or e.get("kind") in ("election", "sport", "summit") else "bad"))
     out.sort(key=lambda c: c["date"] or "", reverse=not due)
     return out

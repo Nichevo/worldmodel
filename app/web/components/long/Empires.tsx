@@ -19,7 +19,7 @@ const GROUPS: { id: Group; label: string }[] = [
   { id: "then", label: "Powers then" }, { id: "now", label: "Powers now" }, { id: "china", label: "China's dynasties" }, { id: "mine", label: "Your picks" },
 ];
 
-// A. How big each power got, and when: land ruled year by year from Cliopatria's borders.
+// How big each power got, and when: land ruled year by year from Cliopatria's borders.
 export function AgeOfEmpires({ o }: { o: LongOverview }) {
   const router = useRouter();
   const [group, setGroup] = useState<Group>("then");
@@ -79,7 +79,7 @@ export function AgeOfEmpires({ o }: { o: LongOverview }) {
   return (
     <div className="card">
       <div className="card-head">
-        <h3>A. Age of empires: how big each one got, and when</h3>
+        <h3>Age of empires: how big each one got, and when</h3>
         <CardAsk onAsk={() => ask(title, note, ["cliopatria"])} />
         <button className="link small" onClick={() => save(title, note, ["cliopatria"], "age-of-empires", group)}>Save picture</button>
       </div>
@@ -141,7 +141,7 @@ export function NoBorders() {
   );
 }
 
-// B. Who ruled where: one strip per region, coloured by the state holding most of its land.
+// Who ruled where: one strip per region, coloured by the state holding most of its land.
 export function WhoRuled({ o }: { o: LongOverview }) {
   const [step, setStep] = useState(10);
   const [from, setFrom] = useState(-1000);
@@ -158,7 +158,7 @@ export function WhoRuled({ o }: { o: LongOverview }) {
   const ticks = [-3000, -2000, -1000, -500, 1, 500, 1000, 1500, 1800, 2000].filter((t) => t >= from && t <= to);
   return (
     <div className="card">
-      <div className="card-head"><h3>B. Who ruled where: each region down the centuries</h3></div>
+      <div className="card-head"><h3>Who ruled where: each region down the centuries</h3></div>
       <div className="long-tools">
         <label className="small">From <select value={from} onChange={(e) => setFrom(+e.target.value)}>
           {[-3000, -1000, -500, 1, 1000, 1500].map((y) => <option key={y} value={y}>{yl(y)}</option>)}

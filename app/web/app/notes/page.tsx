@@ -29,7 +29,7 @@ export default function NotesPage() {
   return (
     <div>
       <div className="title-row">
-        <h1>Your notes</h1>
+        <h1>Notes</h1>
         <div className="seg" role="group" aria-label="Kind">
           {KINDS.map(([k, l]) => <button key={k} className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
         </div>

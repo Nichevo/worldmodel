@@ -182,5 +182,8 @@ export function layout(moons: Moon[], scale: "readable" | "true", unnamed: boole
     }
     if (!moved) break;
   }
-  return { clusters, sun, rings: clusters.map((c) => Math.hypot(c.x, c.y)) };
+  // To two decimals: the server and the browser differ in the last digits of a sine or a logarithm, and both draw this.
+  const at = (n: number) => Math.round(n * 100) / 100;
+  return { sun, rings: clusters.map((c) => at(Math.hypot(c.x, c.y))), clusters: clusters.map((c) => ({ ...c, x: at(c.x), y: at(c.y), r: at(c.r),
+    moons: c.moons.map((m) => ({ ...m, x: at(m.x), y: at(m.y), r: at(m.r) })) })) };
 }

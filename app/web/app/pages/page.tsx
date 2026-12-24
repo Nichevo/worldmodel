@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import Grid from "@/components/Grid";
-import { GROUPS, isOffered } from "@/lib/menu";
+import { GROUPS, headings, isOffered, menuRows } from "@/lib/menu";
 import { useSettings, useViewOnly } from "@/lib/settings";
 
-// Every page in the app, grouped as the menu has them, with each page's one-line note and a filter.
+// Every page in the app, grouped as the menu has them, with each page's one-line note, its views and a filter.
 export default function AllPages() {
   const s = useSettings();
   const viewOnly = useViewOnly();
@@ -27,26 +27,26 @@ export default function AllPages() {
         </div>
       )}
       {GROUPS.map((g) => {
-        const cols = [...new Set(g.links.map((l) => l.col ?? ""))];
-        const links = g.links.filter((l) => l.href !== "/pages" && isOffered(l.href, s, viewOnly) && hit(`${l.label} ${l.hint ?? ""} ${l.col ?? ""} ${g.label} ${(l.subs ?? []).map((x) => x.label).join(" ")}`));
-        if (!links.length) return null;
+        // a page stays when it or one of its views matches; once words are typed, only the views that match are shown under it
+        const rows = menuRows(g.links.filter((l) => l.href !== "/pages" && isOffered(l.href, s, viewOnly)))
+          .map((r) => ({ ...r, own: hit(`${r.label} ${r.hint ?? ""} ${r.col ?? ""} ${g.label}`), views: want ? r.views.filter((v) => hit(`${v.label} ${v.hint ?? ""}`)) : r.views }))
+          .filter((r) => r.own || r.views.length);
+        if (!rows.length) return null;
         return (
           <div key={g.label} className="card">
             <h2 style={{ marginTop: 0 }}>{g.label}</h2>
             <p className="small ink-2" style={{ marginTop: 0 }}>{g.hint}</p>
-            {cols.map((c) => {
-              const here = links.filter((l) => (l.col ?? "") === c);
-              if (!here.length) return null;
-              return (
-                <div key={c}>
-                  {c && <h3 className="small ink-2">{c}</h3>}
-                  <ul className="all-pages">
-                    {here.map((l) => <li key={l.href}><Link href={l.href}>{l.label}</Link>{l.hint && <span className="small ink-2"> {l.hint}</span>}
-                      {l.subs && <span className="small"> · {l.subs.map((x, i) => <span key={x.href}>{i ? ", " : ""}<Link href={x.href}>{x.label}</Link></span>)}</span>}</li>)}
-                  </ul>
-                </div>
-              );
-            })}
+            {headings(rows).map((c) => (
+              <div key={c}>
+                <h3 className="small ink-2">{c}</h3>
+                <ul className="all-pages">
+                  {rows.filter((r) => (r.col ?? "") === c).map((r) => (
+                    <li key={r.href}><Link href={r.href}>{r.label}</Link>{r.hint && <span className="small ink-2"> {r.hint}</span>}
+                      {r.views.length > 0 && <div className="small all-views">{r.views.map((v) => <Link key={v.href + v.label} href={v.href} title={v.hint}>{v.label}</Link>)}</div>}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         );
       })}

@@ -1210,7 +1210,7 @@ live_openwaters:
 watch_radar_ships:
   name: Global Fishing Watch (radar and optical vessel detections)
   site: https://globalfishingwatch.org/our-apis/documentation/docs/v3/4wings
-  unlocks: The map's Radar ship spots layer and Spotting > Dark ships.
+  unlocks: The map's Radar ship spots layer and Satellite > Dark ships.
   limits: Free GFW_API_TOKEN, non-commercial use only. One report at a time per key; the app asks once per map area every 6 hours.
   licence: Global Fishing Watch data, non-commercial use, credited on the map and the tab
   explain: >-
@@ -1235,7 +1235,7 @@ watch_radar_ships:
 watch_events:
   name: Copernicus EMS Rapid Mapping and GDACS (disasters and events)
   site: https://mapping.emergency.copernicus.eu/activations/
-  unlocks: Spotting > Disasters and events and the map's Disasters and events layer.
+  unlocks: Satellite > Disasters and events and the map's Disasters and events layer.
   limits: No key. The lists are kept 3 hours, an activation 6 hours.
   licence: Copernicus EMS products are free to use with credit to the Copernicus Emergency Management Service (© European Union); GDACS (EC JRC and UN OCHA)
   explain: >-
@@ -1261,7 +1261,7 @@ watch_events:
 watch_pictures:
   name: Before and after pictures (Planetary Computer, NASA GIBS)
   site: https://planetarycomputer.microsoft.com/
-  unlocks: The before and after pictures in Spotting > Disasters and events, and What changed? on them.
+  unlocks: The before and after pictures in Satellite > Disasters and events, and What changed? on them.
   limits: No key. Tiles are passed through this app and kept an hour in memory.
   licence: Copernicus Sentinel data (ESA); NASA EOSDIS GIBS (no restrictions)
   explain: >-
@@ -1287,7 +1287,7 @@ watch_slicks:
 watch_fields:
   name: Microsoft Planetary Computer (Sentinel-2 field greenness)
   site: https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a
-  unlocks: Spotting > Field watch and map layer Watched fields.
+  unlocks: Satellite > My fields, and the map's Watched fields layer.
   limits: No key. A field reads about 200 pictures the first time (two small requests each), then only new ones every few days.
   licence: Copernicus Sentinel data (free and open)
   explain: >-
@@ -1307,7 +1307,7 @@ watch_fields:
 watch_regions:
   name: Open-Meteo historical weather (ERA5 rain and topsoil moisture)
   site: https://open-meteo.com/en/docs/historical-weather-api
-  unlocks: Spotting > Regions and checks (the rain check on each region's greenness) and the Briefing's Worth a look card.
+  unlocks: Satellite > Farming regions and checks (the rain check on each region's greenness) and the Briefing's Worth a look card.
   limits: No key. One request per region for 1991-2020 rain the first time, then one small request per region a week.
   licence: CC BY 4.0 (Open-Meteo; ERA5 from the Copernicus Climate Change Service)
   explain: >-
@@ -1324,7 +1324,7 @@ watch_regions:
 watch_consents:
   name: Stats NZ Building consents issued (monthly CSV download)
   site: https://www.stats.govt.nz/information-releases/?filters=Building%20consents
-  unlocks: Spotting > Regions and checks (built-up land against homes consented) and the Briefing's Worth a look card.
+  unlocks: Satellite > Farming regions and checks (built-up land against homes consented) and the Briefing's Worth a look card.
   limits: No key. One zip of about 25 MB a month, only when a newer release is out.
   licence: CC BY 4.0 (Stats NZ)
   explain: >-
@@ -1373,7 +1373,7 @@ night_lights_blackmarble:
 linz_data:
   name: LINZ Data Service (NZ Building Outlines counts)
   site: https://data.linz.govt.nz/layer/101290-nz-building-outlines/
-  unlocks: Spotting > Buildings and land, New Zealand buildings per district.
+  unlocks: Satellite > New buildings and bare ground, New Zealand buildings per district.
   limits: Free key (LINZ_DATA_API_KEY). Two counting requests per district, a second apart, when you press Count now.
   licence: CC BY 4.0, Toitū Te Whenua LINZ
   explain: >-

@@ -507,7 +507,7 @@ def calls_coming(place: str = Query("key", description="key (your key countries)
                  topic: str | None = None, who: Literal["app", "crowd", "expert", "you", "team", "ai", "news"] | None = None,
                  hide_weak: bool | None = Query(None, description="default: Settings > Forecasts"),
                  per_lane: int = Query(12, ge=1, le=200)):
-    """Predictions > Coming up: every open call in four lanes (next 48 hours, this week, this month, further ahead),
+    """Forecasts > Coming up: every open call in four lanes (next 48 hours, this week, this month, further ahead),
     the latest call on each question only, furthest from the usual first, each with its grade."""
     from worldmodel_api import calls as C
 
@@ -522,7 +522,7 @@ def calls_back(place: str = Query("key"), topic: str | None = None, who: Literal
                outcome: Literal["right", "wrong", "waiting", "settled"] | None = None, days: int | None = Query(90, ge=1, le=36500),
                sort: Literal["surprise", "newest", "noted"] = "surprise", limit: int = Query(200, ge=1, le=2000),
                cause: str | None = Query(None, description="only misses tagged with this cause: units, stale, surprise, bug, data, other")):
-    """Predictions > Look back: calls that came due, with what was thought, what happened, right or wrong, the
+    """Forecasts > Look back: calls that came due, with what was thought, what happened, right or wrong, the
     reasons kept at the time and your lesson note. Biggest surprise first (confident and wrong)."""
     from datetime import date as _date
 

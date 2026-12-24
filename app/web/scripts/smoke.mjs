@@ -36,14 +36,19 @@ const pages = readdirSync(join(WEB, "app")).filter((d) => !d.startsWith("[") && 
   && statSync(join(WEB, "app", d)).isDirectory() && readdirSync(join(WEB, "app", d)).some((f) => /^page\.(t|j)sx?$/.test(f)));
 const pageUrls = [...pages.map((p) => ({ url: `/${p}`, what: `page /${p}` })), { url: "/entity/NZL", what: "page /entity/NZL" },
   { url: "/economy/NZL", what: "page /economy/NZL" }, { url: "/economy/indicator/cpi", what: "page /economy/indicator/cpi" }];
-// Every tab of those pages too (?tab=<key>, the keys found as `tab === "<key>"` in the page's code):
-// most of a page's parts only draw on their own tab.
-const tabUrls = [];
+// Every view of those pages too: the ones listed in lib/views.ts (what the menus and tabs are made from), then any tab a page
+// keeps to itself (keys found as `tab === "<key>"` in its code): most of a page's parts only draw on their own tab.
+const ts = require("typescript");
+const viewsCode = ts.transpileModule(readFileSync(join(WEB, "lib", "views.ts"), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { VIEW_ITEMS } = await import(`data:text/javascript;base64,${Buffer.from(viewsCode).toString("base64")}`);
+const tabUrls = [...new Set(VIEW_ITEMS.map((v) => v.href))].filter((href) => !pageUrls.some((p) => p.url === href))
+  .map((url) => ({ url, what: `page ${url}`, wait: TAB_WAIT }));
 for (const p of pages) {
   const code = readFileSync(join(WEB, "app", p, readdirSync(join(WEB, "app", p)).find((f) => /^page\.(t|j)sx?$/.test(f))), "utf8");
   if (!/get\("tab"\)|\buseTab\b/.test(code)) continue;
   for (const key of new Set([...code.matchAll(/tab === "([a-z0-9_-]+)"/g)].map((m) => m[1]))) {
-    tabUrls.push({ url: `/${p}?tab=${key}`, what: `page /${p} tab ${key}`, wait: TAB_WAIT });
+    const url = `/${p}?tab=${key}`;
+    if (!tabUrls.some((t) => t.url === url)) tabUrls.push({ url, what: `page ${url}`, wait: TAB_WAIT });
   }
 }
 

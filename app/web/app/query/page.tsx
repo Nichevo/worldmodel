@@ -552,9 +552,9 @@ function QueryPage() {
               {result.change.removed.length > 0 && <>gone <b>{result.change.removed.map((x) => names[x] || x).join(", ")}</b>.</>}</p>
           )}
           {result.notes.map((n) => <p key={n} className="small warn-text">{n}</p>)}
-          <div className="tabs">
+          <div className="seg" role="group" aria-label="Show as" style={{ marginBottom: 8 }}>
             {(["table", "chart", "map"] as Tab[]).filter((t) => t !== "map" || !timeList).map((t) => (
-              <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              <button key={t} className={tab === t ? "on" : ""} aria-pressed={tab === t} onClick={() => setTab(t)}>
                 {t === "table" ? "Table" : t === "chart" ? "Chart" : "Map"}</button>
             ))}
           </div>

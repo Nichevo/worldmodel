@@ -12,6 +12,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import { RankedCard, TargetTiles, useKeys } from "@/components/PageLook";
 import { api, type NaturePage } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
+import { useEntityNames } from "@/lib/flags";
 
 // The Climate page's Nature tab: what is being lost, what is arriving (invasive species,
 // pests, animal disease), and what is recovering (protected areas, comebacks, restoration).
@@ -66,6 +67,7 @@ export default function NatureTab({ country, onCountry }: { country: string; onC
   const [d, setD] = useState<NaturePage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const keys = useKeys();
+  const nameOf = useEntityNames();
   useEffect(() => { api.nature().then(setD).catch((e) => setError(String(e.message || e))); }, []);
   if (error) return <p className="error">{error}</p>;
   if (!d) return <p className="muted">Loading…</p>;
@@ -106,15 +108,15 @@ export default function NatureTab({ country, onCountry }: { country: string; onC
           <Grid className="two">
             <div className="card"><h3>Species coming back</h3>
               <ul className="nature-list small">{d.comebacks.map((c) => <li key={c.name}><a href={c.url} target="_blank" rel="noreferrer"><b>{c.name}</b></a>
-                {c.countries?.length ? <span className="muted"> ({c.countries.join(", ")})</span> : null}: from {c.from} to {c.to}. <span className="muted">{c.how}</span></li>)}</ul></div>
+                {c.countries?.length ? <span className="muted"> ({c.countries.map(nameOf).join(", ")})</span> : null}: from {c.from} to {c.to}. <span className="muted">{c.how}</span></li>)}</ul></div>
             <div className="card"><h3>Restoration</h3>
               <ul className="nature-list small">{d.restoration.map((r) => <li key={r.name}><a href={r.url} target="_blank" rel="noreferrer"><b>{r.name}</b></a>
-                <span className="muted"> ({r.countries.join(", ")}, from {r.start})</span>: {r.what}</li>)}</ul></div>
+                <span className="muted"> ({r.countries.map(nameOf).join(", ")}, from {r.start})</span>: {r.what}</li>)}</ul></div>
           </Grid>
         </>
       )}
       <div className="chips-row small"><CountryChoice value={country} onChange={onCountry} /></div>
-      <NatureCard entity={country} name={country} showLink={false} />
+      <NatureCard entity={country} name={nameOf(country)} showLink={false} />
     </>
   );
 }

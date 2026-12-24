@@ -707,7 +707,7 @@ Detail from the OSINT communities (all switchable in Settings > Fighting, wars, 
   Google Earth). Each country page has *Fighting, unrest and outages by month* (UCDP and ACLED
   side by side, never added), and the yearly indicators `fighting_deaths`,
   `civilians_killed`, `acled_protests` and `acled_riots` come from them.
-- **War trackers** (Today > War trackers): equipment lost, seen in photos (Oryx, read once a
+- **War trackers** (Today > Wars > War trackers): equipment lost, seen in photos (Oryx, read once a
   day, older months from the Internet Archive) against what the other side claims (Ukraine's
   General Staff, from GitHub); DeepStateMap's front line day by day (GitHub) with the land
   held; aid by donor (Kiel Institute file in `var\manual\kiel_ukraine`). Map layer 4 shows the

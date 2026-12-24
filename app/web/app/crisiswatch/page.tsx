@@ -54,7 +54,7 @@ function CrisisWatchPage() {
   return (
     <Grid>
       <div className="title-row">
-        <h1>CrisisWatch by month</h1> <Help note="crisiswatch" />
+        <h1>CrisisWatch</h1> <Help note="crisiswatch" />
       </div>
       <div className="chips-row small">
         <button onClick={() => i > 0 && go(data.months[i - 1])} disabled={i <= 0} aria-label="Month before">◀</button>

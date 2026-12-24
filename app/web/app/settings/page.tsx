@@ -116,7 +116,7 @@ export default function SettingsPage() {
       <Sec id="markets" title="Markets and storage">
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Exchange rates (ECB and the US Federal Reserve) and Europe&apos;s gas storage (GIE, needs GIE_API_KEY) come day by day; US stocks
-          (EIA, needs EIA_API_KEY) week by week; JODI oil and gas stocks month by month. See the <Link href="/storage">Storage</Link> page and
+          (EIA, needs EIA_API_KEY) week by week; JODI oil and gas stocks month by month. See <Link href="/storage">Oil and gas stocks</Link> and
           each country&apos;s Currency card.
         </p>
         <Toggle k="markets_daily" label="Fetch daily data" hint="Exchange rates and European gas storage at each refresh (a few MB; the first GIE fetch takes about 10 minutes)."
@@ -154,25 +154,25 @@ export default function SettingsPage() {
         </Field>
         <Toggle k="forecast_official" label="Forecasters' own projections" hint="With Forecast on, single-country charts also draw the IMF's, OECD's and World Bank's latest forecasts."
           on={s.forecast_official} set={(v) => save({ forecast_official: v })} />
-        <Toggle k="forecast_scores_keep" label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds, fighting, coups, commodity prices) and score each once its figure comes in, on Predictions > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
+        <Toggle k="forecast_scores_keep" label="Keep and score each new forecast" hint="After each refresh, save the app's forecasts of the moment (flu and RSV, yearly figures, nowcasts, recession odds, fighting, coups, commodity prices) and score each once its figure comes in, on Forecasts > Look back and Track record. A few MB a year. Off: nothing new is saved; what was saved is still scored."
           on={s.forecast_scores_keep} set={(v) => save({ forecast_scores_keep: v })} />
         <Toggle k="event_forecasts_live" label="Fire and aftershock forecasts" hint="Once a day while the app runs, read NASA's fires of the last 7 days (about 10 MB) and every six hours USGS's quakes of the last month (under 1 MB), keep the counts, and forecast next week's fires and the chance of aftershocks after a big quake. Off: those two forecasts stop and nothing is read; the others go on."
           on={s.event_forecasts_live} set={(v) => save({ event_forecasts_live: v })} />
-        <Toggle k="warning_signals_save" label="Save early warning signs" hint="While the app runs, keep per country and day: GPS jamming (from the map's GPS jamming readings), military planes in the air (adsb.lol, every 6 hours), internet outages (IODA, every 6 hours; the last 90 days at first) and news items naming it. A few MB a year, for forecasts of fighting and crises once there is enough history. Shown on Forecasts > Scores > Warning signs."
+        <Toggle k="warning_signals_save" label="Save early warning signs" hint="While the app runs, keep per country and day: GPS jamming (from the map's GPS jamming readings), military planes in the air (adsb.lol, every 6 hours), internet outages (IODA, every 6 hours; the last 90 days at first) and news items naming it. A few MB a year, for forecasts of fighting and crises once there is enough history. Shown on Forecasts > Track record > Warning signs."
           on={s.warning_signals_save} set={(v) => save({ warning_signals_save: v })} />
-        <Toggle k="calls_hide_weak" label="Hide predictions no better than a guess" hint="Predictions > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
+        <Toggle k="calls_hide_weak" label="Hide predictions no better than a guess" hint="Forecasts > Coming up and the Briefing leave out calls from a model or forecaster whose record is no better than the simple guess (same as last time, the usual for the time of year, a coin toss). Off: they show, marked in red. They are still saved and scored either way."
           on={s.calls_hide_weak} set={(v) => save({ calls_hide_weak: v })} />
         <Toggle k="calls_briefing" label="Predictions on the Briefing" hint="The Briefing shows the five calls this month furthest from usual, and what came due in the last week with each hit and miss. Off: the Briefing leaves them out; Predictions still has them."
           on={s.calls_briefing} set={(v) => save({ calls_briefing: v })} />
         <NumberField k="forecast_backtest_years" label="Flu and RSV back-test" unit="years" value={s.forecast_backtest_years} min={1} max={8} step={1}
           save={(v) => save({ forecast_backtest_years: v })} />
-        <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Predictions &gt; Track record. More years take longer to work out after each refresh (about a minute a year).</p>
+        <p className="small ink-2">How many past years of weekly flu and RSV forecasts are made again and scored on Forecasts &gt; Track record. More years take longer to work out after each refresh (about a minute a year).</p>
         <NumberField k="forecast_yearly_max" label="Yearly figures kept and scored" unit="figures" value={s.forecast_yearly_max} min={8} max={3000} step={10}
           save={(v) => save({ forecast_yearly_max: v })} />
         <p className="small ink-2">After each refresh the app forecasts this many yearly figures for every country, keeps the forecasts and scores them as the figures come in: the 8 headline ones (growth, inflation, jobs, people, life expectancy, births, debt, income) and then those with recent figures for the most countries. More figures take longer after each refresh (a second or two each) and a few more MB a year. Down to 8: only the headline ones; what was kept is still scored.</p>
         <Toggle k="forecast_backtest_wide" label="Back-test those other yearly figures too" hint="After the main back-tests, make each of those other yearly figures' forecasts again from the past in the background (a minute or so each), so each gets a grade straight away. Off: they are graded only on their own record, once 20 forecasts have been checked (a year or two)."
           on={s.forecast_backtest_wide} set={(v) => save({ forecast_backtest_wide: v })} />
-        <Toggle k="forecast_guards" label="Guard checks" hint="Check each forecast before it is kept: not a number, a chance below 0 or above 100%, outside its own range, a level figure 10 times away from its latest (a units slip), made from figures older than that kind allows. Ones that fail are held back with the reason (Predictions > Look back > Held). Off: they are kept anyway and can sink a model's grade."
+        <Toggle k="forecast_guards" label="Guard checks" hint="Check each forecast before it is kept: not a number, a chance below 0 or above 100%, outside its own range, a level figure 10 times away from its latest (a units slip), made from figures older than that kind allows. Ones that fail are held back with the reason (Forecasts > Look back > Held). Off: they are kept anyway and can sink a model's grade."
           on={s.forecast_guards} set={(v) => save({ forecast_guards: v })} />
         <Toggle k="forecast_recalibrate" label="Correct chances from their record" hint="For each model that gives chances (recession, downturn, coups, CrisisWatch, central banks, quakes), learn from the older half of its back-test whether its chances run too sure or not sure enough, and use the correction only if it helped the newer half. Off: the raw chances are kept, held within 2-98%."
           on={s.forecast_recalibrate} set={(v) => save({ forecast_recalibrate: v })} />
@@ -896,7 +896,7 @@ export default function SettingsPage() {
             <option value="none">None: own past fighting only</option>
           </select>
         </Field>
-        <p className="small ink-2">The pick is checked again after each refresh; Predictions &gt; Track record &gt; Fighting says which were kept and by how much they helped.</p>
+        <p className="small ink-2">The pick is checked again after each refresh; Forecasts &gt; Track record &gt; Fighting says which were kept and by how much they helped.</p>
         <Field k="stress_parts" label="Stress now parts">
           <select value={s.stress_parts} onChange={(e) => save({ stress_parts: e.target.value as typeof s.stress_parts })} aria-label="Stress now parts">
             <option value="all">All 20 parts in five groups (with the pressures above)</option>
@@ -951,7 +951,7 @@ export default function SettingsPage() {
 
       <Sec id="outlook" title="Outlook">
         <p className="small ink-2" style={{ marginTop: 0 }}>
-          The <a href="/outlook">Outlook</a> page (recession odds, nowcasts, the release calendar, Wikipedia attention), the Outlook and
+          What <Link href="/outlook?tab=trouble">Forecasts</Link> has under Outlook (recession odds, nowcasts, Wikipedia attention) and the release calendar, the Outlook and
           Wikipedia attention cards on country pages, and the Briefing&apos;s &quot;Coming up&quot; and &quot;Most read&quot; lines.
         </p>
         <Toggle k="econ_monthly_fetch" label="Monthly economic figures" hint="The OECD's key short-term indicators and confidence surveys (about 45 countries, checked weekly) the World Bank's Global Economic Monitor (about 150 countries, every two weeks) and Eurostat's harmonised prices (EU countries, the EU and the euro area, weekly): monthly inflation, unemployment, industrial production, retail sales, interest rates, bond yields, share prices, trade and reserves. A few tens of MB. They fill the Economy now card on country pages and the Economy now page. Off: those figures stop getting newer and the card falls back on yearly figures."
@@ -966,13 +966,13 @@ export default function SettingsPage() {
           on={s.calendar_live} set={(v) => save({ calendar_live: v })} />
         <Toggle k="attention_on" label="Wikipedia attention" hint="Asks Wikimedia for a country article's daily readers when its page opens (kept 12 hours), and once a day for the most-read list. Off: the attention card and the Briefing's most-read line are empty."
           on={s.attention_on} set={(v) => save({ attention_on: v })} />
-        <Toggle k="attention_all_on" label="Wikipedia attention: biggest jumps across every country" hint="Twice a day at most, while the Outlook page is open, asks Wikimedia for every country article's daily readers in the background (about 200 requests, one at a time, a few minutes; stops if Wikimedia says to slow down). Off: the Biggest jumps list only covers countries whose pages you have opened."
+        <Toggle k="attention_all_on" label="Wikipedia attention: biggest jumps across every country" hint="Twice a day at most, while Forecasts > Wikipedia attention is open, asks Wikimedia for every country article's daily readers in the background (about 200 requests, one at a time, a few minutes; stops if Wikimedia says to slow down). Off: the Biggest jumps list only covers countries whose pages you have opened."
           on={s.attention_all_on} set={(v) => save({ attention_all_on: v })} />
       </Sec>
 
       <Sec id="predictions" title="Predictions and crowd forecasts">
         <p className="small ink-2" style={{ marginTop: 0 }}>
-          The <Link href="/predictions">Predictions</Link> and <Link href="/crowd">Crowd forecasts</Link> pages, the country cards and the Briefing&apos;s crowd and watchlist cards.
+          What <Link href="/predictions">Forecasts</Link> says is coming up, <Link href="/crowd?tab=topics">the crowd&apos;s questions</Link> and how past forecasts went, the country cards and the Briefing&apos;s crowd and watchlist cards.
           Your own log stays on this PC (var\user\predictions.json) whatever these say. Switching a site off keeps what is stored.
         </p>
         <Toggle k="crowd_polymarket" label="Polymarket" hint="Reads the questions in the categories below and their prices at each refresh (a few pages; no account). Off: no new Polymarket questions or chances."
@@ -1000,7 +1000,7 @@ export default function SettingsPage() {
           note="The scorecard uses each site's chance this long before a question closed, so last-minute certainty does not count. 0 = the last chance saved." save={(v) => save({ crowd_score_days: v })} />
         <Toggle k="predictions_on_charts" label="Predictions on charts" hint="Your number predictions show as diamonds on charts of their indicator and country. Off: the charts show none (the log keeps them)."
           on={s.predictions_on_charts} set={(v) => save({ predictions_on_charts: v })} />
-        <Toggle k="watchlist_on" label="Watchlist alerts on the Briefing" hint="Off: the watchlist still works on the Predictions page, but nothing shows on the Briefing."
+        <Toggle k="watchlist_on" label="Watchlist alerts on the Briefing" hint="Off: the watchlist still works in Forecasts, but nothing shows on the Briefing."
           on={s.watchlist_on} set={(v) => save({ watchlist_on: v })} />
       </Sec>
 
@@ -1138,6 +1138,9 @@ export default function SettingsPage() {
             </div>
           )}
         </Field>
+        <Toggle k="nav_favourites" label="Favourites on the menu bar"
+          hint="The pages you starred sit beside Map and Briefing, one press away, as many as fit on the line. Off: they are only in the Mine menu, one press further."
+          on={s.nav_favourites !== false} set={(v) => save({ nav_favourites: v })} />
         <Toggle k="show_estimates" label="Show our estimates"
           hint="Where a source has no figure, the app fills a year between two sourced years, takes a second source's change, or fills a group's missing members, always marked: dotted lines with hollow dots, hatched bars and map areas, and “≈ … est.” in numbers, with how it was made on hover. Off shows sourced figures only everywhere (charts, maps, tables, cards, downloads and Ask AI), and group figures go back to the members that reported. Each chart also has its own switch."
           on={s.show_estimates} set={(v) => save({ show_estimates: v })} />
@@ -1649,13 +1652,13 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
         on={s.newsdesk_on} set={(v) => save({ newsdesk_on: v })} />
       <Toggle k="newsdesk_week" label="Newsdesk's weekly report in the Week digest" hint="On: Briefing > Week shows Newsdesk's write-up of the week (its top stories, storylines rising and gone quiet, its local model's overview), and keeps it with the digest. Off: the Week digest leaves it out; a digest already kept keeps it."
         on={s.newsdesk_week} set={(v) => save({ newsdesk_week: v })} />
-      <Toggle k="newsdesk_forecasts" label="Newsdesk's forecasts in Predictions" hint="On: Newsdesk's storyline chances (escalates, calms down or ends within 30 and 90 days) show in Predictions > Coming up, and every one Newsdesk has scored shows in Look back and the Track record, graded against its base rate. Off: Predictions leaves them out."
+      <Toggle k="newsdesk_forecasts" label="Newsdesk's forecasts" hint="On: Newsdesk's storyline chances (escalates, calms down or ends within 30 and 90 days) show in Forecasts > Coming up, and every one Newsdesk has scored shows in Look back and the Track record, graded against its base rate. Off: Predictions leaves them out."
         on={s.newsdesk_forecasts} set={(v) => save({ newsdesk_forecasts: v })} />
       <Toggle k="newsdesk_war_updates" label="Newsdesk's war updates on Wars and the map" hint="On: each war's page lists Newsdesk's war updates of the last 24 hours (unchecked Telegram posts, translated, tagged escalation, calming or development), the Current wars list counts them, and the Fighting and unrest map layer draws them. Off: none of these show."
         on={s.newsdesk_war_updates} set={(v) => save({ newsdesk_war_updates: v })} />
       <Toggle k="newsdesk_highlights" label="Newsdesk's Worth a look" hint="On: the Briefing's From the news desk card shows what Newsdesk's own checks found (early signs before big stories, big stories New Zealand media missed, likely campaigns, names suddenly linked, under-covered countries, the quickest outlet), each country page shows the finds naming it, and the map can draw Under-covered in the news. Off: none of these show."
         on={s.newsdesk_highlights} set={(v) => save({ newsdesk_highlights: v })} />
-      <Toggle k="newsdesk_upcoming" label="Newsdesk's Coming up and alerts" hint="On: Outlook > Release calendar adds From the news (dates, deadlines, threats and predictions named in the news, next 30 days), each country page shows those naming it, and the Briefing's From the news desk card shows alerts on Newsdesk's watched storylines. Off: none of these show."
+      <Toggle k="newsdesk_upcoming" label="Newsdesk's Coming up and alerts" hint="On: Forecasts > Release calendar adds From the news (dates, deadlines, threats and predictions named in the news, next 30 days), each country page shows those naming it, and the Briefing's From the news desk card shows alerts on Newsdesk's watched storylines. Off: none of these show."
         on={s.newsdesk_upcoming} set={(v) => save({ newsdesk_upcoming: v })} />
       <TextField k="newsdesk_url" label="Newsdesk address" value={s.newsdesk_url} placeholder="http://127.0.0.1:8020"
         note="Where Newsdesk answers. When it does not, its summary file is read from the folder below."

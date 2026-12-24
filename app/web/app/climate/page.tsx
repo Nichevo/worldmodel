@@ -2,16 +2,17 @@
 
 import Grid, { Guarded } from "@/components/Grid";
 import SideTabs from "@/components/SideTabs";
-import { CLIMATE_VIEWS, viewIds } from "@/lib/views";
+import { useView } from "@/lib/tab";
+import { CLIMATE_VIEWS } from "@/lib/views";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import OneCountry from "@/components/OneCountry";
 import EChart from "@/components/EChart";
 import Help from "@/components/Help";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapPoint } from "@/components/WorldMap";
-import ClimateCard from "@/components/ClimateCard";
 import NatureTab from "@/components/NatureTab";
 import ZonesTab from "@/components/ZonesTab";
 import WeatherCard from "@/components/WeatherCard";
@@ -21,6 +22,7 @@ import { ClimateOverviewTab, ClimateStrip, KeyCountries, useClimateExtra } from 
 import { api, type ClimateEnso, type ClimateHeadlines, type ClimateLive, type ClimateOverview, type ClimatePolicy, type ClimateStorms } from "@/lib/api";
 import { ensoOption, lines, stormsOption, stripesOption } from "@/lib/climate";
 import { cssVar } from "@/lib/colors";
+import { useEntityNames } from "@/lib/flags";
 import { formatValue } from "@/lib/format";
 import { layerData } from "@/lib/layers";
 import { rankingBars } from "@/lib/sectors";
@@ -28,7 +30,7 @@ import { useSettings } from "@/lib/settings";
 
 // The climate across the world: vital signs, an emissions map, storms, El Niño and policy.
 
-type Tab = "overview" | "world" | "map" | "weather" | "skill" | "ice" | "oceans" | "zones" | "storms" | "enso" | "nature" | "policy" | "country";
+type Tab = "overview" | "world" | "map" | "weather" | "skill" | "ice" | "oceans" | "zones" | "storms" | "enso" | "nature" | "policy";
 const LIVE_TYPES: Record<string, string> = { TC: "Tropical cyclone", FL: "Flood", DR: "Drought", WF: "Wildfire", EQ: "Earthquake", VO: "Volcano", TS: "Tsunami" };
 const ALERT_COLOR: Record<string, string> = { red: "--div-neg-3", orange: "--series-6", green: "--div-pos-2" };
 
@@ -317,13 +319,14 @@ function Policy() {
 function WeatherTab() {
   const [ids, setIds] = useState<string[]>(["NZL", "AUS", "GBR", "USA"]);
   const [adding, setAdding] = useState("");
+  const nameOf = useEntityNames();
   return (
     <Guarded>
       <div className="chips-row small">
-        {ids.map((id) => <span key={id} className="chip">{id} <button className="x" aria-label={`Remove ${id}`} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></span>)}
+        {ids.map((id) => <span key={id} className="chip">{nameOf(id)} <button className="x" aria-label={`Remove ${nameOf(id)}`} onClick={() => setIds(ids.filter((x) => x !== id))}>×</button></span>)}
         {ids.length < 4 && <CountryChoice label="Add" value={adding} onChange={(c) => { if (!ids.includes(c)) setIds([...ids, c]); setAdding(""); }} />}
       </div>
-      {ids.length > 0 && <WeatherCard entities={ids} title="Weather by month" />}
+      {ids.length > 0 && <WeatherCard entities={ids} title="Side by side" />}
       {ids.length === 1 && <p className="caption">Add countries to compare them.</p>}
       {ids.map((id) => <WeatherCard key={id} entities={[id]} compact />)}
     </Guarded>
@@ -334,10 +337,7 @@ function ClimatePage() {
   const router = useRouter();
   const params = useSearchParams();
   const s = useSettings();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "overview");
-  // The menu's direct links change only the address, so follow it.
-  const urlTab = params.get("tab");
-  useEffect(() => { if (urlTab && viewIds(CLIMATE_VIEWS).includes(urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab, setTab] = useView<Tab>(CLIMATE_VIEWS);
   const [country, setCountry] = useState(params.get("country") ?? "NZL");
   const [o, setO] = useState<ClimateOverview | null>(null);
   const [h, setH] = useState<ClimateHeadlines | null>(null);
@@ -346,14 +346,13 @@ function ClimatePage() {
   const keys = s.discover_key_countries || "NZL,AUS,GBR,USA";
   const [more, setMore] = useClimateExtra();
   useEffect(() => { api.climateHeadlines(keys, more.join(",")).then(setH).catch(() => setH(null)); }, [keys, more]);
-  const withCountry = (t: Tab) => t === "country" || t === "zones" || t === "nature";
-  const go = (t: Tab) => { setTab(t); router.replace(`/climate?tab=${t}${withCountry(t) ? `&country=${country}` : ""}`, { scroll: false }); };
+  const go = (t: Tab) => { setTab(t); router.push(`/climate?tab=${t}${t === "zones" || t === "nature" ? `&country=${country}` : ""}`, { scroll: false }); };
   const pick = (c: string) => { setCountry(c); router.replace(`/climate?tab=${tab}&country=${c}`, { scroll: false }); };
   if (error) return <p className="error">{error}</p>;
   if (!o) return <p className="muted">Loading…</p>;
   return (
     <Grid className="sector-page">
-      <div className="title-row"><h1>Climate</h1> <Help note="climate" /></div>
+      <div className="title-row"><h1>Climate</h1> <Help note="climate" /><OneCountry about="climate" section="climate" card="climate" /></div>
       <ClimateStrip h={h} onGo={(v) => go(v as Tab)} />
       <SideTabs page={CLIMATE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)}>
       {tab === "overview" ? <ClimateOverviewTab h={h} onGo={(v) => go(v as Tab)} more={more} onMore={setMore} />
@@ -362,12 +361,7 @@ function ClimatePage() {
         : tab === "weather" ? <WeatherTab />
         : tab === "skill" ? <ForecastSkill />
         : tab === "ice" ? <IceLows o={o} /> : tab === "oceans" ? <Oceans o={o} />
-        : tab === "zones" ? <ZonesTab country={country} onCountry={pick} /> : tab === "nature" ? <NatureTab country={country} onCountry={pick} /> : (
-        <>
-          <div className="chips-row small"><CountryChoice value={country} onChange={pick} /></div>
-          <ClimateCard entity={country} name={country} />
-        </>
-      )}
+        : tab === "zones" ? <ZonesTab country={country} onCountry={pick} /> : <NatureTab country={country} onCountry={pick} />}
       </SideTabs>
     </Grid>
   );

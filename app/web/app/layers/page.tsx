@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Grid from "@/components/Grid";
 import { fmt, layerApi, layerName, showOnMapHref, type LayerOverview } from "@/lib/layerDetails";
-import { useTabName } from "@/lib/tabname";
 import { LAYER_GROUPS, MAP_LAYERS } from "@/lib/workspace";
 
 // Every map layer whose items can be counted, grouped as in the map's Layers list, each with
@@ -12,7 +11,6 @@ import { LAYER_GROUPS, MAP_LAYERS } from "@/lib/workspace";
 export default function LayersIndex() {
   const [list, setList] = useState<LayerOverview[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  useTabName("Map layers in detail");
   useEffect(() => { layerApi.list().then(setList).catch((e) => setErr(String(e.message || e))); }, []);
   if (err) return <p className="error">{err}</p>;
   if (!list) return <p className="muted">Loading…</p>;

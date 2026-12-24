@@ -47,7 +47,7 @@ function Ahead({ entity, name }: { entity: string; name: string }) {
         })}</tbody>
       </table>
       <p className="caption">Chances from the app&apos;s own models, each graded on its past calls. Pushes are against the average country with the same model.
-        {" "}<Link href="/outlook?tab=trouble">Every country on Outlook &gt; Trouble ahead</Link>.</p>
+        {" "}<Link href="/outlook?tab=trouble">Every country on Forecasts &gt; Trouble ahead</Link>.</p>
     </div>
   );
 }

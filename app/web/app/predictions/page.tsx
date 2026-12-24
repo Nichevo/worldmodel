@@ -1,11 +1,10 @@
 "use client";
 
-import Grid from "@/components/Grid";
 import { FIGURE_OPS, PLACE_CHECKS } from "@/components/whatsnew/Dialogs";
 import AiTab from "@/components/calls/AiTab";
 import YouVs from "@/components/calls/YouVs";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
@@ -27,7 +26,8 @@ import {
   type Watch, WHO_TEXT,
 } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
-import ForecastHub from "@/components/ForecastHub";
+import { FORECAST_VIEWS, viewLabel } from "@/lib/views";
+import ForecastFrame from "@/components/ForecastFrame";
 import ResearchNote from "@/components/ResearchNote";
 
 // Predictions: every call in one place. Coming up (open calls by when they are due, on one card with a
@@ -36,11 +36,6 @@ import ResearchNote from "@/components/ResearchNote";
 // often things have happened before, and the watchlist.
 
 type Tab = "coming" | "disagree" | "back" | "record" | "ai" | "health" | "log" | "base" | "watchlist";
-const TABS: [Tab, string][] = [["coming", "Coming up"], ["disagree", "Where they disagree"], ["back", "Look back"], ["record", "Track record"],
-  ["ai", "AI forecaster"], ["health", "Forecast health"], ["log", "Your log"], ["base", "Base rates"], ["watchlist", "Watchlist"]];
-// Coming up, Look back and Track record are on the Forecasts strip at the top, so the row under the title
-// shows only the rest instead of repeating them.
-const IN_HUB: Tab[] = ["coming", "back", "record"];
 const INTRO: Record<Tab, string> = {
   coming: "Every prediction still open: the app's own forecasts, your log and crowd sites' chances on your key countries, sorted into when they are due. Each card shows the call against the usual, and a grade earned from its record.",
   disagree: "Questions several voices answer (the app, the IMF, OECD and World Bank, ViEWS, the New York Fed), where they sit furthest apart, each with the team's one best guess.",
@@ -54,28 +49,20 @@ const INTRO: Record<Tab, string> = {
 };
 
 function PredictionsView() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const asked = params.get("tab");
-  // The tab comes from the address only, so the Forecasts strip above, the menu and links elsewhere all
+  const asked = useSearchParams().get("tab");
+  // The tab comes from the address only, so the list beside it, the menu and links elsewhere all
   // switch it (a copy kept in state stayed on the first tab when the address changed).
-  const tab: Tab = asked === "scorecard" ? "record" : TABS.some((t) => t[0] === asked) ? (asked as Tab) : "coming";
-  const go = (t: Tab) => router.push(`/predictions?tab=${t}`, { scroll: false });
-  const more = TABS.filter(([t]) => !IN_HUB.includes(t));
-  useEffect(() => { logHistory({ kind: "page", title: "Predictions", url: "/predictions", detail: "page" }); }, []);
+  const tab: Tab = asked === "scorecard" ? "record" : asked && asked in INTRO ? (asked as Tab) : "coming";
+  const name = `Forecasts: ${viewLabel(FORECAST_VIEWS, tab)}`;
+  useEffect(() => { logHistory({ kind: "page", title: name, url: `/predictions?tab=${tab}`, detail: "page" }); }, [name, tab]);
   return (
-    <Grid className="sector-page">
-      <ForecastHub />
-      <div className="title-row"><h1>Predictions</h1>
-        <AskButton title={`Predictions: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
-          const l = await pred.list();
-          return [{ key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] },
-            { key: "data", kind: "data", label: "Your predictions", text: l.items.slice(0, 60).map((p) =>
-              `${p.question} | ${p.who} | ${callText(p)} | due ${p.due} | ${p.state}${p.outcome ? ` | outcome ${outcomeText(p)}` : ""}`).join("\n") }];
-        }} />
-        <span className="spacer" /><Link href="/crowd" className="small">Crowd forecasts</Link></div>
-      <div className="seg small" role="tablist" aria-label="More on predictions">{more.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
+    <ForecastFrame tab={tab} intro={INTRO[tab]} ask={
+      <AskButton title={name} parts={async () => {
+        const l = await pred.list();
+        return [{ key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] },
+          { key: "data", kind: "data", label: "Your predictions", text: l.items.slice(0, 60).map((p) =>
+            `${p.question} | ${p.who} | ${callText(p)} | due ${p.due} | ${p.state}${p.outcome ? ` | outcome ${outcomeText(p)}` : ""}`).join("\n") }];
+      }} />}>
       {tab === "coming" && <ComingUp />}
       {tab === "disagree" && <Disagree />}
       {tab === "back" && <LookBack />}
@@ -85,7 +72,7 @@ function PredictionsView() {
       {tab === "log" && <LogTab />}
       {tab === "base" && <BaseTab />}
       {tab === "watchlist" && <WatchTab />}
-    </Grid>
+    </ForecastFrame>
   );
 }
 
