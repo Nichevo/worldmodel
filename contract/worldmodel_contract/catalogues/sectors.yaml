@@ -1441,9 +1441,9 @@ sectors:
     name: Tourism
     group: services
     feeds: Hotels, airlines, restaurants, tours and shops; before 2020 tourism was New Zealand's biggest export earner, ahead of dairy.
-    sources: World Bank (UN Tourism arrivals and IMF receipts).
+    sources: UN Tourism through Our World in Data (arrivals); World Bank (IMF receipts).
     stages:
-      - {id: tourists, name: "International visitors arriving", production: {indicator: tourist_arrivals}, unit: visitors}
+      - {id: tourists, name: "International visitors arriving", production: {indicator: tourist_arrivals_un}, unit: visitors}
       - {id: tourism_spending, name: "What international visitors spend", production: {indicator: tourism_receipts_usd}, unit: US$}
     companies:
       - {name: Marriott International, country: USA, step: tourists, note: "The biggest hotel company"}

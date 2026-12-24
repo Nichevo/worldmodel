@@ -29,8 +29,9 @@ export function follow(find: () => Element | null, { smooth = false, found, miss
 type Navigation = { addEventListener(t: string, f: () => void): void; removeEventListener(t: string, f: () => void): void };
 const nav = () => (window as unknown as { navigation?: Navigation }).navigation;
 const subscribe = (f: () => void) => {
+  const soon = () => queueMicrotask(f); // the address can change while React is drawing, which cannot take an update then
   window.addEventListener("hashchange", f);
-  nav()?.addEventListener("currententrychange", f);
-  return () => { window.removeEventListener("hashchange", f); nav()?.removeEventListener("currententrychange", f); };
+  nav()?.addEventListener("currententrychange", soon);
+  return () => { window.removeEventListener("hashchange", f); nav()?.removeEventListener("currententrychange", soon); };
 };
 export const useHash = () => useSyncExternalStore(subscribe, () => decodeURIComponent(window.location.hash.slice(1)), () => "");

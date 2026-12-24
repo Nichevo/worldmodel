@@ -61,7 +61,7 @@ tours:
     name: A first look round the app
     stops:
       - {path: "/", text: "The world map colours every country by one figure. Pick the figure at the top, drag the year, and open Layers for things like power plants, ports or the front line."}
-      - {path: "/entity/NZL", target: "#charts", text: "Each country has a page: headline figures and charts first, then a tab for each subject. Choose charts and cards hides what you don't need."}
+      - {path: "/entity/NZL", target: ".side-tabs-list", text: "Each country has a page: the key figures, a map, the news and what changed first, and each subject in this list. Choose charts and cards, in any of them, hides what you don't need."}
       - {path: "/compare", text: "Compare puts countries side by side on any figures, with their fixed colours (NZ black, Australia gold, UK red, US blue)."}
       - {path: "/discover", text: "Discover lists finds in the data: records, turning points and countries moving opposite ways."}
       - {path: "/briefing", text: "The Briefing gathers what is new since the last refresh: data, events, news and crowd forecasts."}

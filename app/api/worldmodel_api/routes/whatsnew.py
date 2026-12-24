@@ -47,6 +47,20 @@ def _records(scope: str) -> list[dict]:
     return whatsnew.records_seen(found, scope)
 
 
+_of: dict[tuple, list[dict]] = {}
+
+
+def _records_of(entity: str) -> list[dict]:
+    """One place's records, for its page. When each was first seen is left out: looking at a country marks nothing as seen."""
+    key = (str(local.home()), _build_id(), date.today().isoformat(), entity)
+    if key not in _of:
+        got = whatsnew.records(rows, [entity])
+        for old in [k for k in _of if k[:3] != key[:3]] or (list(_of)[:1] if len(_of) >= 60 else []):
+            _of.pop(old, None)
+        _of[key] = got
+    return _of[key]
+
+
 def _with_meta(rs: list[dict]) -> list[dict]:
     inds = sorted({r["indicator_id"] for r in rs})
     meta = {m["indicator_id"]: m for m in rows("""SELECT indicator_id, name, unit, decimals, domain AS topic FROM indicators
@@ -59,12 +73,13 @@ def _with_meta(rs: list[dict]) -> list[dict]:
 
 @api.get("/records")
 def records_board(scope: str = Query("key", pattern="^(key|all)$"),
+                  entity: str | None = Query(None, max_length=60, description="One country's or group's records alone, whatever the scope"),
                   kind: str | None = Query(None, pattern="^(high|low|high10|low10)$"),
                   topic: str | None = None, freq: str | None = Query(None, pattern="^[ADBWMQ]$"),
                   limit: int = Query(300, ge=1, le=2000)):
     """Records: series whose latest figure is the highest or lowest ever (ten years or more before it) or in ten
     years, newest first. scope key = your key countries and the world; all = every country and group."""
-    rs = _records(scope)
+    rs = _records_of(entity) if entity else _records(scope)
     if kind:
         rs = [r for r in rs if r["kind"] == kind]
     if freq:
@@ -72,7 +87,7 @@ def records_board(scope: str = Query("key", pattern="^(key|all)$"),
     out = whatsnew.fold_same(_with_meta(rs[:max(limit, 2000)]))
     if topic:
         out = [r for r in out if r.get("topic") == topic]
-    return {"scope": scope, "keys": _keys(), "count": len(out), "items": out[:limit],
+    return {"scope": scope if not entity else "entity", "keys": _keys(), "count": len(out), "items": out[:limit],
             "topics": sorted({r["topic"] for r in out if r.get("topic")}), "kinds": whatsnew.RECORD_NAMES}
 
 

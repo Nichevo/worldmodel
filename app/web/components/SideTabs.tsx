@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Guarded } from "@/components/Grid";
 import { openView } from "@/lib/tab";
 import { useTabName } from "@/lib/tabname";
@@ -17,18 +17,21 @@ type Props = {
   onPick?: (id: string) => void; // for a page that keeps more than the view in its address (a country, a port); else each name simply opens its own address
   intro?: ReactNode; // what the open view shows, under its name; left out, the line lib/views.ts has for it
   badges?: Record<string, number>; // a small number beside a view (Satellite: new finds this week)
+  sub?: { label: string; href: string }[]; // the open view's own parts, listed under its name
+  foot?: ReactNode; // more links beneath the list
+  bare?: boolean; // the page shows its own headings, and names the browser tab itself
   children: ReactNode;
 };
 
 const KEY = (k: string) => `worldmodel-sidetabs-hidden-${k}`;
 
-export default function SideTabs({ page, tab, onPick, intro, badges, children }: Props) {
+export default function SideTabs({ page, tab, onPick, intro, badges, sub, foot, bare, children }: Props) {
   const path = usePathname();
   const [hidden, setHidden] = useState(false);
   useEffect(() => { try { setHidden(localStorage.getItem(KEY(page.key)) === "1"); } catch { /* private window */ } }, [page.key]);
   const fold = (h: boolean) => { setHidden(h); try { localStorage.setItem(KEY(page.key), h ? "1" : "0"); } catch { /* private window */ } };
   const here = page.groups.flatMap((x) => x.views).find((v) => v.id === tab);
-  useTabName(here?.label);
+  useTabName(bare ? null : here?.label);
 
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -49,24 +52,26 @@ export default function SideTabs({ page, tab, onPick, intro, badges, children }:
           {page.groups.map((x, i) => (
             <div key={x.label || i} className="side-tabs-group" role="group" aria-label={x.label || page.title}>
               {x.label && <div className="side-tabs-head">{x.label}</div>}
-              {x.views.map((v) => (
-                <Link key={v.id} href={viewHref(page, v.id)} prefetch={(v.at ?? page.href) === path ? false : null} className={v.id === tab ? "on" : ""} aria-current={v.id === tab ? "page" : undefined} title={v.hint} onClick={(e) => pick(e, v)}>
+              {x.views.map((v) => (<Fragment key={v.id}>
+                <Link href={viewHref(page, v.id)} prefetch={(v.at ?? page.href) === path ? false : null} className={v.id === tab ? "on" : ""} aria-current={v.id === tab ? "page" : undefined} title={v.hint} onClick={(e) => pick(e, v)}>
                   {v.label}{badges?.[v.id] ? <span className="badge" title={`${badges[v.id]} new`}>{badges[v.id]}</span> : null}
                 </Link>
-              ))}
+                {v.id === tab && !!sub?.length && <div className="side-tabs-sub">{sub.map((l) => <Link key={l.href} href={l.href}>{l.label}</Link>)}</div>}
+              </Fragment>))}
             </div>
           ))}
+          {foot}
           <button className="link-btn side-tabs-fold small" onClick={() => fold(true)} title="Fold the list away to give the page the whole width">Hide list</button>
         </nav>
       )}
       <div className="side-tabs-main grid">
-        <div className="side-tabs-top">
+        {(!bare || hidden) && <div className="side-tabs-top">
           <div>
             {hidden && <button className="small" onClick={() => fold(false)} title={`Show the list of ${page.title} views`}>Show list</button>}
-            {here && <h2>{here.label}</h2>}
+            {here && !bare && <h2>{here.label}</h2>}
           </div>
-          {(intro ?? here?.hint) && <p className="ink-2">{intro ?? here?.hint}</p>}
-        </div>
+          {!bare && (intro ?? here?.hint) && <p className="ink-2">{intro ?? here?.hint}</p>}
+        </div>}
         <Guarded>{children}</Guarded>
       </div>
     </div>

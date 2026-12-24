@@ -100,7 +100,7 @@ groups:
       - {id: ext_debt, label: External debt (% of GNI), use: [external_debt_gni], change: pt, good: down}
       - {id: remittances, label: Remittances received (% of GDP), use: [remittances_received_gdp], change: pt}
       - {id: oil_output, label: Crude oil production (thousand barrels a day), use: [jodi_crude_production, oil_production], change: pct}
-      - {id: tourists, label: Tourist arrivals, use: [tourist_arrivals], change: pct}
+      - {id: tourists, label: Tourist arrivals, use: [tourist_arrivals_un, unt_arrivals, tourist_arrivals], change: pct}
   - name: Currency
     figures:
       - {id: fx, label: Local currency per US dollar, use: [m_fx_usd, bis_usd_exchange_rate], change: pct, key: true}

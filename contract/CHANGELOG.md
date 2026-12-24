@@ -3,6 +3,14 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, third catalogue addition (2026-12-24, no schema change)
+
+- New indicator `tourist_arrivals_un` (UN Tourism through Our World in Data, `owid_grapher` fetch_version 9): overnight
+  visitors to 2024, where the World Bank's series stops earlier. Both are kept, each with its source.
+- API: `/records?entity=<id>` gives one country's latest-year records. It marks nothing as seen.
+- New settings: `briefing_blocks_hidden` and `briefing_lines` (which blocks the Briefing shows, and how many lines each),
+  `profile_chart_size` (`small` or `full`: the charts in a country page's sections).
+
 ## 1.26.0, second catalogue addition (2026-12-24, no schema change)
 
 - `sp_lithium_raw` counts lithium in both sources: World Mining Data's lithium oxide is multiplied by 0.4645 (`wmd_times`

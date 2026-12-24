@@ -160,6 +160,9 @@ CHARTS = (
      "anxiety_share", "health"),
     ("homicide-rate", "IHME Global Burden of Disease: deaths from interpersonal violence per 100,000 people, all ages",
      "homicide_death_rate_gbd", "conflict"),
+    # tourism: the World Bank's copy of the same count stops in 2020
+    ("international-tourist-arrivals", "UN Tourism: trips by visitors who arrive from abroad and stay at least one night, "
+     "each trip counted, since 1995", "tourist_arrivals_un", "tourism"),
 )
 CHART = {c[0]: c for c in CHARTS}
 # Charts with several columns where only some are wanted, under ids of their own: column -> (indicator id, name).
@@ -312,7 +315,7 @@ class OWIDGrapher(_OWID):
     source_id = "owid_grapher"
     fetch_every_days = 14  # checked at most this often; the site answering "not changed" also skips the download
     stage_version = 10  # 10: chosen columns of some charts under their own ids (PICK); 9: the Scorecard charts (GHE causes of death, happiness); 8: columns cut to the same id named by title; 7: causes of death; 2: long column names no longer cut to the same indicator id; 3: charts' own ids and domains; 4: pollution and nature charts; 5: democracy; 6: nuclear warheads
-    fetch_version = 8  # 8: the cycle stories' charts (smoking, opioids, solar prices, depression, anxiety, homicide); 7: deaths linked to obesity; 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
+    fetch_version = 9  # 9: UN Tourism's arrivals; 8: the cycle stories' charts (smoking, opioids, solar prices, depression, anxiety, homicide); 7: deaths linked to obesity; 6: the Scorecard charts; 5: causes of death; 2: pollution and nature charts added (fetched at the next refresh); 3: democracy charts; 4: nuclear warheads
     pause_seconds = 1.0
 
     def download(self, raw_dir: Path, release: str) -> str:
@@ -393,7 +396,7 @@ def column_id(column: str) -> str:
 def _chart_indicator(slug: str, col: str, ind: str, meta: dict, about: str, domain: str) -> dict:
     unit = (meta.get("unit") or meta.get("shortUnit") or "").strip()
     name = (meta.get("titleShort") or meta.get("titleLong") or col.replace("_", " ")).strip()
-    counts = unit.lower() in ("deaths", "conflicts", "people", "events") or unit.lower().startswith("deaths ")
+    counts = unit.lower() in ("deaths", "conflicts", "people", "events", "arrivals") or unit.lower().startswith("deaths ")
     return {
         "id": ind, "name": name,
         "description": (meta.get("descriptionShort") or meta.get("description") or about or name).strip()[:1200],

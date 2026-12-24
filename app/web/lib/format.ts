@@ -28,6 +28,13 @@ export function formatValue(value: number | null | undefined, unit: string, deci
   return unit === "percent" ? `${n}%` : signed(dollars, n);
 }
 
+// A figure with what must stand beside it: 5.1% for a unit like "% of GDP", $2.92 for cents a litre.
+export function valueText(value: number, unit: string, decimals = 1): string {
+  if (unit === "NZ cents a litre") return `$${(value / 100).toFixed(2)}`;
+  const text = formatValue(value, unit, decimals);
+  return unit.startsWith("%") && !text.endsWith("%") ? `${text}%` : text;
+}
+
 // Credit ratings are stored as a score, AAA = 22 down to D = 1 (same scale for all three agencies,
 // Moody's Aaa/Baa1 shown in S&P letters).
 const RATING_LETTERS = ["D", "C", "CC", "CCC-", "CCC", "CCC+", "B-", "B", "B+", "BB-", "BB", "BB+", "BBB-", "BBB", "BBB+",

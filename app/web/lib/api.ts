@@ -755,7 +755,8 @@ export type Settings = {
   marketmonitor_file: boolean; // var/out/marketmonitor.json written after each new build, for other apps
   prebuilt_keep: boolean; // slow answers that only change with a build kept on disk, read back after a restart
   prebuilt_stale: boolean; // while a new build's copy is made, show the last one marked as the past copy
-  profile_tab: "overview" | "everything"; // the tab a country page opens on
+  profile_tab: "overview" | "everything"; // the part a country page opens on
+  profile_chart_size: "small" | "full"; // a country page's charts: small ones that open large, or all at full size
   timeline_view: "strip" | "list"; // a country's Timeline: lanes on one line of years, or a list
   money_unit: "usd" | "nzd" | "ppp"; // money figures as stored (US$), in NZ$ or in fair-price (PPP) dollars
   money_per_person: boolean; // money totals divided by population
@@ -915,6 +916,8 @@ export type Settings = {
   highlight_menu: boolean; // selecting text shows Ask AI / Save highlight
   start_page: "briefing_after_refresh" | "briefing" | "map" | "board"; // what the app opens on
   briefing_days: number; // the Briefing's Happening lane looks back this far
+  briefing_blocks_hidden: string; // Briefing blocks left off its front page
+  briefing_lines: number; // lines in each block there
   briefing_since_visit: boolean; // the Briefing opens on Since last visit
   on_this_day: boolean; // the Briefing's On this day card
   map_hexagons: "auto" | "on" | "off"; // crowded dot layers as hexagon counts
@@ -2057,6 +2060,7 @@ export type BriefCard = {
   kind: BriefKind; key: string; title: string; detail: string; date: string | null; entities: string[]; source: string;
   url: string | null; href: string | null; tone: Tone; group: string | null;
   rating?: string | number; word?: string; confirmed?: boolean; n_outlets?: number; new?: boolean;
+  chance?: number; change?: number; // a crowd question: its chance now, and the move
   find_kind?: string; chart?: Find["chart"]; // Discover finds: their kind and small chart
 };
 export type Briefing = {
