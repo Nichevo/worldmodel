@@ -273,7 +273,8 @@ class Wikidata(Connector):
     fetch_every_days = FETCH_EVERY_DAYS
     # 2: hand-checked leaders for NZ, Australia, the UK and the US (leaders_curated)
     # 3: a toll shared by several countries is not put on each of them, and no item numbers as names
-    stage_version = 3
+    # 4: a wildfire dated with a two-digit year is put in this century
+    stage_version = 4
     fetch_version = 6  # 6: air, sea and rail accidents, most visited places; 2: elections, leaders, sporting events and disasters as well as the facts; 3: leaders' parties; 4: every holder of the office; 5: summits, court cases, Security Council resolutions, Antarctic stations
 
     def default_release(self, fetched_at: datetime) -> str:
@@ -563,6 +564,8 @@ def disaster_events(bindings: list[dict]) -> list[tuple]:
         if not start or not iso3:
             continue
         kind, sub = DISASTER_TYPES.get(_val(b, "typeName") or "", ("disaster", None))
+        if sub == "wildfire" and start.year < 100:  # typed with two digits: the Millberry Fire of 2020 as year 20
+            start, end = start.replace(year=2000 + start.year), end and end.replace(year=2000 + end.year % 100)
         deaths, damage = _num(_val(b, "deaths")), _num(_val(b, "damage"))
         have = out.get((iso3, q))
         if have:  # several values for deaths or damage: keep the largest

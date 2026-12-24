@@ -123,10 +123,8 @@ function StressPage() {
           { key: "description", kind: "description", label: "What this page shows", text: `A 0-10 score per country from ${d.parts.length} parts in ${d.groups.length} groups (${d.groups.map((g) => g.name.toLowerCase()).join(", ")}); points = part score × weight ÷ ${d.total_weight}.` },
           { key: "data", kind: "data", label: "Top 40", text: d.countries.slice(0, 40).map((r) => `${r.name} ${r.score} (${d.groups.map((g) => `${g.name.toLowerCase()} ${(r.groups[g.id] ?? 0).toFixed(1)}`).join(", ")})${r.together ? `; jumping: ${r.jumping.join(", ")}` : ""}`).join("\n") }]} />}
       </div>
-      <p className="muted" style={{ maxWidth: "80ch", marginTop: 0 }}>A 0 to 10 score for each country from {d ? d.parts.length : "up to 20"} things this app already gathers, in five groups: violence,
-        unrest and politics, food and money, weather and nature, people and attention. Click any country to see its score built up part by part, with each
-        figure&apos;s source and date. Click any column heading to sort. <b>Jumping together</b> marks countries where {d?.together ?? 3} or more parts got clearly worse this week.
-        What is happening now, not a forecast: chances of what comes next are on <Link href="/outlook?tab=trouble">Forecasts &gt; Trouble ahead</Link>.
+      <p className="ink-2" style={{ marginTop: 0 }}>Every country scored from 0 to 10 on {d ? d.parts.length : "up to 20"} things the app already gathers. Press a country for its parts, each with its source and date.
+        It shows what is happening now; for what may come next, see <Link href="/outlook?tab=trouble">Forecasts &gt; Trouble ahead</Link>.
         {" "}<Link href={mapLayersHref("Å")}>On the map</Link> <ResearchNote at="page.stress.main" /></p>
       <div style={{ margin: "6px 0 10px" }}><Tabs page={STRESS_VIEWS} tab={view} /></div>
       {err && !d && <p>Could not read the scores ({err}). Just after a new build they can take a few minutes to work out;

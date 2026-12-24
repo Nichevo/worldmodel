@@ -39,6 +39,18 @@ def test_matched_skips_figurative_and_sport_uses():
     assert briefing.matched("Earthquake stops test match", ws, url="https://x.com/sport/1") == ["earthquake"]
 
 
+def test_borrowed_words_and_background_are_not_events():
+    ws = ["massacre", "tsunami", "outbreak", "ceasefire", "eruption", "flood"]
+    assert briefing.matched("England crushes Australia to level T20 series in Gold Coast massacre", ws) == []
+    assert briefing.matched("Minister accuses government over 'tsunami of cyber-attacks'", ws) == []
+    assert briefing.matched("Airline flies again 35 years after outbreak of civil war", ws) == []
+    assert briefing.matched("Outbreak of measles in Suva", ws) == ["outbreak"]
+    assert briefing.matched("Tsunami hits Tonga after eruption of volcano", ws) == ["tsunami", "eruption"]
+    story = {**_news("g", "2026-11-05", "Drone hits school in Kyiv", ["UKR"], "BBC World"), "detail": "It comes days before a ceasefire."}
+    assert briefing.watch_hits([story], ws, "2026-11-01") == []
+    assert [h["word"] for h in briefing.watch_hits([story], ws, "2026-11-01", headline_only=False)] == ["ceasefire"]
+
+
 def test_watch_hits_merge_outlets_place_and_confirm():
     items = [
         _news("a", "2026-11-05", "Coup in Niamey as soldiers seize power", ["NER"], "BBC World", 0.5),

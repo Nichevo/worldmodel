@@ -143,6 +143,18 @@ def test_usgs_production_reserves_and_units(con):
     assert to_tonnes("thousand metric dry tons") == 1000 and to_tonnes("kilograms") == 0.001
 
 
+def test_the_mining_tables_spelling_of_dr_congo_is_known():
+    from worldmodel_data.connectors.sectors import wmd_sheet
+    from worldmodel_data.connectors.tabular import Rows
+    rows, found = Rows(), set()
+    wmd_sheet([["Country", "unit", 2023, 2024], ["Congo, D.R.", "metr. t", 175000, 220000], ["Congo, Rep.", "metr. t", 2000, 2100],
+               ["Indonesia", "metr. t", 19000, 30920]], ["cobalt_ore"], rows, found)
+    assert {r[1]: r[5] for r in rows.rows if r[3].year == 2024} == {"COD": 220000, "COG": 2100, "IDN": 30920}
+    lithium = Rows()  # given as lithium oxide there, counted as lithium here, as USGS does
+    wmd_sheet([["Country", "unit", 2022, 2023], ["Australia", "metr. t", None, 197600]], ["lithium_raw"], lithium, set())
+    assert [round(r[5]) for r in lithium.rows] == [91785]
+
+
 def test_world_mining_data(con):
     assert value(con, "AUS", "sp_bauxite", "2019-01-01", source="wmd") == 105_000_000
     assert value(con, "NZL", "sp_gold", "2023-01-01", source="wmd") == 10_100

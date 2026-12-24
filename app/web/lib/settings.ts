@@ -577,6 +577,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map_layer_opacity: {},
   news_watch_words: "assassination,assassinated,coup,protest,protests,riot,riots,uprising,martial law,state of emergency,ceasefire,invasion,airstrike,air strike,massacre,hostage,blockade,sanctions,default,impeachment,resigns,tsunami,eruption,famine,outbreak",
   news_watch_outlets: 1,
+  news_watch_headline: true,
   news_previews: true,
   newsdesk_on: true,
   newsdesk_url: "http://127.0.0.1:8020",

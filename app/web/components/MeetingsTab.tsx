@@ -4,6 +4,8 @@
 // Watch encounters and loitering) round New Zealand, your places and the busiest ship-to-ship
 // transfer spots; and hours of fishing in a country's sea zone by the boats' flags.
 
+import CountryChoice from "@/components/CountryChoice";
+import EntityName from "@/components/EntityName";
 import Link from "next/link";
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -113,7 +115,6 @@ export default function MeetingsTab({ start }: { start?: { lon: number; lat: num
 
 function FishingCard() {
   const [country, setCountry] = useState("NZL");
-  const [typed, setTyped] = useState("NZL");
   const [d, setD] = useState<FishingAnswer | null>(null);
   useEffect(() => {
     let live = true;
@@ -125,21 +126,20 @@ function FishingCard() {
   return (
     <div className="card">
       <h3 style={{ marginTop: 0 }}>Fishing in a country&apos;s sea zone, by the boats&apos; flags</h3>
-      <form className="chips-row small" onSubmit={(e) => { e.preventDefault(); if (/^[A-Za-z]{3}$/.test(typed)) setCountry(typed.toUpperCase()); }}>
-        <label>Country (3 letters) <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={3} style={{ width: 60 }} aria-label="Country code" /></label>
-        <button type="submit">Show</button>
+      <div className="chips-row small">
+        <CountryChoice value={country} onChange={setCountry} />
         {d?.zones?.length ? <span className="muted">{d.zones.map((z) => z.name).join(", ")}</span> : null}
-      </form>
+      </div>
       {!d && <p className="small muted">Asking Global Fishing Watch…</p>}
       {d?.error && <p className="small warn-text">{d.error}</p>}
       {d && !d.error && d.flags && (
         <Grid style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
           <div>
             <p className="small"><b>{(d.total_hours ?? 0).toLocaleString()}</b> hours of apparent fishing in the last 12 months
-              {d.own_share != null && <>; <b>{d.own_share}%</b> by {d.country}&apos;s own boats</>}.</p>
+              {d.own_share != null && <>; <b>{d.own_share}%</b> by its own boats</>}.</p>
             <table className="summary-table small"><thead><tr><th>Flag</th><th>Hours</th><th>Share</th></tr></thead>
               <tbody>{d.flags.slice(0, 15).map((f) => (
-                <tr key={f.flag}><td>{f.flag === d.country ? <b>{f.flag}</b> : f.flag}</td><td>{f.hours.toLocaleString()}</td>
+                <tr key={f.flag}><td>{f.flag === d.country ? <b><EntityName id={f.flag} /></b> : <EntityName id={f.flag} />}</td><td>{f.hours.toLocaleString()}</td>
                   <td><span style={{ display: "inline-block", width: `${Math.max(1, (f.share ?? 0) * 1.2)}px`, height: 8, background: "var(--accent, #1c7ed6)", marginRight: 6 }} />{f.share}%</td></tr>))}
               </tbody></table>
           </div>

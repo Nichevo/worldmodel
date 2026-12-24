@@ -31,7 +31,7 @@ def countries(q: Rows, most: int = 25) -> dict:
     The world figure is the sum of the countries: the World and bloc totals the app works out are left out."""
     if not _have(q, "series"):
         return {"year": None, "rows": []}
-    got = q("""SELECT s.entity_id, any_value(e.name) AS name, year(s.period_start) AS year, s.indicator_id, max(s.value) AS value
+    got = q("""SELECT s.entity_id, any_value(coalesce(e.short_name, e.name)) AS name, year(s.period_start) AS year, s.indicator_id, max(s.value) AS value
                FROM series s JOIN entities e USING (entity_id)
                WHERE s.indicator_id IN ('flare_bcm', 'flare_intensity') AND s.source_id = 'wb_gas_flaring' AND e.type = 'country'
                GROUP BY ALL""", [])

@@ -21,6 +21,7 @@ import {
   addChangeProtocol, coverChange, type CoverChange, LEGEND, MAXZOOM, SOURCE_CREDIT, SOURCE_LABEL, tilesOf, YEARS, type YearSource,
 } from "@/lib/landyears";
 import { entityColors } from "@/lib/look";
+import { startMap } from "@/lib/startmap";
 
 const KIND_LABEL: Record<string, string> = { trees: "Trees", crops: "Cropland", grass: "Grassland", shrub: "Shrubs", bare: "Bare or sparse",
   snow: "Snow and ice", built: "Built-up", water: "Water" };
@@ -106,11 +107,12 @@ function YearsMap({ geometry, tiles, maxzoom, colour }: { geometry?: GeoJSON.Geo
   useEffect(() => {
     if (!el.current) return;
     addChangeProtocol();
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--no-data") } }] },
       center: [174, -41], zoom: 3, maxZoom: 14, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true, attributionControl: false,
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

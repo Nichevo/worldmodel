@@ -22,7 +22,7 @@ groups:
       - {id: gdp_pc, label: GDP per person (PPP), use: [gdp_ppp_per_capita], change: pct, good: up}
       - {id: gfcf, label: Investment on a year ago, use: [m_gfcf_yoy], change: pt, good: up}
       - {id: hh_cons, label: Household spending on a year ago, use: [m_hh_consumption_yoy], change: pt, good: up}
-      - {id: inventories, label: Changes in inventories, use: [m_inventories], change: pct}
+      - {id: inventories, label: Changes in inventories, use: [m_inventories], change: pt}
   - name: Output by industry
     figures:
       - {id: va_agri, label: Farming and fishing output on a year ago, use: [m_va_agri_yoy], change: pt, good: up}
@@ -44,7 +44,7 @@ groups:
       - {id: underuse, label: Labour underutilisation, use: [m_underutilisation], change: pt, good: down}
       - {id: emp, label: "People in work, on a year ago", use: [m_employment_yoy], change: pt, good: up}
       - {id: employed, label: Employed persons, use: [m_employed], change: pct, good: up}
-      - {id: emp_change, label: Employment change, use: [m_employment_change, us_payrolls_change], change: pct, good: up}
+      - {id: emp_change, label: Employment change, use: [m_employment_change, us_payrolls_change], change: pt, good: up}
       - {id: unemployed, label: Unemployed persons, use: [m_unemployed], change: pct, good: down}
       - {id: emp_rate, label: Employment rate (15-64), use: [m_emp_rate, m_emp_rate_ilo], change: pt, good: up}
       - {id: lfpr, label: Labour force participation, use: [m_participation, m_participation_ilo, labour_participation], change: pt, good: up}
@@ -91,7 +91,7 @@ groups:
       - {id: consumer_credit, label: Consumer credit (US), use: [us_consumer_credit], change: pct}
   - name: Trade
     figures:
-      - {id: tb, label: "Trade balance (goods, a month)", use: [m_trade_balance_usd], change: pct, key: true, good: up}
+      - {id: tb, label: "Trade balance (goods, a month)", use: [m_trade_balance_usd], change: pt, key: true, good: up}
       - {id: exp, label: Exports of goods (a month), use: [m_exports_usd], change: pct, good: up}
       - {id: imp, label: Imports of goods (a month), use: [m_imports_usd], change: pct}
       - {id: ca, label: Current account (% of GDP), use: [current_account_gdp], change: pt, key: true, grid: true, good: up}

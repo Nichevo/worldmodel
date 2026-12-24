@@ -3,6 +3,19 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, second catalogue addition (2026-12-24, no schema change)
+
+- `sp_lithium_raw` counts lithium in both sources: World Mining Data's lithium oxide is multiplied by 0.4645 (`wmd_times`
+  in `sectors.yaml`), so it is no longer under `differ` in `sureness.yaml`. The Sectors pages take iron ore and phosphate
+  rock, which the two sources still count in different ways, from one source only; a stage has a `production_note`.
+- "Congo, D.R.", "D.R. Congo" and "Lao P.D.R." are known names, so World Mining Data's DR Congo rows are read again.
+- `m_reserves_usd` (World Bank GEM) is given in millions of US dollars at the source, and was read as dollars; a World Bank lending rate of 0 is a gap.
+- Wildfires with a two-digit year belong to this century.
+- `economy_now.yaml`: the change in jobs, the trade balance and inventories is given in the figure's own unit (`change: pt`).
+- `discover.merge_alike`: the World line of a merged find comes from one source, not from all of them in turn.
+- New setting `news_watch_headline` (on): a watched word counts in the news only when it is in the headline.
+- API: `/watchlist` items carry a `title` in words for figures and forecasts too.
+
 ## 1.26.0, catalogue addition (2026-12-24, no schema change)
 
 - `traffic_impacts` counts fewer hits (new module `porthits.py`): the app's own events are looked for only at the ports

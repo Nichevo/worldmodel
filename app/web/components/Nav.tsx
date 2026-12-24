@@ -98,7 +98,7 @@ export default function Nav() {
   const here = path + search;
   useEffect(() => {
     // after the page has drawn its heading
-    const t = setTimeout(() => noteRecent(window.location.pathname + window.location.search, pageLabel(window.location.pathname, window.location.search)), 1500);
+    const t = setTimeout(() => document.querySelector("[data-no-page]") || noteRecent(window.location.pathname + window.location.search, pageLabel(window.location.pathname, window.location.search)), 1500);
     return () => clearTimeout(t);
   }, [path]);
   // The number on the Data menu (Settings > todo_badge): by default only To do items that came up since you

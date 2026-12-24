@@ -145,7 +145,7 @@ function Table({ kind, rows, slowMs, look, limit }: { kind: SpeedKind; rows: Spe
             {kind === "layer" && <td className="num nowrap">{secs(r.data_ms)}</td>}
             <td><Trend points={r.trend} slow={slowMs} /></td>
             <td className="small">{r.why}</td>
-            {kind === "api" && <td>{!r.name.includes("{") && !r.name.includes(" ") && <button className="small" onClick={() => look(r.name)}>Look inside</button>}</td>}
+            {kind === "api" && <td>{!r.name.includes("{") && !r.name.includes(" ") && <button className="small" style={{ whiteSpace: "nowrap" }} onClick={() => look(r.name)}>Look inside</button>}</td>}
           </tr>))}</tbody>
       </table></div>
     </>

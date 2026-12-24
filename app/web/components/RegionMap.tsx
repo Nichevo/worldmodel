@@ -13,6 +13,7 @@ import { cssVar } from "@/lib/colors";
 import { formatValue } from "@/lib/format";
 import { short } from "@/lib/sectors";
 import { fitBox, polysOf } from "@/lib/landcompare";
+import { startMap } from "@/lib/startmap";
 
 type Box = [[number, number], [number, number]];
 
@@ -48,11 +49,12 @@ export default function RegionMap({ shapes, values, unit, decimals, selected, on
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [-100, 40], zoom: 2, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true, attributionControl: false,
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

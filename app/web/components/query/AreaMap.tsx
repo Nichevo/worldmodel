@@ -12,6 +12,7 @@ import { countryShapes } from "@/lib/geo";
 import type { Area, Row } from "@/lib/query";
 import { useSettings } from "@/lib/settings";
 import { distanceKm } from "@/lib/distance";
+import { startMap } from "@/lib/startmap";
 
 type Mode = "" | "circle" | "box" | "shape";
 const EARTH_KM = 6371;
@@ -92,12 +93,13 @@ export default function AreaMap({ area, onArea, rows, valueKey, height = 380, dr
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, glyphs: ONLINE_FONTS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [170, -30], zoom: 1.4, minZoom: 0.5, maxZoom: 13, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth" },
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

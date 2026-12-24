@@ -137,6 +137,9 @@ def test_compute_on_the_sample_warehouse(tmp_path, monkeypatch):
     for f in finds:
         assert f["kind"] in d.KINDS and f["category"] in d.CATEGORIES and f["tone"] in d.TONES and 0 <= f["score"] <= 1
         assert f["headline"] and isinstance(f["tags"], list)
+        for line in (f.get("chart") or {}).get("series") or []:  # one figure a year: the World's line once held every source's
+            years = [pt[0] for pt in line["points"]]
+            assert len(years) == len(set(years)), (f["key"], line["name"])
 
 
 def test_the_same_find_in_several_countries_becomes_one():

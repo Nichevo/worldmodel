@@ -549,8 +549,20 @@ def check_watch(rows: Rows, move_points: float = 10) -> list[dict]:
     `points` (else move_points) percentage points in a week, an IMF forecast revised by at least
     the threshold between its last two releases."""
     out = []
+    names: dict[str, str] = {}
+
+    def place(e: str | None) -> str:
+        """A country's or group's name, for what a watch is called."""
+        if e and e not in names:
+            got = _safe(rows, "SELECT short_name FROM entities WHERE entity_id = ?", [e])
+            names[e] = got[0]["short_name"] if got else e
+        return names.get(e or "", "")
+
     for w in watchlist():
         r = {**w, "alert": False, "text": "", "date": None}
+        if w.get("indicator"):
+            got = _safe(rows, "SELECT name FROM indicators WHERE indicator_id = ?", [w["indicator"]])
+            r["title"] = f"{got[0]['name'] if got else w['indicator']}, {place(w.get('entity'))}"
         if w["kind"] == "indicator":
             from worldmodel_api import placewatch
             try:
@@ -566,7 +578,7 @@ def check_watch(rows: Rows, move_points: float = 10) -> list[dict]:
             from worldmodel_api import placewatch
             got = placewatch.check_place(rows, w)
             r.update({k: v for k, v in got.items() if k != "checks"}, results=got["checks"])  # "checks" stays what was asked
-            r["title"] = w.get("name") or (f"{w.get('entity') or ''} + {w['km']} km" if w.get("km") else w.get("entity"))
+            r["title"] = w.get("name") or (f"{place(w.get('entity'))} + {w['km']} km" if w.get("km") else place(w.get("entity")))
         elif w["kind"] == "crowd":
             pts = _safe(rows, """SELECT at_time, chance FROM crowd_points WHERE question_key = ?
                 AND at_time >= now() - INTERVAL 30 DAY ORDER BY at_time""", [w["question_key"]])

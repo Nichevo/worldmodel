@@ -607,7 +607,7 @@ def usgs_rows(table: list[list], rows: Rows, found: set[str]) -> None:
 
 class WorldMiningData(Connector):
     source_id = "wmd"
-    stage_version = 4  # 2: the sectors added in version 4; 3: market concentration; 4: salt and boron
+    stage_version = 5  # 2: the sectors added in version 4; 3: market concentration; 4: salt and boron; 5: "Congo, D.R." is read, lithium oxide counted as lithium
     fetch_every_days = 120
     keeps_files = True
     URL = "https://www.world-mining-data.info/wmd/downloads/XLS/6.4.%20Production_of_Mineral_Raw_Materials_of_individual_Countries_by_Minerals.xlsx"
@@ -658,7 +658,8 @@ def wmd_sheet(table: list[list], stages: list[str], rows: Rows, found: set[str])
         if not ent:
             continue
         for st in stages:
-            mult = scale * (1000 if sec.stage_unit(sec.stage(st)[1]) == "kilograms" else 1)
+            stage = sec.stage(st)[1]
+            mult = scale * (1000 if sec.stage_unit(stage) == "kilograms" else 1) * stage["production"].get("wmd_times", 1)
             for i, y in years:
                 v = num(r[i]) if i < len(r) else None
                 if v is not None:

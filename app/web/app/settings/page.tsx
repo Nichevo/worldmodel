@@ -1647,6 +1647,8 @@ function BriefingSettings({ s, save }: { s: Settings; save: (patch: Partial<Sett
       <NumberField k="news_watch_outlets" label="Outlets before it shows" unit="outlets" value={s.news_watch_outlets} min={1} max={5} step={1}
         note="1 shows a story as soon as one outlet has it. More waits for others to report it too: fewer false alarms, but slower, and stories from one outlet never show."
         save={(v) => save({ news_watch_outlets: v })} />
+      <Toggle k="news_watch_headline" label="Only when the headline has the word" hint="On: a story counts as reported only when its headline has a watch word. Off: the word may be anywhere in the summary, which finds a few more events but also many stories that only mention one as background (&quot;since the invasion&quot;, &quot;after last year's protests&quot;)."
+        on={s.news_watch_headline} set={(v) => save({ news_watch_headline: v })} />
       <Toggle k="news_previews" label="Read article pages for pictures" hint="Opening a news item on the map reads that one article's page once (and keeps it) for the picture and summary it offers link previews. Off: the news panel shows only what the feeds gave, so items from Wikipedia and some feeds have no picture and a short summary."
         on={s.news_previews} set={(v) => save({ news_previews: v })} />
       <Toggle k="newsdesk_on" label="Newsdesk stories" hint="Newsdesk is the separate news app (collects many outlets and languages and groups them into stories). On: the Briefing shows its Top stories and each country page its In the news card. Off: nothing from Newsdesk shows: neither card, nor its weekly report, forecasts, war updates or map layer below."

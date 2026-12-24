@@ -80,8 +80,10 @@ export function AgeOfEmpires({ o }: { o: LongOverview }) {
     <div className="card">
       <div className="card-head">
         <h3>Age of empires: how big each one got, and when</h3>
-        <CardAsk onAsk={() => ask(title, note, ["cliopatria"])} />
-        <button className="link small" onClick={() => save(title, note, ["cliopatria"], "age-of-empires", group)}>Save picture</button>
+        <span className="card-actions">
+          <CardAsk onAsk={() => ask(title, note, ["cliopatria"])} />
+          <button className="link small" onClick={() => save(title, note, ["cliopatria"], "age-of-empires", group)}>Save picture</button>
+        </span>
       </div>
       <div className="long-tools">
         <div className="seg small" role="group" aria-label="Which powers">

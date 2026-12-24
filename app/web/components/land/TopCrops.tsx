@@ -16,6 +16,7 @@ import { cssVar } from "@/lib/colors";
 import { compact } from "@/lib/format";
 import { countryShapes } from "@/lib/geo";
 import { linesOption } from "@/lib/land";
+import { startMap } from "@/lib/startmap";
 
 const ACRES_PER_HA = 2.4710538;
 const SHAPES: Record<string, () => Promise<GeoJSON.FeatureCollection>> = {
@@ -51,12 +52,13 @@ function CropMap({ level, shapes, fill, onHover, onPick, picked }: {
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: VIEW.world.center, zoom: VIEW.world.zoom, minZoom: 0, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
       attributionControl: false,
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

@@ -14,6 +14,7 @@ import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
 import { mapx, type AirFar } from "@/lib/mapextra";
 import { useSettings } from "@/lib/settings";
+import { startMap } from "@/lib/startmap";
 
 export const BANDS: { upto: number; label: string; color: string }[] = [
   { upto: 5, label: "Under 5 h", color: "#1b7f3b" },
@@ -43,12 +44,13 @@ function FarMap({ data, height = 460 }: { data: AirFar | null; height?: number }
   };
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, glyphs: ONLINE_FONTS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [170, -5], zoom: 0.9, minZoom: 0.3, maxZoom: 8, dragRotate: false, pitchWithRotate: false,
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth; flights: OpenSky Network" },
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

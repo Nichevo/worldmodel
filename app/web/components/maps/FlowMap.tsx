@@ -11,6 +11,7 @@ import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
 import { arc, big, type Flows } from "@/lib/mapextra";
 import { useSettings } from "@/lib/settings";
+import { startMap } from "@/lib/startmap";
 
 export default function FlowMap({ data, onPick, height = 520 }: { data: Flows | null; onPick?: (id: string) => void; height?: number }) {
   const el = useRef<HTMLDivElement>(null);
@@ -42,12 +43,13 @@ export default function FlowMap({ data, onPick, height = 520 }: { data: Flows | 
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, glyphs: ONLINE_FONTS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [170, -5], zoom: 0.9, minZoom: 0.3, maxZoom: 8, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth" },
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

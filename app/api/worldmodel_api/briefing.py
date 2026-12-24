@@ -73,7 +73,9 @@ FIGURATIVE = re.compile(
     r"de\s+ma[iî]tre|d'?oeil)|for\s+(?:the\s+)?(?:club|team|side|franchise|network|label|brand))|"
     r"pitch\s+invasion|field\s+invasion|court\s+invasion|stage\s+invasion|home\s+invasion|"
     r"character\s+assassination|(?:try|goal|run|trophy|title|medal|win|points?|rain|news)\s+famine|"
-    r"(?:flood|tsunami|riot|eruption|outbreak|massacre|blockade)\s+of\s+(?:colou?rs?|emotions?|support|"
+    r"(?:tsunami|flood|riot|famine|uprising)s?\s+of\s+(?!people\b)|outbreaks?\s+of\s+(?:the\s+)?(?:\w+\s+){0,2}"
+    r"(?:war|wars|fighting|violence|hostilities|unrest|laughter)|eruptions?\s+of\s+(?:violence|fighting|anger|joy|protest\w*)|"
+    r"(?:eruption|outbreak|massacre|blockade)\s+of\s+(?:colou?rs?|emotions?|support|"
     r"signings?|offers|goals|tries|runs|praise|tributes|messages|applications|complaints|orders|interest|"
     r"injuries|wickets|laughter|anger|joy|cheers|boos|criticism|fans)|by\s+default|default\s+(?:setting|option|"
     r"choice|mode|browser|app)|hostage\s+to\s+fortune|held\s+hostage\s+by\s+(?:the\s+)?(?:weather|injur\w*|form)|"
@@ -95,11 +97,21 @@ REAL_UNREST = re.compile(
     r"rebels?|militia|gunmen|police|curfew|tanks|killed|dead|deaths|casualties|state television|martial)\b", re.I)
 
 
+# One of these is enough: nothing else is called a T20 series or a grand prix.
+SURELY_SPORT = re.compile(
+    r"\b(?:t20|t20i|odi|odis|the ashes|test series|t20 series|state of origin|six nations|super rugby|all blacks|wallabies|black caps|"
+    r"black ferns|wimbledon|grand prix|formula (?:1|one)|f1|ufc|premier league|champions league|fifa|super bowl|melbourne cup|"
+    r"tour de france|ryder cup|davis cup)\b", re.I)
+
+
 def looks_like_sport(text: str, topic: str = "", url: str | None = None) -> bool:
-    """A sport story: topic says so, the link sits under /sport, or the text has three or more sport words."""
+    """A sport story: topic says so, the link sits under /sport, or the text names a sporting event
+    or has three or more sport words."""
     if "sport" in (topic or "").lower():
         return True
     if url and re.search(r"/sports?(?:/|-|$)|//sports?\.", url, re.I):
+        return True
+    if SURELY_SPORT.search(text or ""):
         return True
     return len({m.group(0).lower() for m in SPORT_CUES.finditer(text or "")}) >= 3
 
@@ -152,8 +164,10 @@ ARTICLE_FIELDS = ("key", "source", "outlet", "date", "time", "headline", "detail
 
 def watch_hits(items: list[dict], ws: list[str], since: str, *, until: str | None = None, min_outlets: int = 1,
                cities: dict[str, list[tuple[str, float, float]]] | None = None,
-               confirm: list[dict] | None = None) -> list[dict]:
+               confirm: list[dict] | None = None, headline_only: bool = True) -> list[dict]:
     """News items naming a watch word and a country, merged by word, country and day.
+    headline_only: the word must be in the headline (a summary's last line often gives the background: "since the
+    invasion", "amid protests last year"). The whole text still decides whether a story is sport.
     confirm: dataset events (entity_id, kind, start_date) that turn a report solid."""
     if not ws:
         return []
@@ -166,6 +180,9 @@ def watch_hits(items: list[dict], ws: list[str], since: str, *, until: str | Non
             continue
         text = f"{it.get('headline', '')} {it.get('detail', '')}"
         hit = matched(text, ws, topic=it.get("topic") or "", url=it.get("url"))
+        if headline_only:
+            named = matched(it.get("headline", ""), ws)
+            hit = [w for w in hit if w in named]
         ents = it.get("entities") or []
         if not hit or not ents:
             continue

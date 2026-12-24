@@ -936,6 +936,7 @@ export type Settings = {
   map_layer_sets: Record<string, string>; // your own quick sets: name -> layer letters
   map_layer_opacity: Record<string, number>; // how solid each picture layer is: layer letter -> 0-1 (Spotting shares 8 and 9)
   news_watch_words: string; // comma-separated words that put a news item on the map
+  news_watch_headline: boolean; // a watch word counts only in the headline
   news_watch_outlets: number; // outlets needed before a reported item shows on the map
   news_previews: boolean; // opening a news item on the map reads its article's page once for a picture and summary
   newsdesk_on: boolean; // Briefing Top stories and country In the news from Newsdesk, the separate news app
@@ -1867,7 +1868,7 @@ export type PriceTrade = { stage: string; stage_name: string; sector: string; se
 export type SectorRoute = { from: string; from_name: string; to: string; to_name: string; value: number };
 export type SectorReliance = { entity_id: string; name: string; production: number; imports: number; exports: number; use: number; reliance: number };
 export type SectorStage = {
-  id: string; name: string; unit: string; hs: string[]; production_indicator: string | null; production_unit: string;
+  id: string; name: string; unit: string; hs: string[]; production_indicator: string | null; production_unit: string; production_note: string | null;
   how: { inputs?: string; energy?: string; time?: string; waste?: string } | null;
   exports: SectorMeasure | null; imports: SectorMeasure | null; production: SectorMeasure | null; reserves: SectorMeasure | null;
   exports_tonnes: [number, number][]; unit_value: [number, number][]; reliance: SectorReliance[]; routes: SectorRoute[];

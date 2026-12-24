@@ -91,7 +91,7 @@ function GuessTab({ page, onScored }: { page: LearnPage; onScored: () => void })
         </div>
         <h3>Your record</h3>
         {done.length ? <p className="small">{done.length} {done.length === 1 ? "chart" : "charts"} drawn, average score {mean} out of 100.
-          Last: {done.slice(-5).reverse().map((x) => `${x.entity} ${x.indicator} ${x.score}`).join(", ")}.</p>
+          Last: {done.slice(-5).reverse().map((x) => `${(countries.find((c) => c.entity_id === x.entity)?.short_name) ?? x.entity}, ${indicators.find((i) => i.indicator_id === x.indicator)?.name ?? x.indicator}: ${x.score}`).join("; ")}.</p>
           : <p className="small muted">Nothing drawn yet. Scores are kept on this PC only.</p>}
       </div>
     </div>

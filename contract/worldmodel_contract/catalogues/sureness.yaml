@@ -43,8 +43,6 @@ differ:
     why: "USGS counts the weight of usable ore; World Mining Data counts the iron in it."
   - indicators: [sp_phosphate_rock]
     why: "USGS counts the weight of phosphate rock; World Mining Data counts its phosphate (P2O5) content."
-  - indicators: [sp_lithium_raw]
-    why: "USGS counts lithium metal; World Mining Data counts lithium compounds, so its tonnes run two to three times higher."
   - indicators: [rel_none_share, rel_share, rel_largest_share, rel_people]
     why: "Pew and Correlates of War draw the line between religious and not differently, most of all for Chinese folk religion."
 

@@ -75,3 +75,22 @@ def test_revisions_from_vintages():
     cpi = next(f for f in r["figures"] if f["figure"] == "cpi")
     assert cpi["rows"] == [{"period": "2026-07", "first": 2.0, "now": 2.3, "releases": 2}]
     assert cpi["mean_abs"] == 0.3 and cpi["revised"] == 1
+
+
+def test_each_figure_goes_by_its_own_source_order_and_one_rhythm():
+    """A source first for one figure is not first for another; a series that stopped years ago is not "now"."""
+    from datetime import date
+
+    from worldmodel_api import economy
+
+    def r(i, src, d, v, rk, f="M"):
+        return {"i": i, "e": "NZL", "d": d, "p": d.isoformat()[:7], "f": f, "v": v, "src": src, "rk": rk}
+    rows = [r("exports", "gem", date(2026, 9, 1), 1.0, 1), r("unemployment", "gem", date(2026, 9, 1), 5.4, 2),
+            r("unemployment", "kei", date(2025, 7, 1), 5.0, 1, "Q"),
+            r("unemployment", "kei", date(2026, 8, 1), 5.6, 1), r("unemployment", "kei", date(2026, 9, 1), 5.7, 1)]
+    pts = economy._points(lambda sql, params=None: rows, ["exports", "unemployment"], ["NZL"], date(2026, 11, 1))
+    assert [(p["src"], p["f"], p["v"]) for p in pts[("unemployment", "NZL")]] == [("kei", "M", 5.6), ("kei", "M", 5.7)]
+    old = {("ppi", "NZL"): [r("ppi", "kei", date(2022, 7, 1), 14.8, 1, "Q")], ("wage", "NZL"): [r("wage", "x", date(2023, 1, 1), 3.0, 1, "A")]}
+    assert economy._pick({"use": ["ppi"]}, old, "NZL", date(2026, 11, 1)) is None
+    assert economy._pick({"use": ["wage"]}, old, "NZL", date(2026, 11, 1))[0] == "wage"
+    assert economy._change("pct", -6000, 144000) is None and economy._change("pct", 110, 100) == 10

@@ -12,6 +12,7 @@ import { cssVar } from "@/lib/colors";
 import { heightColour } from "@/lib/mapIcons";
 import { countryShapes } from "@/lib/geo";
 import { useSettings } from "@/lib/settings";
+import { startMap } from "@/lib/startmap";
 
 const ORANGE = "#f08c00";
 
@@ -69,12 +70,13 @@ export default function SpotMap({ lon, lat, lines, label, height = 240 }: {
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, glyphs: ONLINE_FONTS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [lon, lat], zoom: 4, maxZoom: 12, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth" },
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

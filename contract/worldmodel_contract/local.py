@@ -572,6 +572,7 @@ SETTINGS: dict[str, object] = {
                         "ceasefire,invasion,airstrike,air strike,massacre,hostage,blockade,sanctions,default,impeachment,resigns,"
                         "tsunami,eruption,famine,outbreak",  # news naming one of these words is put on the map, hollow until a dataset confirms it
     "news_watch_outlets": 1,         # how many outlets must report it before a watch-word item shows on the map
+    "news_watch_headline": True,     # a watch word counts only in the headline, not in the story's summary
     "news_previews": True,           # opening a news item on the map reads that article's page once for its picture and summary
     "newsdesk_on": True,             # Briefing Top stories + country In the news from Newsdesk (the separate news app), when it is installed
     "newsdesk_url": "http://127.0.0.1:8020",  # Newsdesk's address; its summary file is read when it does not answer

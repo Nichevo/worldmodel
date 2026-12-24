@@ -41,6 +41,10 @@ def add_sector_rows(path):
         put("CHN", "sp_bauxite", y, 1, src="wmd")  # a worse-ranked source does not replace USGS
         put("AUS", "sp_lithium_raw", y, 86e3, src="usgs_mcs")
         put("CHL", "sp_lithium_raw", y, 44e3, src="usgs_mcs")
+        put("AUS", "sp_iron_ore", y, 960e6, src="usgs_mcs")  # the ore's weight, two countries; the iron in it, three
+        put("BRA", "sp_iron_ore", y, 440e6, src="usgs_mcs")
+        for e, v in (("AUS", 591e6), ("BRA", 280e6), ("IND", 160e6)):
+            put(e, "sp_iron_ore", y, v, src="wmd")
         put("TWN", "sx_chips", y, 180e9)
         put("KOR", "sx_chips", y, 110e9)
         put("NZL", "sx_chips", y, 0.1e9)
@@ -81,7 +85,7 @@ def add_sector_rows(path):
         con.execute("INSERT INTO vintages BY NAME SELECT ? AS source_id, 't' AS vintage, 't' AS release, true AS is_latest", [src])
     inds = {"sx_bauxite": ("US dollars", "baci"), "sxq_bauxite": ("tonnes", "baci"), "sm_bauxite": ("US dollars", "baci"),
             "smq_bauxite": ("tonnes", "baci"), "sm_alumina": ("US dollars", "baci"), "smq_alumina": ("tonnes", "baci"),
-            "sp_bauxite": ("tonnes", "usgs_mcs"), "sp_lithium_raw": ("tonnes", "usgs_mcs"), "sp_gallium": ("kilograms", "usgs_mcs"), "sr_bauxite": ("tonnes", "usgs_mcs"),
+            "sp_bauxite": ("tonnes", "usgs_mcs"), "sp_lithium_raw": ("tonnes", "usgs_mcs"), "sp_iron_ore": ("tonnes", "usgs_mcs"), "sp_gallium": ("kilograms", "usgs_mcs"), "sr_bauxite": ("tonnes", "usgs_mcs"),
             "ree_price_dy": ("US$ per kg", "usgs_mcs"), "ree_price_sc": ("US$ per kg", "usgs_mcs"),
             "sx_chips": ("US dollars", "baci"), "ev_sales_share": ("%", "iea_ev"), "price_aluminium": ("US$ per mt", "wb_pinksheet"),
             "tgx_04": ("US dollars", "baci"), "tgm_04": ("US dollars", "baci"), "tgx_44": ("US dollars", "baci"),
@@ -96,6 +100,7 @@ def add_sector_rows(path):
         con.execute("INSERT INTO indicator_sources BY NAME SELECT ? AS indicator_id, ? AS source_id, ? AS series, 1.0 AS scale, 1 AS rank",
                     [i, src, i])
     con.execute("INSERT INTO indicator_sources BY NAME SELECT 'sp_bauxite' AS indicator_id, 'wmd' AS source_id, 'sp_bauxite' AS series, 1.0 AS scale, 2 AS rank")
+    con.execute("INSERT INTO indicator_sources BY NAME SELECT 'sp_iron_ore' AS indicator_id, 'wmd' AS source_id, 'sp_iron_ore' AS series, 1.0 AS scale, 2 AS rank")
     refs = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [-87.5, 41.7]},
              "properties": {"name": "Whiting (BP)", "country": "USA", "state": "Indiana", "kind": "deep", "kbd": 435, "imports_kbd": 336,
                             "imports_api": 23.8, "imports_sulfur": 3.24, "imports_from": [["Canada", 98]], "imports_year": 2025}},
@@ -236,6 +241,15 @@ def test_sector_page(client):
     assert [w["at"] for w in r["routes"]] == ["aluminium", "bauxite"]
     assert ways["fact_names"]["start"] == "Starts from" and ways["list"][0]["needs"]["power"]["rate"] == 5
     assert client.get("/api/v1/sectors/nothing").status_code == 404
+
+
+def test_a_mineral_counted_two_ways_keeps_to_one_source(client):
+    """USGS weighs the iron ore, World Mining Data the iron in it: one table takes only one of them."""
+    d = client.get("/api/v1/sectors/steel").json()
+    st = next(s for s in d["stages"] if s["production_indicator"] == "sp_iron_ore")
+    assert {r["entity_id"]: r["value"] for r in st["production"]["rows"]} == {"AUS": 591e6, "BRA": 280e6, "IND": 160e6}
+    assert "iron in it" in st["production_note"] and st["production_note"].endswith("wmd.")
+    assert not any(s["production_note"] for s in d["stages"] if s is not st)
 
 
 def test_cars_and_batteries(client):

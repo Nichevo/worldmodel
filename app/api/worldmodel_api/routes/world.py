@@ -62,7 +62,7 @@ def relationships_pair(x: str, y: str):
     if kx is None or ky is None:
         raise HTTPException(404, "the last scan did not include both indicators")
     pts = rows(relationships.scatter_sql(kx, ky), [x, y, x, y])
-    names = {r["entity_id"]: r["name"] for r in rows("SELECT entity_id, name FROM entities WHERE type = 'country'")}
+    names = {r["entity_id"]: r["name"] for r in rows("SELECT entity_id, coalesce(short_name, name) AS name FROM entities WHERE type = 'country'")}
     return {"pair": found, "x": x, "y": y, "kind_x": kx, "kind_y": ky,
             "points": [[p["entity_id"], p["y"], round(p["dx"], 4), round(p["dy"], 4)] for p in pts
                        if p["dx"] is not None and p["dy"] is not None],
@@ -2036,7 +2036,7 @@ def _ranking_continents() -> dict[str, str]:
 
 # ----------------------------------------------------------------------------- countries like this one, synthetic comparison
 def _country_names() -> dict[str, str]:
-    return {r["entity_id"]: r["name"] for r in rows("SELECT entity_id, name FROM entities")}
+    return {r["entity_id"]: r["name"] for r in rows("SELECT entity_id, coalesce(short_name, name) AS name FROM entities")}
 
 
 def _alike_indicators(preset: str | None, indicators: str | None) -> list[str]:

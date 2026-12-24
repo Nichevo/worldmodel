@@ -14,6 +14,9 @@ const FREQS: [string, string][] = [["", "Any"], ["D", "Daily"], ["W", "Weekly"],
 
 const STEP = 150; // rows drawn at a time
 
+// The unit in words, where neither the figure (%, $, people) nor the name says it.
+const unitText = (r: RecordRow) => (!r.unit || /^%|percent|US\$|dollars|^(persons|number|count)$/i.test(r.unit) || r.indicator_name.includes(r.unit) ? "" : r.unit);
+
 function Spark({ v, hi }: { v: number[]; hi: boolean }) {
   if (v.length < 2) return null;
   const lo = Math.min(...v), top = Math.max(...v), w = 80, h = 22;
@@ -67,7 +70,8 @@ function RecordsView() {
                 <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button><span className="only-narrow small"> · {r.name}</span>
                   {!!r.also?.length && <div className="small muted" title={r.also.join("\n")}>and {r.also.slice(0, 2).join(", ")}{r.also.length > 2 ? ` and ${r.also.length - 2} more like it` : ""}</div>}</td>
                 <td className="hide-narrow">{r.name}</td>
-                <td className="num"><b>{fig(r.value, r.unit, r.decimals)}</b> <span className="muted small">{r.period}</span></td>
+                <td className="num"><b>{fig(r.value, r.unit, r.decimals)}</b> <span className="muted small">{r.period}</span>
+                  {unitText(r) && <div className="muted small">{unitText(r)}</div>}</td>
                 <td><span className={`pill ${r.kind.startsWith("high") ? "state-failing" : "state-due"}`}>{r.kind_name}</span></td>
                 <td className="small">{r.last_time ? (r.freq === "A" ? r.last_time.slice(0, 4) : dayText(r.last_time.slice(0, 7))) : `never (since ${r.since})`}</td>
                 <td><Spark v={r.spark} hi={r.kind.startsWith("high")} /></td>

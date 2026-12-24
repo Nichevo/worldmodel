@@ -10,7 +10,7 @@ import { useTabName } from "@/lib/tabname";
 export function NothingHere({ title, words = "", children }: { title: string; words?: string; children?: ReactNode }) {
   useTabName(title);
   return (
-    <div className="card dead-end">
+    <div className="card dead-end" data-no-page>{/* not noted under Recent (Nav) */}
       <h1>{title}</h1>
       <p className="small ink-2">Search for a page, a country, a city or a figure:</p>
       <FindBox key={words} start={words} autoFocus />
