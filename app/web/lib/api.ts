@@ -1715,7 +1715,9 @@ export type ChokepointSeries = { id: string; name: string; points: { week: strin
   dry_bulk: number | null; cargo: number | null; capacity: number | null }[]; depends: { id: string; name: string }[] };
 export type PressurePlace = { kind: "port" | "chokepoint"; id: string; name: string; entity_id: string | null; weekly: number | null;
   vs_normal: number | null; lat: number | null; lon: number | null; as_of: string };
-export type PressureImpact = { impact_id: string; event_key: string; origin: "portwatch" | "events"; title: string; hazard: string;
+// also: other events that point at the same fall in ships (one fall is listed once)
+export type PressureImpact = { impact_id: string; event_key: string; origin: "portwatch" | "events" | "strikes"; title: string; hazard: string;
+  hazard_name: string; also: { title: string; hazard: string; start_date: string }[];
   entity_id?: string | null; start_date: string; end_date: string | null; place_kind?: "port" | "chokepoint"; place_id?: string;
   place_name?: string; base_weekly: number; worst_pct: number; worst_week: string | null; lost_calls: number | null;
   lost_tonnes: number | null; recover_days: number | null; catchup_pct: number | null; clear: boolean; curve?: (number | null)[] };
@@ -1728,7 +1730,7 @@ export type PressureDetail = { kind: "port" | "chokepoint"; id: string; name: st
   year_calls?: number; year_import_t?: number; year_export_t?: number;
   disruptions: { event_id: string; name: string; hazard: string; alert: string | null; severity: string | null; start_date: string;
     end_date: string | null; distance_km: number | null }[];
-  knock_on?: PortLink[]; expect?: { title: string; hazard: string; n: number; weeks: { week: string; value: number | null }[] } | null;
+  knock_on?: PortLink[]; expect?: { title: string; hazard: string; name: string; n: number; weeks: { week: string; value: number | null }[] } | null;
   cause_weeks?: CauseWeek[] };
 export type CauseKey = "strike" | "storm" | "weather" | "holiday" | "none";
 export type DayKind = "strike" | "storm" | "wind" | "swell" | "rain" | "holiday";
@@ -2595,16 +2597,17 @@ export const api = {
   pollution: () => get<PollutionPage>("/pollution"),
   transport: () => get<TransportPage>("/transport"),
   transportCountry: (id: string) => get<TransportCountry>(`/transport/country/${encodeURIComponent(id)}`),
-  pressurePlaces: (entity?: string) => get<PressurePlace[]>(`/transport/pressure/places${entity ? `?entity=${encodeURIComponent(entity)}` : ""}`),
+  pressurePlaces: (o: { entity?: string; end?: string; weeks?: number } = {}) => get<PressurePlace[]>("/transport/pressure/places", o),
   pressure: (kind: string, id: string, event?: string) =>
     get<PressureDetail>(`/transport/pressure/${kind}/${encodeURIComponent(id)}${event ? `?event=${encodeURIComponent(event)}` : ""}`),
-  pressureImpacts: (o: { entity?: string; hazard?: string; since?: number; kind?: string; all?: boolean } = {}) => {
+  pressureImpacts: (o: { entity?: string; hazard?: string; since?: number; kind?: string; all?: boolean; limit?: number } = {}) => {
     const p = new URLSearchParams();
     if (o.entity) p.set("entity", o.entity);
     if (o.hazard) p.set("hazard", o.hazard);
     if (o.since) p.set("since", String(o.since));
     if (o.kind) p.set("kind", o.kind);
     if (o.all) p.set("clear", "false");
+    if (o.limit) p.set("limit", String(o.limit));
     return get<PressureImpact[]>(`/transport/impacts?${p}`);
   },
   pressurePatterns: () => get<PressurePatterns>("/transport/patterns"),
@@ -2612,7 +2615,7 @@ export const api = {
   goodsPorts: (entity: string) => get<GoodsPort[]>(`/transport/goods/ports/${encodeURIComponent(entity)}`),
   goodsFor: (portId: string) => get<string[]>(`/transport/goods/for/${encodeURIComponent(portId)}`),
   goodsPort: (key: string) => get<GoodsPortDetail>(`/transport/goods/port/${encodeURIComponent(key)}`),
-  pressureSpan: () => get<{ span: { first: string | null; last: string | null } }>("/transport/pressure/map", { weeks: 1 }).then((d) => d.span),
+  pressureSpan: () => get<{ first: string | null; last: string | null }>("/transport/pressure/span"),
   portCauses: (o: { ports?: string[]; entity?: string; years?: number } = {}) => {
     const q = new URLSearchParams();
     (o.ports ?? []).forEach((p) => q.append("port", p));

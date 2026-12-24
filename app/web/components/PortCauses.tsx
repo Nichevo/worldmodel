@@ -8,6 +8,9 @@ import { useKeys } from "@/components/PageLook";
 import { openAsk } from "@/lib/ai";
 import { api, type CauseKey, type LabourAgreement, type PortCauses, type StrikeWatch } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
+import { useEntityNames } from "@/lib/flags";
+import { weeksText } from "@/lib/pressure";
+import { useRows } from "@/lib/rows";
 import { pred } from "@/lib/predictions";
 
 // Transport > Port pressure > Lost calls by cause, and Transport > Strike watch. Causes are what
@@ -27,6 +30,7 @@ export function CausesCard({ focus }: { focus?: string }) {
   const [years, setYears] = useState(3);
   const [scope, setScope] = useState<"busiest" | "keys">("busiest");
   const keys = useKeys().split(",");
+  const name = useEntityNames();
   const [d, setD] = useState<PortCauses | null>(null);
   useEffect(() => {
     api.portCauses({ years }).then(setD).catch(() => setD(null));
@@ -40,6 +44,7 @@ export function CausesCard({ focus }: { focus?: string }) {
     const all = [...(mine?.ports ?? []), ...(d?.ports ?? []).filter((p) => p.id !== focus)];
     return scope === "keys" ? all.filter((p) => p.id === focus || (p.entity_id && keys.includes(p.entity_id))) : all;
   }, [d, mine, focus, scope, keys]);
+  const { rows: seen, more } = useRows(rows, { step: 12, what: "ports", again: `${scope}|${years}` });
   if (!d) return null;
   if (!d.ports.length && !mine?.ports.length) return (
     <div className="card"><h3>Lost ship calls by cause</h3>
@@ -47,11 +52,11 @@ export function CausesCard({ focus }: { focus?: string }) {
         so the first fill back to 2019 takes about two weeks) and the build tags each port&apos;s weeks with strikes, storms, gales and holidays.</p></div>);
   const top = Math.max(1, ...rows.map((r) => CAUSE_ORDER.reduce((s, c) => s + (r.by[c] ?? 0), 0)));
   return (
-    <Grid className="two">
-      <div className="card" style={{ gridColumn: "1 / -1" }}>
-        <div className="card-head"><span className="small ink-2">Ship calls lost against normal, by what was going on that week</span>
+    <div className="hits">
+      <div className="card">
+        <div className="card-head"><h3>Ship calls lost, by what was going on that week</h3>
           <CardAsk onAsk={() => ask("Lost ship calls by cause", "Port, share of normal calls lost to strikes, storms, weather, holidays, not explained",
-            rows.map((r) => `${r.name} (${r.entity_id})\t${CAUSE_ORDER.map((c) => `${c} ${r.by[c] ?? 0}%`).join(", ")}`).join("\n"))} /></div>
+            rows.map((r) => `${r.name} (${r.entity_id ? name(r.entity_id) : ""})\t${CAUSE_ORDER.map((c) => `${c} ${r.by[c] ?? 0}%`).join(", ")}`).join("\n"))} /></div>
         <div className="chips-row small">
           <label>Ports <select value={scope} onChange={(e) => setScope(e.target.value as "busiest" | "keys")}>
             <option value="busiest">Busiest with weather kept</option><option value="keys">Your key countries</option></select></label>
@@ -62,38 +67,39 @@ export function CausesCard({ focus }: { focus?: string }) {
         </div>
         {rows.length ? (
           <table className="small causes"><thead><tr><th>Port</th><th>Calls lost, as a share of normal</th><th className="num">Lost</th><th className="num">Strike days</th><th className="num">Gale days</th></tr></thead>
-            <tbody>{rows.map((r) => (
+            <tbody>{seen.map((r) => (
               <tr key={r.id} className={r.id === focus ? "on" : ""}>
-                <td><Link href={`/transport?tab=pressure&place=port:${encodeURIComponent(r.id)}`}>{r.name}</Link> {r.entity_id ? <span className="muted">{r.entity_id}</span> : null}
+                <td><Link href={`/transport?tab=pressure&place=port:${encodeURIComponent(r.id)}`}>{r.name}</Link> {r.entity_id ? <span className="muted">{name(r.entity_id)}</span> : null}
                   {!r.weather ? <span className="muted" title="No weather kept for this port yet"> (no weather yet)</span> : null}</td>
                 <td style={{ minWidth: 220 }}><span style={{ display: "flex", height: 12, background: "var(--border)", borderRadius: 2, overflow: "hidden" }}>
                   {CAUSE_ORDER.map((c) => (r.by[c] ?? 0) > 0 ? <span key={c} title={`${CAUSE_NAME[c]}: ${pc(r.by[c], 2)}`}
                     style={{ width: `${(100 * (r.by[c] ?? 0)) / top}%`, background: cssVar(CAUSE_COLOUR[c]), opacity: c === "none" ? 0.45 : 1 }} /> : null)}</span></td>
                 <td className="num">{pc(r.lost_pct)}</td><td className="num">{r.days.strike || ""}</td><td className="num">{r.days.wind + r.days.swell || ""}</td></tr>))}</tbody></table>
         ) : <p className="small muted">No ports for this choice.</p>}
+        {more}
         <p className="caption">Each week a port had fewer calls than normal (IMF PortWatch) is put down to the first of: a strike or lockout there, a storm, quake or flood PortWatch
           tracked, a day of gusts of 60 km/h or more, waves of 4 m or more or 50 mm of rain (Open-Meteo, ERA5), or a national public holiday; else not explained.
           The longest bar is the port that lost most. What coincided, not proof of cause: ordinary ups and downs land in every week too.</p>
       </div>
       <CostTable d={d} />
-    </Grid>
+    </div>
   );
 }
 
 function CostTable({ d }: { d: PortCauses }) {
   const c = d.costs;
   return (
-    <div className="card" style={{ gridColumn: "1 / -1" }}>
-      <div className="card-head"><span className="small ink-2">What one day of each usually costs a port</span>
+    <div className="card">
+      <div className="card-head"><h3>What one day of each usually costs a port</h3>
         <CardAsk onAsk={() => ask("What a day of each cause costs", "Cause, weeks, share of a day's calls lost, days to recover",
           c.rows.map((r) => `${r.name}\t${r.weeks}\t${r.per_day_pct ?? ""}%\t${r.recover_days ?? ""}`).join("\n"))} /></div>
-      <table className="small"><thead><tr><th>Cause</th><th className="num">Weeks with only this</th><th className="num">A day&apos;s calls lost</th>
+      <table className="small fits"><thead><tr><th>Cause</th><th className="num">Weeks with only this</th><th className="num">A day&apos;s calls lost</th>
         <th className="num">Typical worst week</th><th className="num">Typical time back</th></tr></thead>
         <tbody>{c.rows.map((r) => (
           <tr key={r.cause}><td>{r.name}</td><td className="num">{r.weeks || ""}</td>
             <td className="num">{r.per_day_pct == null ? "too few" : pc(r.per_day_pct, 0)}</td>
             <td className="num">{r.worst_pct == null ? "" : pc(r.worst_pct, 0)}</td>
-            <td className="num">{r.recover_days == null ? "" : `${Math.round(r.recover_days)} days`}</td></tr>))}</tbody></table>
+            <td className="num">{r.recover_days == null ? "" : weeksText(r.recover_days)}</td></tr>))}</tbody></table>
       <p className="caption">From weeks at ports with 20 or more calls where only one cause applied: the share of normal calls lost, spread over the days it lasted
         (the median; a whole day lost is 100%). An ordinary week with nothing going on is {c.ordinary_pct == null ? "not known yet" : `${pc(c.ordinary_pct)} short`} on average anyway,
         so a small figure here can be noise. Worst week and time back are from the clear hits (strikes from the list and ACLED, storms from PortWatch).</p>

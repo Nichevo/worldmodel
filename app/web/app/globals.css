@@ -734,6 +734,8 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 .guide-table .nowrap { white-space: nowrap; }
 .more-rows { margin: 10px 0 0; gap: 8px; }
 /* a table of a few short columns, as wide as it needs to be */
+td button.link { text-align: left; }
+table.fits td.num { white-space: nowrap; }
 table.tight { width: auto; }
 table.tight th + th, table.tight td + td { padding-left: 28px; }
 table.board button.link { padding: 0; min-height: 0; line-height: inherit; }
@@ -2888,6 +2890,26 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 @media (max-width: 900px) { .sat-body { grid-template-columns: minmax(0, 1fr); } .sat-map-col { position: static; } .sat-map { height: 360px; } .sat-finds { max-height: none; } }
 @media (max-width: 640px) { .sat-doors { grid-template-columns: minmax(0, 1fr); } }
 
+/* A long list beside its map or chart, as tall as they are (components/Beside.tsx) */
+.beside { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 16px; }
+.beside-list { position: relative; min-height: 480px; min-width: 0; }
+.beside-list > .card { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.beside-list input[type="search"] { width: 100%; }
+.beside-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.beside-scroll td { padding-top: 4px; padding-bottom: 4px; }
+.beside-scroll td button.link { padding: 0; min-height: 0; line-height: inherit; text-align: left; }
+.week-pick { flex-wrap: nowrap; }
+.week-pick input { flex: 1; min-width: 90px; }
+.beside-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.beside-map { aspect-ratio: auto; height: 400px; margin: 8px 0 0; }
+.beside-wait { min-height: 380px; }
+/* Port pressure: the hits beside what usually happens (components/PortHits.tsx) */
+.hits { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px; }
+.hits > * { min-width: 0; }
+.hits h4 { margin: 4px 0; }
+@media (max-width: 1000px) { .hits { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .beside { grid-template-columns: minmax(0, 1fr); } .beside-list > .card { position: static; } .beside-scroll { max-height: 380px; } .beside-list { min-height: 0; } }
+
 /* Swipe between two maps (components/SwipeMaps.tsx) */
 .swipe-over { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; }
 .swipe-over .map-wrap { border: 0; border-radius: 0; }
@@ -3103,6 +3125,8 @@ html[data-text="larger"] body { zoom: 1.25; }
   .grid.two, .grid.three, .grid.four { grid-template-columns: minmax(0, 1fr) !important; }
   .card { overflow-x: auto; }
   .card table { display: block; overflow-x: auto; white-space: nowrap; }
+  .card table.fits { display: table; white-space: normal; } /* few columns: names wrap instead of figures scrolling out of sight */
+  .card table.fits td, .card table.fits th { padding: 6px 4px; }
   .map-wrap { height: calc(100dvh - 140px); }
   .seg { flex-wrap: wrap; }
 }

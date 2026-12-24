@@ -9,7 +9,8 @@ import AskButton from "@/components/AskButton";
 import PlaceHistory from "@/components/PlaceHistory";
 import { get, getWithin, type CityDetail, type CityDistances } from "@/lib/api";
 import { placeForecast, type PlaceForecast } from "@/lib/weather";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
+import { backIn } from "@/lib/pressure";
 import { ROUTE_DOMESTIC, ROUTE_INTL } from "@/lib/routes";
 import { useRouter } from "next/navigation";
 import { eventHref, openEvent } from "@/lib/bigevents";
@@ -199,7 +200,7 @@ function PortBody({ c, layer, p, at }: { c: PortCardData; layer: string; p: Reco
           <p className="small" style={{ margin: "2px 0" }}>{c.links.map((l) => `${l.name}${l.share != null ? ` ${l.share}%` : ""}${l.days != null ? ` (${l.days} days)` : ""}`).join(", ")}</p>
         </Fold>
       )}
-      {c.biggest && <p className="small" style={{ margin: "3px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {c.biggest.start.slice(0, 7)}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst{c.biggest.recover_days != null ? `, back in ${c.biggest.recover_days} days` : ", not back yet"}</p>}
+      {c.biggest && <p className="small" style={{ margin: "3px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {dayText(c.biggest.start.slice(0, 7))}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst; back in: {backIn({ start_date: c.biggest.start, recover_days: c.biggest.recover_days ?? null })}</p>}
       {c.limits && (c.limits.max_len || c.limits.max_draft || c.limits.depth) && (
         <p className="small muted" style={{ margin: "2px 0" }}>Biggest ship it takes: {[c.limits.max_len && `${n0(c.limits.max_len)} m long`, c.limits.max_draft && `${c.limits.max_draft} m draught`].filter(Boolean).join(", ") || "not listed"}
           {c.limits.depth ? `; channel ${c.limits.depth} m` : ""} (World Port Index)</p>)}
@@ -255,7 +256,7 @@ export function ChokepointCard({ id, name, onCountries }: { id: string; name: st
             <tr key={k.kind}><td>{k.name}</td><td className="n">{k.now?.toFixed(1) ?? "–"}</td><td className="n muted">{k.was?.toFixed(1) ?? "–"}</td>
               <td className={`n ${tone(k.change)}`}>{pct(k.change)}</td></tr>))}</tbody></table>
       )}
-      {c.biggest && <p className="small" style={{ margin: "4px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {c.biggest.start.slice(0, 7)}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst{c.biggest.recover_days != null ? `, back in ${c.biggest.recover_days} days` : ", not back yet"}</p>}
+      {c.biggest && <p className="small" style={{ margin: "4px 0" }}><b>Biggest hit kept:</b> {c.biggest.title}, {dayText(c.biggest.start.slice(0, 7))}: <span className="down">{pct(c.biggest.worst_pct)}</span> at worst; back in: {backIn({ start_date: c.biggest.start, recover_days: c.biggest.recover_days ?? null })}</p>}
       {c.leans.length > 0 && <p className="small" style={{ margin: "4px 0" }}><b>Leans on it most</b> (share of goods trade through it{c.leans_year ? `, ${c.leans_year}` : ""}; outlined): {c.leans.map((l) => `${l.name} ${Math.round(l.share)}%`).join(", ")}</p>}
       <div className="mc-links small">
         <a href={`/transport?tab=pressure&place=chokepoint:${encodeURIComponent(c.id)}`}>Port pressure</a>

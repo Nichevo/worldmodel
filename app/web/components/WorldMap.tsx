@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sparklineSvg } from "@/lib/charts";
 import { cssVar, divergingRamp, sequentialRamp } from "@/lib/colors";
-import { compact, formatValue } from "@/lib/format";
+import { compact, dayText, formatValue } from "@/lib/format";
 import type { CameraBus } from "@/lib/camera";
 import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo";
 import { get, type Settings } from "@/lib/api";
@@ -138,6 +138,9 @@ type Props = {
   pointsTop?: number; // the size drawn biggest (default the biggest point): fixed over years, so growth shows
   // A click on a city dot (the points, or the "Major cities" layer); default: open the city's page.
   onCity?: (cityId: string) => void;
+  // A click on a dot or line of a map layer: the page may take it (a port picked in the list beside the map) by
+  // returning true, in place of the layer's own card.
+  onFeature?: (layer: string, props: Record<string, unknown>) => boolean | void;
   lines?: MapLine[]; // routes between countries (trade on the Sectors page), width by value
   layerFilter?: Record<string, unknown[] | null>; // a MapLibre filter per overlay (storm tracks by year)
   // Picture tiles under the countries (sea temperatures on the Climate page), and boxes drawn on top.
@@ -356,7 +359,7 @@ const NO_HEX_ON: string[] = [];
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
-  doubleClick = false, overlays = [], spark = null, onMap, ownView = false, zoomTo = 0, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, lines, layerFilter, historyYear = null,
+  doubleClick = false, overlays = [], spark = null, onMap, ownView = false, zoomTo = 0, layers: layersAsked = [], points, fitPoints = false, pointsTop, onCity, onFeature, lines, layerFilter, historyYear = null,
   raster = null, boxes = [], outlines, marks, onMark, news = null, onNews, legend = [], hideScale = false, areas = null, onArea, paths,
   pictures = true, look: lookOver = null, hexOn = NO_HEX_ON, onPoint = null, borders = true, mapKey = null, cartogram = null, spikes = null, hatched = [], mapStyle = "",
 }: Props) {
@@ -486,6 +489,8 @@ export default function WorldMap({
   outlineText.current = new Map((outlines ?? []).map((o) => [o.entity, o.label]));
   const cityPick = useRef(onCity);
   cityPick.current = onCity;
+  const layerPick = useRef(onFeature);
+  layerPick.current = onFeature;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const onLoad = useRef<(() => void)[]>([]); // work waiting for the country layers
@@ -766,6 +771,7 @@ export default function WorldMap({
         if (f) {
           const layer = f.layer.id.slice(3);
           const p = f.properties as Record<string, unknown>;
+          if (layerPick.current?.(layer, p)) return;
           const g = f.geometry;
           const at = g.type === "Point" ? { lng: g.coordinates[0], lat: g.coordinates[1] } : { lng: e.lngLat.lng, lat: e.lngLat.lat };
           if (PORT_LAYERS.has(layer)) { setInfo({ layer, title: String(p.name ?? "Port"), port: { p, at } }); return; } // one card for every port layer
@@ -1352,7 +1358,7 @@ export default function WorldMap({
           const legend = LAYER_STYLE[id].legend;
           const note = fc.error ? `${legend}: ${fc.error}`
             : style.fetch === "live" ? `${legend}: ${fc.features.length.toLocaleString()} in view${fc.thinned ? ` (${fc.thinned.toLocaleString()} more close together left out while zoomed out: zoom in to see them, or Settings > Transport)` : ""}${!fc.features.length && fc.note ? ` (${fc.note})` : coverageNote(fc)}`
-            : id === "port_pressure" ? (fc.features.length ? `Ports against normal: ${asOf?.from ?? ""} to ${asOf?.as_of ?? ""}` : "Ports against normal: none stored yet (a refresh and rebuild fill it)")
+            : id === "port_pressure" ? (fc.features.length ? `Ports against normal: ${dayText(asOf?.from, { year: "auto" })} to ${dayText(asOf?.as_of)}` : "Ports against normal: none stored yet (a refresh and rebuild fill it)")
             : style.timed ? `Fighting and unrest: ${fc.features.length.toLocaleString()}${fc.capped ? " biggest" : ""} in view${fc.note ? ` (${fc.note})` : ""}`
             : bigNow.has(id) && fc.capped ? `${legend}: the ${fc.features.length.toLocaleString()} biggest of ${(fc.total ?? 0).toLocaleString()} in view (a big layer, read for the area in view): zoom in to see them all`
             : fc.loaded === false && fc.note ? `${legend}: ${fc.note}` : "";

@@ -112,3 +112,6 @@ export function countText(v: number | null | undefined): string {
   const abs = Math.abs(v);
   return abs >= 1e12 ? `${(v / 1e12).toFixed(2)} trillion` : abs >= 1e9 ? `${(v / 1e9).toFixed(2)} billion` : abs >= 1e6 ? `${(v / 1e6).toFixed(2)} million` : Math.round(v).toLocaleString("en");
 }
+
+// For finding a name whatever its case or accents: "Göteborg" is "goteborg".
+export const plainText = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
