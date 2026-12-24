@@ -10,6 +10,7 @@ import type { EChartsOption } from "echarts";
 import { chrome } from "@/lib/charts";
 import { cssVar, seriesColor } from "@/lib/colors";
 import { useEntityNames } from "@/lib/flags";
+import BankCrises from "@/components/BankCrises";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import ShockFrame from "@/components/ShockFrame";
@@ -81,7 +82,9 @@ function CrisesPage() {
     return (
       <ShockFrame view="crises">
         <p>No crisis years loaded yet. Download Reinhart and Rogoff&apos;s <i>Global Crises Data by Country</i> workbook
-          (Data status has the link), save it in <code>var\manual\crisis_history</code> and run <code>.\load.bat</code>.</p>
+          (Data status has the link), save it in <code>var\manual\crisis_history</code> and run <code>.\load.bat</code>. The IMF&apos;s
+          list of banking crises comes with the app:</p>
+        <BankCrises d={d.banks} keys={KEY} nameOf={nameOf} />
       </ShockFrame>
     );
   }
@@ -142,6 +145,7 @@ function CrisesPage() {
         <p className="caption">Your key countries (Settings), {k0} to {y1}, coloured by kind; overlapping kinds draw on top of each other. Right: the year the latest crisis began.
           Every country, with each kind in its own lane, is further down.</p>
       </div>
+      {(!kind || kind === "banking" || kind === "systemic") && <BankCrises d={d.banks} keys={KEY} nameOf={nameOf} />}
       <div className="card">
         <h3>The waves: share of countries in crisis each year</h3>
         <EChart option={option} height={300} label="Share of countries in crisis by year" />

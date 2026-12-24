@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import CountryChoice from "@/components/CountryChoice";
 import FindCard, { KIND_LABEL } from "@/components/FindCard";
 import { api, type DiscoverFeed, type DiscoverTab, type Find } from "@/lib/api";
 import { toast } from "@/lib/ai";
@@ -21,6 +22,7 @@ import { timeText } from "@/lib/format";
 const PAGE = 40;
 // Quick date ranges: news by its day, finds by the years they cover.
 const RECENT: [number, string][] = [[1, "Past day"], [7, "Past week"], [31, "Past month"], [365, "Past year"], [3650, "Past ten years"]];
+const FILTERS = ["q", "entity", "kind", "category", "tone", "tag", "sort", "since", "until", "new"], REST = FILTERS.slice(3); // REST: behind "More filters"
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
 
 function DiscoverPage() {
@@ -34,6 +36,8 @@ function DiscoverPage() {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState(f("q"));
   const [busy, setBusy] = useState(false);
+  const on = FILTERS.filter((k) => f(k)), inUse = REST.filter((k) => f(k));
+  const [more, setMore] = useState(false);
   const seen = useRef(false);
   const set = (patch: Record<string, string>, how: "push" | "replace" = "replace") => {
     const next = new URLSearchParams(params.toString());
@@ -91,45 +95,48 @@ function DiscoverPage() {
       <Tabs page={DISCOVER_VIEWS} tab={tab} onPick={(t) => set({ tab: t, kind: "" }, "push")} />
       <div className="chips-row small">
         <input type="search" placeholder="Search headlines and tags" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 200 }} />
-        <select value={f("category")} onChange={(e) => set({ category: e.target.value })} aria-label="Category">
-          <option value="">Every category</option>
-          {(feed?.categories ?? []).map((c) => <option key={c} value={c} disabled={!feed?.facets.categories[c]}>{c} ({feed?.facets.categories[c] ?? 0})</option>)}
-        </select>
+        <CountryChoice value={f("entity")} onChange={(e) => set({ entity: e })} placeholder="Every country" optional />
         {tab !== "news" && (
           <select value={f("kind")} onChange={(e) => set({ kind: e.target.value })} aria-label="Kind of find">
             <option value="">Every kind</option>
             {facet("kinds").map(([k, n]) => <option key={k} value={k}>{feed?.kinds[k] ?? k} ({n})</option>)}
           </select>
         )}
-        <select value={f("tone")} onChange={(e) => set({ tone: e.target.value })} aria-label="Tone">
-          <option value="">Any tone</option>
-          <option value="good">▲ Good news ({feed?.facets.tones.good ?? 0})</option>
-          <option value="bad">▼ Bad news ({feed?.facets.tones.bad ?? 0})</option>
-          <option value="neutral">– Neutral ({feed?.facets.tones.neutral ?? 0})</option>
-        </select>
-        <select value={f("entity")} onChange={(e) => set({ entity: e.target.value })} aria-label="Country">
-          <option value="">Every country</option>
-          {facet("entities").map(([e, n]) => <option key={e} value={e}>{names[e] ?? e} ({n})</option>)}
-        </select>
-        <select value={f("tag")} onChange={(e) => set({ tag: e.target.value })} aria-label="Tag" style={{ maxWidth: 220 }}>
-          <option value="">Every tag</option>
-          {facet("tags").map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
-        </select>
-        <select value={f("sort")} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort">
-          <option value="">Most interesting</option>
-          <option value="newest">Newest</option>
-          <option value="key">Your key countries first</option>
-        </select>
-        <select value={RECENT.find(([d]) => f("since") === ago(d) && !f("until"))?.[0] ?? (f("since") || f("until") ? "custom" : "")} aria-label="When"
-          onChange={(e) => { const v = e.target.value; if (v !== "custom") set({ since: v ? ago(+v) : "", until: "" }); }}>
-          <option value="">Any time</option>
-          {RECENT.map(([d, label]) => <option key={d} value={d}>{label}</option>)}
-          <option value="custom">Dates…</option>
-        </select>
-        <label>From <input type="date" value={f("since")} onChange={(e) => set({ since: e.target.value })} /></label>
-        <label>to <input type="date" value={f("until")} onChange={(e) => set({ until: e.target.value })} /></label>
-        <label><input type="checkbox" checked={f("new") === "1"} onChange={(e) => set({ new: e.target.checked ? "1" : "" })} /> New only</label>
+        <button className="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Fewer filters" : "More filters"}{!more && inUse.length > 0 ? ` (${inUse.length} on)` : ""}</button>
+        {on.length > 0 && <button className="link" onClick={() => { setQ(""); set(Object.fromEntries(FILTERS.map((k) => [k, ""]))); }}>Clear all</button>}
       </div>
+      {more && (
+        <div className="chips-row small">
+          <select value={f("category")} onChange={(e) => set({ category: e.target.value })} aria-label="Category">
+            <option value="">Every category</option>
+            {(feed?.categories ?? []).map((c) => <option key={c} value={c} disabled={!feed?.facets.categories[c]}>{c} ({feed?.facets.categories[c] ?? 0})</option>)}
+          </select>
+          <select value={f("tone")} onChange={(e) => set({ tone: e.target.value })} aria-label="Tone">
+            <option value="">Any tone</option>
+            <option value="good">▲ Good news ({feed?.facets.tones.good ?? 0})</option>
+            <option value="bad">▼ Bad news ({feed?.facets.tones.bad ?? 0})</option>
+            <option value="neutral">– Neutral ({feed?.facets.tones.neutral ?? 0})</option>
+          </select>
+          <select value={f("tag")} onChange={(e) => set({ tag: e.target.value })} aria-label="Tag" style={{ maxWidth: 220 }}>
+            <option value="">Every tag</option>
+            {facet("tags").map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
+          </select>
+          <select value={f("sort")} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort">
+            <option value="">Most interesting</option>
+            <option value="newest">Newest</option>
+            <option value="key">Your key countries first</option>
+          </select>
+          <select value={RECENT.find(([d]) => f("since") === ago(d) && !f("until"))?.[0] ?? (f("since") || f("until") ? "custom" : "")} aria-label="When"
+            onChange={(e) => { const v = e.target.value; if (v !== "custom") set({ since: v ? ago(+v) : "", until: "" }); }}>
+            <option value="">Any time</option>
+            {RECENT.map(([d, label]) => <option key={d} value={d}>{label}</option>)}
+            <option value="custom" disabled>The dates chosen</option>
+          </select>
+          <label>From <input type="date" value={f("since")} onChange={(e) => set({ since: e.target.value })} /></label>
+          <label>to <input type="date" value={f("until")} onChange={(e) => set({ until: e.target.value })} /></label>
+          <label><input type="checkbox" checked={f("new") === "1"} onChange={(e) => set({ new: e.target.checked ? "1" : "" })} /> New only</label>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {tab === "news" && feed && <NewsStatus feed={feed} onFetch={async () => { await api.newsFetch(true).catch((e) => toast(String(e.message || e))); load(0); }} />}
       {tab === "hidden" && feed && feed.never.length > 0 && (

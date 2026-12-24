@@ -146,10 +146,30 @@ export function num(v: number | null | undefined, unit?: string | null, decimals
   if (a >= 1e9) s = `${(v / 1e9).toFixed(2)} bn`;
   else if (a >= 1e6) s = `${(v / 1e6).toFixed(2)} m`;
   else s = v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 });
-  if (!unit) return s;
-  if (unit === "%" || unit === "percent") return `${s}%`;
   if (unit === "chance") return `${Math.round(100 * v)}%`;
-  return `${s} ${unit}`;
+  const [before, after] = beside(unit ?? "");
+  return `${before}${s}${after === "%" ? "%" : after ? ` ${after}` : ""}`;
+}
+
+/** What stands before and after a figure: "% of total population" is just %, and people need no unit. The question names the rest. */
+function beside(unit: string): [string, string] {
+  if (/^(%|percent\b)/.test(unit)) return ["", "%"];
+  if (/^(persons?|people|number|count)$/i.test(unit)) return ["", ""];
+  if (/^(current |constant [\w ]*)?(US\$|US dollars|USD)/i.test(unit)) return ["US$ ", ""];
+  return ["", unit];
+}
+
+/** "Likely 2.1 to 3.4%": the unit once, after the second figure. */
+export function rangeWords(c: Call): string | null {
+  if (c.kind !== "number" || c.lo === null || c.hi === null) return null;
+  const same = Math.floor(Math.log10(Math.abs(c.lo) || 1) / 3) === Math.floor(Math.log10(Math.abs(c.hi) || 1) / 3) || Math.abs(c.hi) < 1e6;
+  return `Likely ${same ? num(c.lo, null, c.decimals).replace(/ (bn|m)$/, "") : num(c.lo, null, c.decimals)} to ${num(c.hi, c.unit, c.decimals)}`;
+}
+
+/** The question without the country, for a list where the country is the heading above: "Population, 2026". */
+export function questionUnder(c: Call, place: string): string {
+  const cut = c.question.replace(`, ${place},`, ",").replace(`, ${place}`, "").replace(`${place}: `, "").replace(`${place}'s `, "");
+  return cut.length > 8 ? cut.charAt(0).toUpperCase() + cut.slice(1) : c.question;
 }
 
 /** The call in a few words: "62%", "14 ships", "2.4% (2.0 to 3.0)", "around 2027-03-01". */
@@ -169,7 +189,7 @@ export function actualWords(c: Call): string {
 
 export function usualWords(c: Call): string | null {
   if (c.usual === null || c.usual === undefined) return null;
-  return `${c.usual_label || "usual"} ${c.kind === "chance" ? `${Math.round(100 * c.usual)}%` : num(c.usual, c.unit, c.decimals)}`;
+  return `${c.usual_label || "usual"} ${c.kind === "chance" ? `${Math.round(100 * c.usual)}%` : num(c.usual, /^%/.test(c.unit ?? "") ? c.unit : null, c.decimals)}`;
 }
 
 /** "Due in 3 days", "Due today", "Due 14 Jan 2027". */

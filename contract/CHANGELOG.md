@@ -3,6 +3,15 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, fourth catalogue addition (2026-12-24, no schema change)
+
+- New catalogue file `bank_crises.yaml`: 164 banking crises in 120 countries, 1970 to 2025, from the appendix table of IMF
+  Working Paper 2026/094 (`catalogue.bank_crises()`).
+- API: `/crises` has `banks` (those crises by country and year). `/transport/watch` has `refreshing`: true when the answer is
+  the last one while a newer one is worked out.
+- API: `/sectors/<id>`, `/transport/pressure/causes` and `/transport/pressure/map` are kept per build, so after a rebuild the
+  first answer can be the build before's, with the header `X-Past-Copy`.
+
 ## 1.26.0, third catalogue addition (2026-12-24, no schema change)
 
 - New indicator `tourist_arrivals_un` (UN Tourism through Our World in Data, `owid_grapher` fetch_version 9): overnight

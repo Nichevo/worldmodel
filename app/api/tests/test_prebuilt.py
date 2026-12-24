@@ -96,6 +96,8 @@ def test_live_personal_and_unlisted_pages_are_never_kept(client, home):
     assert not prebuilt.page_ok("/api/v1/layer-details/conflict_events")  # an events layer counts the last year
     assert prebuilt.page_ok("/api/v1/stress/past") and prebuilt.page_ok("/api/v1/stress/past/NZL")
     assert prebuilt.page_ok("/api/v1/layer-details/hospitals")
+    assert prebuilt.page_ok("/api/v1/sectors/copper") and prebuilt.page_ok("/api/v1/transport/pressure/causes")
+    assert not prebuilt.page_ok("/api/v1/sectors/find") and not prebuilt.page_ok("/api/v1/transport/pressure/places")
     client.get("/api/v1/entities")
     assert _files(home) == []
 

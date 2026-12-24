@@ -3,6 +3,9 @@ again (indicator years, big map layers, Esri's picture dates), the list of forec
 and the Speed page telling calls slowed by a busy app from calls slow on their own."""
 
 import json
+import threading
+import time
+from datetime import date, timedelta
 
 import pytest
 
@@ -42,14 +45,86 @@ def test_a_big_layer_is_read_once_per_build_even_after_a_restart(kept_home):
 
 def test_indicator_years_are_kept_on_disk_per_build(kept_home, monkeypatch):
     core.warehouse = Warehouse(str(SAMPLE))
-    indicators_routes._years_cache["key"] = None
+    indicators_routes._years_kept.clear()
     first = indicators_routes.indicator_years()
     assert first and list((kept_home / "prebuilt").rglob("indicator_years_*.pickle"))
-    indicators_routes._years_cache["key"] = None
+    indicators_routes._years_kept.clear()
     prebuilt.forget()  # memory empty: read back from disk, no scan
     monkeypatch.setattr(indicators_routes, "rows", lambda *a, **k: pytest.fail("scanned again"))
     assert indicators_routes.indicator_years() == first
-    indicators_routes._years_cache["key"] = None
+    indicators_routes._years_kept.clear()
+
+
+def test_the_years_of_the_build_before_are_given_while_the_new_ones_are_read(kept_home, monkeypatch):
+    core.warehouse = Warehouse(str(SAMPLE))
+    k = indicators_routes._years_kept
+    k.clear()
+    name = f"indicator_years_{indicators_routes._mine_tag([])}"
+    prebuilt.save("build-before", name, {"old": 1})
+    go = threading.Event()
+    monkeypatch.setattr(indicators_routes, "_indicator_years_now", lambda: go.wait(10) and {"new": 1})
+    assert indicators_routes.indicator_years() == {"old": 1}
+    go.set()
+    for _ in range(100):
+        if not k.working():
+            break
+        time.sleep(0.05)
+    assert indicators_routes.indicator_years() == {"new": 1}
+    k.clear()
+
+
+def test_a_region_is_worked_out_again_only_when_its_files_change(tmp_path, monkeypatch):
+    from worldmodel_api import fieldwatch, regionwatch
+
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    regionwatch._KEPT.clear()
+    today = date(2026, 12, 24)
+    rows = {str(i): {"day": (today - timedelta(days=9 * i)).isoformat(), "ndvi": 0.6} for i in range(120)}
+    ids = [f"f{i}" for i in range(6)]
+    regionwatch._save_samples({"canterbury": {"fields": [{"id": i} for i in ids]}})
+    for i in ids:
+        fieldwatch._readings_file(i).write_text(json.dumps({"rows": rows}), encoding="utf-8")
+    made = []
+    real = regionwatch._signal
+    monkeypatch.setattr(regionwatch, "_signal", lambda *a: made.append(a[0]) or real(*a))
+    first = regionwatch.signal("canterbury", today)
+    first["verdict"] = "changed by a caller"  # the kept copy stays as it was
+    assert regionwatch.signal("canterbury", today)["verdict"] == "usual" and made == ["canterbury"]
+    lower = {k: {**r, "ndvi": 0.3} if int(k) < 10 else r for k, r in rows.items()}
+    for i in ids:
+        fieldwatch._readings_file(i).write_text(json.dumps({"rows": lower}), encoding="utf-8")
+    assert regionwatch.signal("canterbury", today)["verdict"] == "browner" and len(made) == 2
+    regionwatch.signal("canterbury", today + timedelta(days=1))
+    assert len(made) == 3
+    regionwatch._KEPT.clear()
+
+
+def test_source_sizes_are_given_from_the_last_count_after_a_restart(tmp_path, monkeypatch):
+    from worldmodel_api.routes import upkeep as upkeep_routes
+
+    monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
+    k = upkeep_routes._sizes_kept
+    k.clear()
+    for part, sub in (("raw", "a/2026"), ("vintages", "a")):
+        d = tmp_path / part / sub
+        d.mkdir(parents=True)
+        (d / "x.bin").write_bytes(b"0" * 100)
+    assert upkeep_routes._source_sizes() == {"a": 200}
+    for _ in range(100):
+        if upkeep_routes._sizes_file().exists():
+            break
+        time.sleep(0.05)
+    k.clear()  # as after a restart
+    go = threading.Event()
+    monkeypatch.setattr(upkeep_routes, "_walk_source_sizes", lambda: go.wait(10) and {"a": 300})
+    assert upkeep_routes._source_sizes() == {"a": 200}
+    go.set()
+    for _ in range(100):
+        if not k.working():
+            break
+        time.sleep(0.05)
+    assert upkeep_routes._source_sizes() == {"a": 300}
+    k.clear()
 
 
 def test_the_indicator_list_scans_are_kept_and_its_rows_left_as_read(kept_home):

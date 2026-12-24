@@ -5,7 +5,7 @@
 // Solid edge: the app's own models. Dashed: the crowd, experts or you.
 import Link from "next/link";
 import Flag from "@/components/Flag";
-import { actualWords, type Call, callWords, dueWords, type Grade, gradeMeaning, movedWords, num, usualWords } from "@/lib/calls";
+import { actualWords, type Call, callWords, dueWords, type Grade, gradeMeaning, movedWords, num, questionUnder, rangeWords, usualWords } from "@/lib/calls";
 
 export function GradeChip({ g, c }: { g: Grade; c?: Pick<Call, "kind" | "usual_label" | "src"> }) {
   return <span className={`grade-chip ${g.key}`} title={gradeMeaning(g, c)}>{g.label}</span>;
@@ -77,20 +77,22 @@ export function AheadPath({ c }: { c: Call }) {
   );
 }
 
-export default function CallCard({ c, names = {}, compact = false, showOutcome = false, showTopic, onAsk }: {
+export default function CallCard({ c, names = {}, compact = false, showOutcome = false, showTopic, under, onAsk }: {
   c: Call; names?: Record<string, string>; compact?: boolean; showOutcome?: boolean; showTopic?: string;
+  /** The country named in the heading above the card, left out of the question. */
+  under?: string;
   /** Offer "Ask the AI to forecast this" under open questions the AI can answer. */
   onAsk?: (c: Call) => void;
 }) {
   const usual = movedWords(c) ?? usualWords(c);
   const later = c.ahead?.length ?? 0;
-  const range = c.kind === "number" && c.lo !== null && c.hi !== null ? `Likely ${num(c.lo, c.unit, c.decimals)} to ${num(c.hi, c.unit, c.decimals)}` : null;
+  const range = rangeWords(c);
   const inner = (
     <>
       {(showTopic || c.elsewhere) && (
         <div className="call-foot"><b className="call-topic">{showTopic}</b>{c.elsewhere && <span>Outside your key countries</span>}</div>
       )}
-      <div className="call-q">{c.entity && c.entity !== "world" && <Flag id={c.entity} />} {c.question}</div>
+      <div className="call-q">{!under && c.entity && c.entity !== "world" && <Flag id={c.entity} />} {under ? questionUnder(c, under) : c.question}</div>
       <div className="call-v"><span className="call-big">{callWords(c)}</span>{usual && <span className="muted small">{usual}</span>}</div>
       {!compact && <RangeBar c={c} />}
       {!compact && later > 0 && (
@@ -115,7 +117,7 @@ export default function CallCard({ c, names = {}, compact = false, showOutcome =
     </>
   );
   const cls = `call-card${c.src === "team" ? " team" : c.who_kind !== "app" ? " other" : ""}${c.grade.key === "weak" ? " weak" : ""}${compact ? " compact" : ""}`;
-  const title = c.why.length ? `Why: ${c.why.join(" · ")}` : undefined;
+  const title = [c.unit && c.kind === "number" ? `In ${c.unit}` : "", c.why.length ? `Why: ${c.why.join(" · ")}` : ""].filter(Boolean).join("\n") || undefined;
   const card = c.href.startsWith("http")
     ? <a className={cls} href={c.href} target="_blank" rel="noreferrer" title={title}>{inner}</a>
     : <Link className={cls} href={c.href} title={title}>{inner}</Link>;

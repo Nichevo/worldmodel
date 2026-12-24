@@ -55,6 +55,7 @@ from typing import Callable
 from worldmodel_contract import catalogue
 from worldmodel_contract.geo import km
 
+from worldmodel_api import busy
 from worldmodel_api.ports import _has, _layer_props, _r, falls
 
 Q = Callable[[str, list], list[dict]]
@@ -753,8 +754,16 @@ def _lane_trade(q: Q, keys: list[str]) -> dict[str, dict]:
 
 def _cached(q: Q, settings: dict, today: date, build: str, get: Get | None = None,
             alerts_fn: Callable[[], list[dict]] | None = None) -> dict:
-    return _kept(f"watch:{build}:{today}:{settings.get('risk_watch_forecast', True)}", WATCH_KEEP,
-                 lambda: compute(q, today, settings, get, alerts_fn))  # type: ignore[return-value]
+    """compute()'s answer, worked out again every WATCH_KEEP seconds. It takes 12 s on the full data, so the last answer is given
+    at once while the new one is made; `refreshing` says so and the page asks again."""
+    live = bool(settings.get("risk_watch_forecast", True))
+    key = (live, today, build, int(time.time() // WATCH_KEEP))
+    d = _WATCH.get(key, lambda: compute(q, today, settings, get, alerts_fn), wait=120)
+    return {**d, "refreshing": _WATCH.key != key}
+
+
+# the last answer will do meanwhile, unless the forecast was switched on or off
+_WATCH = busy.Kept("the port and sea lane watch", stale_ok=lambda old, new: old is not None and old[0] == new[0])
 
 
 def watch(q: Q, kind: str = "port", view: str = "top", region: str | None = None, size: int | None = None,
@@ -798,7 +807,7 @@ def watch(q: Q, kind: str = "port", view: str = "top", region: str | None = None
     total = len(rows)
     as_of = next((r["as_of"] for r in d["places"] if r["kind"] == kind), d["as_of"])  # ports and lanes can end a week apart
     return {"rows": rows[offset:offset + limit], "count": total, "tiles": tiles, "notes": d["notes"], "as_of": as_of,
-            "today": d["today"], "forecast_ports": d.get("forecast_ports", 0), "alerts": d.get("alerts", 0),
+            "today": d["today"], "refreshing": d.get("refreshing", False), "forecast_ports": d.get("forecast_ports", 0), "alerts": d.get("alerts", 0),
             "regions": [{"id": k, "name": n} for k, n, _ in REGIONS], "key_countries": keys}
 
 

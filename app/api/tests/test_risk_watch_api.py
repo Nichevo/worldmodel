@@ -82,6 +82,7 @@ def client(tmp_path, monkeypatch):
     con.close()
     core.warehouse = Warehouse(str(db))
     risk_watch._cache.clear()
+    risk_watch._WATCH.clear()
     monkeypatch.setattr(risk_watch, "_http_get", fake_get)
     monkeypatch.setattr(risk_watch, "_today", lambda: TODAY)
     from worldmodel_api import disasters
@@ -90,6 +91,7 @@ def client(tmp_path, monkeypatch):
     yield TestClient(main.app)
     core.warehouse = Warehouse(str(SAMPLE))
     risk_watch._cache.clear()
+    risk_watch._WATCH.clear()
 
 
 def test_port_watch(client):

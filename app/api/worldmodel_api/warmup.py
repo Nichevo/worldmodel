@@ -54,6 +54,7 @@ MAP_PATHS = [
     "/api/v1/layers/heat_now", "/api/v1/layers/air_now", "/api/v1/layers/fires_now", "/api/v1/layers/fires_week",
     "/api/v1/layers/storms_active", "/api/v1/layers/coral_alerts", "/api/v1/watch/events/layer",
     "/api/v1/routes/airports?days=7", "/api/v1/routes/map?days=7&min_per_day=0.5&scope=all",
+    "/api/v1/routes/table", "/api/v1/watch/regions", "/api/v1/source-health", "/api/v1/watch/events",
     "/api/v1/map-events?start={start}&end={end}", "/api/v1/geo/ne_land_names?zoom=1.6",
 ]
 

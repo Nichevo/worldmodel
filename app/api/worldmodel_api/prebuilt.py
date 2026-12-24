@@ -201,7 +201,8 @@ def kept(name: str, build: str, make: Callable[[], Any]) -> Any:
 # notes or the forecasts log). Each is kept per build and query; a call with ?x=1 and one without are two copies.
 PAGES = [
     r"/stress/past(/[A-Z0-9_-]+)?", r"/outlook/trouble/past", r"/pressures/(meta|map|check)",
-    r"/sectors/(overview|prices|mines|mine-lead-times|leaders|by-country|glossary)",
+    r"/sectors/(overview|prices|mines|mine-lead-times|leaders|by-country|glossary)", r"/sectors/(?P<sector>[a-z0-9_]+)",
+    r"/transport/pressure/(causes|map)",
     r"/cities/(largest|scores)", r"/land/cities", r"/crops/(levels|top|where/[^/]+|place/[^/]+)", r"/food/(leaders|podium)",
     r"/climate(/(enso|headlines|sea-ice|storms|policy))?", r"/economy/(currencies|markets)", r"/crises", r"/tourism",
     r"/energy/electricity-mix", r"/disease/(now|forecast-map)", r"/scorecard", r"/datasets", r"/alike/move",
@@ -219,6 +220,14 @@ def page_ok(path: str) -> bool:
     m = _PAGES.match(path)
     if not m:
         return False
+    sector = m.groupdict().get("sector")
+    if sector:  # a sector's own page, not another call under /sectors
+        try:
+            from worldmodel_contract import sectors as sec
+
+            return sec.sector(sector) is not None
+        except Exception:  # noqa: BLE001
+            return False
     layer = m.groupdict().get("layer")
     if layer:
         try:

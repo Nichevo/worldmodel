@@ -449,6 +449,17 @@ def episodes() -> dict:
 
 
 @lru_cache
+def bank_crises() -> dict:
+    """The IMF's list of systemic banking crises (bank_crises.yaml), as spells in order of country and year;
+    `to` is None where the list gives no last year."""
+    data = dict(_yaml("bank_crises.yaml") or {})
+    loose = {(e, int(y)) for e, ys in (data.pop("borderline", None) or {}).items() for y in ys}
+    data["spells"] = [{"entity_id": e, "from": int(y[0]), "to": int(y[1]) if len(y) > 1 else None, "borderline": (e, int(y[0])) in loose}
+                      for e, ys in data.pop("crises", {}).items() for y in ys]
+    return data
+
+
+@lru_cache
 def shocks() -> dict:
     """Big shocks on timelines (shocks.yaml): groups and areas, each with the series it can show,
     the countries offered, how shocks are compared (index or points), the window compared and the

@@ -28,42 +28,24 @@ const ask = (title: string, label: string, text: string) => openAsk({ title, par
 const pct = (p: number) => `${Math.round(p * 100)}%`;
 const signed = (v: number | null) => (v == null ? "" : `${v > 0 ? "+" : ""}${Math.round(v)}%`);
 
-function NowBar({ r }: { r: WatchRow }) {
-  const ref = r.basis === "usual" && r.status !== "normal" ? r.usual_weekly : r.normal_weekly;
-  const ratio = ref && r.now_weekly != null ? r.now_weekly / ref : null;
-  if (ratio == null) return null;
-  const w = Math.max(2, Math.min(100, Math.round((ratio / 1.4) * 100)));
-  const down = r.status && r.status !== "normal";
-  return (
-    <span aria-hidden style={{ display: "block", position: "relative", width: 110, height: 6, borderRadius: 3, background: "var(--surface-2)", marginTop: 4 }}>
-      <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${w}%`, borderRadius: 3, background: down ? "var(--series-8)" : "var(--accent)" }} />
-      <span style={{ position: "absolute", top: -3, bottom: -3, width: 2, left: `${100 / 1.4}%`, background: "var(--ink-2)" }} />
-    </span>
-  );
-}
-
 function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; onOpen: () => void; logged?: string; onLog: () => void }) {
   const name = useEntityNames();
   const [label, tone] = r.status ? STATUS[r.status] : ["Too few ships to call", "muted"];
   const unit = r.kind === "port" ? "calls" : "ships";
   const usual = r.basis === "usual" && r.vs_usual != null && r.status !== "normal";
   const ref = usual ? r.usual_weekly : r.normal_weekly;
-  const since = usual ? `${signed(r.vs_usual)} on usual years` : signed(r.vs_normal);
+  const since = signed(usual ? r.vs_usual : r.vs_normal);
   const pressure = r.kind === "port" ? `/transport?tab=pressure&place=port:${encodeURIComponent(r.id)}` : `/transport?tab=pressure&place=chokepoint:${encodeURIComponent(r.id)}`;
   return (
     <Fragment>
-      <tr style={{ cursor: "pointer" }} onClick={onOpen} className={open ? "on" : ""}>
-        <td><b>{r.name}</b>{r.entity_id && r.kind === "port" ? <span className="muted"> {name(r.entity_id)}</span> : null}
-          {r.kind === "chokepoint" && r.shores?.length ? <div className="muted">{r.shores.join(", ")}</div> : null}</td>
-        <td className="nowrap">{r.now_weekly == null ? "" : Math.round(r.now_weekly).toLocaleString()}
-          {ref ? <span className="muted"> vs {Math.round(ref).toLocaleString()} ({since})</span> : null}<NowBar r={r} /></td>
-        <td><b className={tone}>{label}</b></td>
-        <td className="hide-narrow"><div className="chips-row" style={{ margin: 0 }}>{r.tags.slice(0, 3).map((t) => <span key={t} className="chip">{t}</span>)}</div></td>
-        <td>{r.chance == null ? <span className="muted">{r.note}</span>
-          : <><span className={`pill ${r.level ? LEVEL_TONE[r.level] : ""}`}>{r.level} · {pct(r.chance)}</span>
-            {r.status === "disrupted" ? <div className="muted">still disrupted</div> : null}</>}</td>
-        <td>{r.impact ? <><b>{r.impact.level ?? ""}</b><div className="muted">{r.impact.text}</div></> : <span className="muted">not known</span>}</td>
-        <td className="nowrap">{r.chance != null ? <button className="link" disabled={!!logged} onClick={(e) => { e.stopPropagation(); onLog(); }}>{logged ?? "Log this call"}</button> : null}</td>
+      <tr onClick={onOpen} className={open ? "on" : ""}>
+        <td><button className="link" aria-expanded={open}>{r.name}</button>{r.entity_id && r.kind === "port" ? <span className="muted"> {name(r.entity_id)}</span> : null}</td>
+        <td className="num">{r.now_weekly == null ? "" : Math.round(r.now_weekly).toLocaleString()}</td>
+        <td className="num nowrap" title={ref ? `Normal: ${Math.round(ref).toLocaleString()} ${unit} a week` : undefined}>{since}</td>
+        <td><b className={tone}>{r.status === "disrupted" && r.chance != null ? "Still disrupted" : label}</b></td>
+        <td className="nowrap">{r.chance == null ? <span className="muted">{r.note}</span> : <span className={`pill ${r.level ? LEVEL_TONE[r.level] : ""}`}>{r.level} · {pct(r.chance)}</span>}</td>
+        <td className="hide-narrow">{r.impact ? r.impact.level ?? "" : <span className="muted">not known</span>}</td>
+        <td className="nowrap hide-narrow">{r.chance != null ? <button className="link" disabled={!!logged} onClick={(e) => { e.stopPropagation(); onLog(); }}>{logged ?? "Log this call"}</button> : null}</td>
       </tr>
       {open ? (
         <tr><td colSpan={7} style={{ background: "var(--surface-2)" }}>
@@ -75,6 +57,7 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
                 {r.parts.map((p, i) => <tr key={i}><td>{p.label}</td><td className="num nowrap">{pct(p.p)}</td></tr>)}
                 {r.chance != null ? <tr><td><b>Together</b></td><td className="num"><b>{pct(r.chance)}</b></td></tr> : null}
               </tbody></table>
+              {r.tags.length ? <div style={{ marginTop: 6 }}>Seen now: {r.tags.join(", ")}.</div> : null}
               {r.crowd?.length ? <div style={{ marginTop: 6 }}>Crowd, shown beside not mixed in: {r.crowd.map((c) => (
                 <div key={c.key}>{c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.title}</a> : c.title} <b>{pct(c.chance)}</b>
                   <span className="muted"> ({c.site}{c.closes ? `, closes ${dayText(c.closes)}` : ""})</span></div>))}</div> : null}
@@ -84,6 +67,7 @@ function Row({ r, open, onOpen, logged, onLog }: { r: WatchRow; open: boolean; o
               {r.impact ? <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
                 <li>{r.impact.text}{r.impact.share != null ? `, about ${Math.round(r.impact.share)}% of a normal month` : ""} <span className="muted">({r.impact.basis})</span></li>
                 {r.impact.lines.map((l) => <li key={l}>{l}</li>)}</ul> : <p className="muted">No past hits here or at places like it yet.</p>}
+              {r.kind === "chokepoint" && r.shores?.length ? <div className="muted">Between {r.shores.join(", ")}.</div> : null}
               <div className="muted">Usually about {Math.round(r.weekly ?? 0).toLocaleString()} {unit} a week.
                 {r.usual_weekly != null && r.vs_usual != null ? ` In the busiest three of the last six years, ${Math.round(r.usual_weekly).toLocaleString()} (${signed(r.vs_usual)}).` : ""} Four weeks to {dayText(r.as_of)}.</div>
             </div>
@@ -113,9 +97,14 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
   const [open, setOpen] = useState<string | null>(null);
   const [logged, setLogged] = useState<Record<string, string>>({});
   useEffect(() => {
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined;
+    // the last answer comes at once while a newer one is worked out: ask again until it is the new one
+    const ask = (again: number) => api.riskWatch({ kind, view, region: region || undefined, size: kind === "port" && size ? size : undefined, limit })
+      .then((r) => { if (!live) return; setD(r); if (r.refreshing && again > 0) timer = setTimeout(() => ask(again - 1), 8000); })
+      .catch((e) => { if (live) setErr(String(e).slice(0, 200)); });
     setErr(null);
-    api.riskWatch({ kind, view, region: region || undefined, size: kind === "port" && size ? size : undefined, limit })
-      .then(setD).catch((e) => setErr(String(e).slice(0, 200)));
+    ask(5);
+    return () => { live = false; clearTimeout(timer); };
   }, [kind, view, region, size, limit]);
   useEffect(() => { setLimit(kind === "port" ? 10 : 6); }, [kind, view, region, size]);
 
@@ -172,9 +161,9 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
       </div>
       {err ? <p className="small tone-bad">Could not load: {err}</p> : !d ? <p className="small muted">Working it out (the first time reads the weather forecast for ports, which takes a few seconds)…</p> : (
         <div style={{ overflowX: "auto" }}>
-          <table className="small">
-            <thead><tr><th>{kind === "port" ? "Port" : "Sea lane"}</th><th>{kind === "port" ? "Calls a week vs normal" : "Ships a week vs normal"}</th><th>Where it stands</th>
-              <th className="hide-narrow">What&apos;s driving it</th><th>Chance in 30 days</th><th>If it happens</th><th /></tr></thead>
+          <table className="small click-rows">
+            <thead><tr><th>{kind === "port" ? "Port" : "Sea lane"}</th><th className="num">{kind === "port" ? "Calls a week" : "Ships a week"}</th><th className="num">Against normal</th>
+              <th>Now</th><th>Chance in 30 days</th><th className="hide-narrow">If it happens</th><th className="hide-narrow" /></tr></thead>
             <tbody>{groups.map(([g, list]) => (
               <Fragment key={g ?? "all"}>
                 {grouped && kind === "port" && !region ? <tr><td colSpan={7} className="ink-2" style={{ paddingTop: 12 }}><b>{regionName(g)}</b></td></tr> : null}
@@ -188,7 +177,7 @@ export function RiskWatchCard({ kind }: { kind: Kind }) {
           {d.count > rows.length ? <>
             <button onClick={() => setLimit(limit + 20)}>Show the next {Math.min(20, d.count - rows.length)}</button>
             <button onClick={() => setLimit(d.count)}>Show all {d.count.toLocaleString()}</button></> : null}
-          <span className="muted">{rows.length} of {d.count.toLocaleString()} shown. Click a row for how the chance was worked out.</span>
+          <span className="muted">{rows.length} of {d.count.toLocaleString()} shown. Press a line for how the chance was worked out and what it would cost.</span>
         </div>) : null}
       {d?.notes.map((n) => <p key={n} className="caption">{n}</p>)}
       <Fold head={<span className="small">How the chance and the cost are worked out</span>}><p className="caption">
