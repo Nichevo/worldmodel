@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Beside from "@/components/Beside";
 import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
@@ -134,6 +135,26 @@ function NowTab({ measure, m, onCountry }: { measure: string; m: Measure | null;
   const values = countries.map((r) => ({ entity_id: r.entity, value: r.ratio !== null ? r.ratio * 100 : r.value, status: "E" }));
   const byRatio = countries.some((r) => r.ratio !== null);
   const rows = d.rows.filter((r) => !filter || r.name.toLowerCase().includes(filter.toLowerCase()));
+  const none = showFc && !!fm && !fm.rows.length;
+  const levels = "Level: under 67% of usual is low, 67 to 150% usual, 150 to 300% high, over 300% well above usual. A place needs at least three earlier years to have a usual.";
+  const finder = (
+    <div className="chips-row small">
+      <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a place" aria-label="Find a place" />
+      <CardAsk onAsk={() => openAsk({ title: `${d.measure.label} now`, parts: [{ key: "data", kind: "data", label: "Latest week",
+        text: d.rows.map((r) => `${r.name}: ${fmt(r.value, m ?? d.measure)}, usual ${fmt(r.usual, m ?? d.measure)}, ${r.trend ?? ""}`).join("\n") }] })} />
+    </div>);
+  const places = (
+    <table className="small click-rows fits">
+      <thead><tr><th>Place</th><th className="num">Value</th><th className="num">Against usual</th><th>Level</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }} onClick={() => onCountry(r.entity)}
+          title={`Week of ${weekLabel(r.week)}${r.trend ? `, ${trendWord(r.trend)}` : ""}${r.usual !== null ? `; usual ${fmt(r.usual, d.measure)}` : ""}`}>
+          <td><button className="link"><Flag id={r.entity} />{r.name}</button> <span className="muted">{trendWord(r.trend)}</span></td>
+          <td className="num">{fmt(r.value, d.measure)}</td>
+          <td className="num">{r.ratio !== null ? `${Math.round(r.ratio * 100)}%` : "–"}</td>
+          <td><LevelPill level={r.level} words={d.levels} /></td>
+        </tr>))}</tbody>
+    </table>);
   return (
     <>
       {canForecast && (
@@ -146,67 +167,48 @@ function NowTab({ measure, m, onCountry }: { measure: string; m: Measure | null;
             usual, northern {fm.signals.northern?.ratio ? `${Math.round(fm.signals.northern.ratio * 100)}%` : "–"}</span>}
         </div>
       )}
-      {showFc && (
+      {showFc && !none && (
+        <Beside name="Forecast peaks" head={<h3 style={{ margin: 0 }}>Forecast peak in each place</h3>} list={!fm ? null :
+          <table className="small click-rows fits">
+            <thead><tr><th>Place</th><th className="num">Peak</th><th>Around</th><th className="num">Of usual</th></tr></thead>
+            <tbody>{fm.rows.map((r) => (
+              <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }} onClick={() => onCountry(r.entity)} title={`${r.season} season${r.weeks_seen ? "" : ", not started"}; likely ${fmt(r.peak_lo, m ?? d.measure)} to ${fmt(r.peak_hi, m ?? d.measure)}`}>
+                <td><button className="link"><Flag id={r.entity} />{r.name}</button></td>
+                <td className="num">{r.peak_passed ? <span className="muted">passed</span> : fmt(r.peak, m ?? d.measure)}</td>
+                <td className="muted">{weekLabel(r.peak_week)}</td>
+                <td className="num" style={{ color: r.vs_normal >= 1.3 ? "var(--bad)" : r.vs_normal <= 0.77 ? "var(--good)" : undefined }}>{Math.round(r.vs_normal * 100)}%</td>
+              </tr>))}</tbody>
+          </table>}>
         <div className="card">
           <h3>Forecast peak of each country&apos;s season under way (or next), as % of its usual peak</h3>
-          {!fm ? <p className="muted">Working out forecasts…</p> : !fm.rows.length ? <p className="muted">No forecasts: each needs three or more earlier seasons.</p> : (
+          {!fm ? <p className="muted beside-wait">Working out forecasts…</p> : (
             <>
-              <div className="map-box" style={{ height: 420 }}>
+              <div className="map-box beside-map" style={{ height: 520 }}>
                 <WorldMap fill values={fm.rows.filter((r) => /^[A-Z]{3}$/.test(r.entity)).map((r) => ({ entity_id: r.entity, value: Math.round(r.vs_normal * 100), status: "P" }))}
                   unit="% of usual peak" decimals={0} diverging={false} onPick={onCountry} />
               </div>
-              <table className="small">
-                <thead><tr><th>Place</th><th>Season</th><th style={{ textAlign: "right" }}>Forecast peak</th><th style={{ textAlign: "right" }}>Likely range</th>
-                  <th>Around</th><th style={{ textAlign: "right" }}>Of usual peak</th></tr></thead>
-                <tbody>{fm.rows.filter((r) => !filter || r.name.toLowerCase().includes(filter.toLowerCase())).slice(0, 60).map((r) => (
-                  <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }}>
-                    <td><button className="link" onClick={() => onCountry(r.entity)}><Flag id={r.entity} />{r.name}</button></td>
-                    <td className="muted">{r.season}{r.weeks_seen ? "" : " (not started)"}</td>
-                    <td style={{ textAlign: "right" }}>{r.peak_passed ? <span className="muted">passed</span> : fmt(r.peak, m ?? d.measure)}</td>
-                    <td style={{ textAlign: "right" }} className="muted">{fmt(r.peak_lo, m ?? d.measure)}-{fmt(r.peak_hi, m ?? d.measure)}</td>
-                    <td className="muted">{weekLabel(r.peak_week)}</td>
-                    <td style={{ textAlign: "right", color: r.vs_normal >= 1.3 ? "var(--bad)" : r.vs_normal <= 0.77 ? "var(--good)" : undefined }}>{Math.round(r.vs_normal * 100)}%</td>
-                  </tr>))}</tbody>
-              </table>
               <p className="caption">Each forecast scales the country&apos;s past seasons by how big the latest season was in the other hemisphere (at half
-                strength) and fits them to the weeks seen so far. Click a country for its forecast chart and how well past forecasts did.</p>
+                strength) and fits them to the weeks seen so far. Press a country for its forecast chart and how well past forecasts did.</p>
             </>
           )}
         </div>
+        </Beside>
       )}
-      {!showFc && countries.length > 1 && (
+      {none && <p className="small muted">No forecasts yet: each needs three or more earlier seasons. The latest week is shown instead.</p>}
+      {showFc && !none ? null : countries.length > 1 ? (
+        <Beside name="Places" head={<><h3 style={{ margin: 0 }}>Latest week in each place</h3>{finder}</>} list={places}>
         <div className="card">
           <h3>{byRatio ? "Latest week as % of the usual for the time of year" : `Latest week: ${d.measure.label}`}</h3>
-          <div className="map-box" style={{ height: 420 }}>
+          <div className="map-box beside-map" style={{ height: 520 }}>
             <WorldMap fill values={values.filter((v) => byRatio ? countries.find((c) => c.entity === v.entity_id)?.ratio !== null : true)}
               unit={byRatio ? "% of usual" : d.measure.unit} decimals={0} diverging={false} onPick={onCountry} />
           </div>
-          <p className="caption">Click a country to see its seasons. Places whose latest week is more than 8 weeks behind the newest are left off.</p>
+          <p className="caption">Press a country to see its seasons. Places whose latest week is more than 8 weeks behind the newest are left off. {levels}</p>
         </div>
+        </Beside>
+      ) : (
+        <div className="card"><div className="card-head"><h3>{d.measure.label}, latest week in each place</h3></div>{finder}{places}<p className="caption">{levels}</p></div>
       )}
-      <div className="card">
-        <div className="card-head"><h3>{d.measure.label}, latest week in each place</h3>
-          <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter places" aria-label="Filter places" />
-          <CardAsk onAsk={() => openAsk({ title: `${d.measure.label} now`, parts: [{ key: "data", kind: "data", label: "Latest week",
-            text: d.rows.map((r) => `${r.name}: ${fmt(r.value, m ?? d.measure)}, usual ${fmt(r.usual, m ?? d.measure)}, ${r.trend ?? ""}`).join("\n") }] })} /></div>
-        <table className="small">
-          <thead><tr><th>Place</th><th>Week of</th><th style={{ textAlign: "right" }}>Value</th><th style={{ textAlign: "right" }}>Usual</th>
-            <th style={{ textAlign: "right" }}>Against usual</th><th>Level</th><th>Trend</th></tr></thead>
-          <tbody>{rows.map((r) => (
-            <tr key={r.entity} style={{ fontWeight: KEY.includes(r.entity) ? 600 : undefined }}>
-              <td><button className="link" onClick={() => onCountry(r.entity)}><Flag id={r.entity} />{r.name}</button></td>
-              <td className="muted">{weekLabel(r.week)}</td>
-              <td style={{ textAlign: "right" }}>{fmt(r.value, d.measure)}</td>
-              <td style={{ textAlign: "right" }} className="muted">{fmt(r.usual, d.measure)}</td>
-              <td style={{ textAlign: "right" }}>{r.ratio !== null ? `${Math.round(r.ratio * 100)}%` : "–"}</td>
-              <td><LevelPill level={r.level} words={d.levels} /></td>
-              <td className="muted">{trendWord(r.trend)}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-        <p className="caption">Level: below 67% of usual is low, 67-150% usual, 150-300% high, over 300% well above usual. A place needs at least three
-          earlier years to have a usual.</p>
-      </div>
     </>
   );
 }

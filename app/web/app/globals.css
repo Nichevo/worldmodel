@@ -812,6 +812,7 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 /* Tall enough for the whole world at the box's width: the map keeps the world as wide as the box,
    so a short, wide box cut off the north and south. */
 .map-box { aspect-ratio: 1.8; min-height: 300px; max-height: 80vh; display: flex; flex-direction: column; }
+.map-box[style*="height"] { aspect-ratio: auto; } /* a map given a height fills its card's width */
 
 /* Local AI: the Ask AI box, highlight menu, toasts, AI notes and Highlights pages */
 .ask-ai { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); z-index: 60; display: flex; flex-direction: column;
@@ -2897,6 +2898,11 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 .week-pick input { flex: 1; min-width: 90px; }
 .beside-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .beside-map { aspect-ratio: auto; height: 400px; margin: 8px 0 0; }
+.beside.inside > .beside-list > .card { border: 0; padding: 0; background: none; } /* the same, inside a card */
+/* The other way round: a short list on the left, what is picked on the right (Satellite > Disasters and events) */
+.grid.list-first { grid-template-columns: minmax(260px, 1fr) minmax(0, 2.4fr); align-items: start; gap: 12px; }
+.list-first-list { max-height: 760px; overflow: auto; }
+@media (max-width: 900px) { .grid.list-first { grid-template-columns: minmax(0, 1fr); } .list-first-list { max-height: 340px; } }
 .beside-wait { min-height: 380px; }
 .beside-scroll .group-row th { background: var(--grid); text-align: left; }
 /* A chart with its key figures at its right-hand side (farming regions) */
