@@ -141,7 +141,7 @@ function OnTimeLines({ shares, notes }: { shares: Shares | null; notes: Record<s
 function ShareTable({ what, list, days }: { what: string; list: Share[]; days: number }) {
   return (
     <>
-      <table className="small fit"><thead><tr><th>{what}</th><th className="num">On time</th><th className="num">Calls</th><th className="num">Average late</th></tr></thead>
+      <table className="small tight"><thead><tr><th>{what}</th><th className="num">On time</th><th className="num">Calls</th><th className="num">Average late</th></tr></thead>
         <tbody>{list.map((x) => <tr key={x.name}><td>{x.name}</td><td className="num">{pct(x)}</td><td className="num">{x.calls.toLocaleString("en")}</td><td className="num">{Math.round(x.avg_late_h)} h</td></tr>)}</tbody></table>
       <p className="caption">The share of calls we saw arrive within a day of their first booking, over {days} days. Our own sample from these ports, not an industry table; under {FEW} calls says little.</p>
     </>

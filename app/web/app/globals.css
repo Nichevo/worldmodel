@@ -734,8 +734,8 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 .guide-table .nowrap { white-space: nowrap; }
 .more-rows { margin: 10px 0 0; gap: 8px; }
 /* a table of a few short columns, as wide as it needs to be */
-table.fit { width: auto; }
-table.fit th + th, table.fit td + td { padding-left: 28px; }
+table.tight { width: auto; }
+table.tight th + th, table.tight td + td { padding-left: 28px; }
 table.board button.link { padding: 0; min-height: 0; line-height: inherit; }
 table.board tr.day th { padding: 12px 6px 4px; color: var(--ink); font-size: 0.85rem; border-bottom: 1px solid var(--border); }
 /* Top partner countries: name, a bar scaled to the largest, the number. */
