@@ -2506,8 +2506,6 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .call-tally { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; margin: 10px 0; background: var(--surface-2); border-radius: 8px; font-size: 0.9rem; }
 .call-patterns h3 { margin: 0 0 4px; font-size: 0.95rem; }
 .call-patterns ul { margin: 0; padding-left: 18px; }
-.call-back td { vertical-align: top; }
-.call-row.open td { background: var(--surface-2); }
 .call-detail-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; padding: 6px 0; }
 .call-detail-grid h4 { margin: 0 0 6px; font-size: 0.9rem; }
 @media (max-width: 800px) { .call-detail-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -2892,7 +2890,7 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 
 /* A long list beside its map or chart, as tall as they are (components/Beside.tsx) */
 .beside { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 16px; }
-.beside-list { position: relative; min-height: 480px; min-width: 0; }
+.beside-list { position: relative; min-height: 560px; min-width: 0; }
 .beside-list > .card { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .beside-list input[type="search"] { width: 100%; }
 .beside-scroll { flex: 1; min-height: 0; overflow-y: auto; }
