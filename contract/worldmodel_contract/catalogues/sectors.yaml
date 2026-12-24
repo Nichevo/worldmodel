@@ -5,7 +5,8 @@
 #               whose trade is summed from CEPII BACI for that stage
 #   production  where its production by country comes from, best first:
 #                 fao: FAOSTAT item (and element, default Production)
-#                 wmd: World Mining Data sheet name (matched loosely)
+#                 wmd: World Mining Data sheet name (matched loosely); wmd_times turns its content (lithium
+#                   oxide) into the stage's own
 #                 usgs: "COMMODITY|type words" in USGS Mineral Commodity Summaries
 #                 indicator: an indicator already in the catalogue (OWID energy and so on)
 #   unit        unit of production (tonnes unless said)
@@ -326,7 +327,7 @@ sectors:
       - id: lithium_raw
         name: Lithium mined (content)
         hs: ["253090"]
-        production: {wmd: Lithium, usgs: "lithium|mine"}
+        production: {wmd: Lithium, wmd_times: 0.4645, usgs: "lithium|mine"}  # WMD gives lithium oxide (Li2O); 46.45% of it is lithium
         how:
           inputs: Hard rock (spodumene, mostly Australia) or brine pumped into evaporation ponds (Chile, Argentina).
           energy: Brine uses sun for evaporation over 12 to 18 months; hard rock needs heat for roasting, often from coal in China.

@@ -786,7 +786,7 @@ def recession_now(q: Q, version: str) -> list[dict]:
             continue
         y, mo = (int(x) for x in c["month"].split("-"))
         t = outlook.md(y * 12 + mo - 1 + 12).isoformat()[:7]
-        why = [f"{d.get('about') or d.get('feature')}: {_fmt(d.get('value'), 2)}{d.get('unit') or ''}"
+        why = [f"{d.get('about') or d.get('feature')}: {_fmt(d.get('value'), 2)}{'' if (d.get('unit') or '%') == '%' else ' '}{d.get('unit') or ''}"
                f" ({'raises' if (d.get('push') or 0) > 0 else 'lowers'} the odds)" for d in (c.get("drivers") or [])[:4]]
         if base.get(c["model"]) is not None:
             why.append(f"Base rate {round(100 * base[c['model']])}% of months")

@@ -82,6 +82,14 @@ def test_a_toll_shared_by_countries_is_put_on_none_of_them():
     assert got["NZL"][4] == "Earthquake" and got["NZL"][8] == 2  # an item with no English name goes by what it was
 
 
+def test_a_wildfire_typed_with_a_two_digit_year_is_put_in_this_century():
+    row = {"e": {"value": "http://www.wikidata.org/entity/Q1"}, "iso3": {"value": "USA"}, "eLabel": {"value": "Millberry Fire"},
+           "typeName": {"value": "wildfire"}, "date": {"value": "0020-06-24T00:00:00Z"}}
+    old = {**row, "e": {"value": "http://www.wikidata.org/entity/Q2"}, "eLabel": {"value": "Vesuvius"}, "iso3": {"value": "ITA"},
+           "typeName": {"value": "volcanic eruption"}, "date": {"value": "0079-08-24T00:00:00Z"}}
+    assert {e[0]: e[5].year for e in disaster_events([row, old])} == {"USA": 2020, "ITA": 79}
+
+
 def test_wikidata_accidents_and_visited_places(built):
     _, con = built
     acc = {(r[0], r[1]): (r[2], r[3]) for r in con.execute(

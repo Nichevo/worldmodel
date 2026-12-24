@@ -48,8 +48,8 @@ def test_a_weak_source_alone_raises_to_some_at_most():
 
 
 def test_measures_that_count_different_things_are_not_graded():
-    g = s.grade("sp_lithium_raw", [("usgs_mcs", 91700), ("wmd", 204200)], False)
-    assert g.mark == "differ" and "lithium" in s.differ_why("sp_lithium_raw")
+    g = s.grade("sp_iron_ore", [("usgs_mcs", 960e6), ("wmd", 591e6)], False)
+    assert g.mark == "differ" and "iron" in s.differ_why("sp_iron_ore")
 
 
 def test_known_disputes_and_kinds():

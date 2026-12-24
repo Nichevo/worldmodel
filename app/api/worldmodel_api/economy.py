@@ -20,6 +20,7 @@ from worldmodel_contract.queries import period_label
 
 Rows = Callable[..., list[dict]]
 RECENT_DAYS = 3 * 366  # a figure older than this is not "now"
+STOPPED_DAYS = 2 * 366  # a monthly or quarterly series this far behind has stopped, and is left out
 STALE_GAP_DAYS = 70  # a source more than about two months behind another gives way to it
 LOOK_BACK_YEARS = 6
 
@@ -42,14 +43,14 @@ def _points(q: Rows, inds: list[str], ids: list[str] | None, today: date) -> dic
                   AND s.breakdown = '' AND s.variant = 'central' AND s.status = 'E' AND isfinite(s.value)
                 ORDER BY s.period_start""", params)
     by: dict[tuple[str, str], dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    rank: dict[str, int] = {}
+    rank: dict[tuple[str, str], int] = {}  # a source's place is its own for each figure
     for r in got:
         by[(r["i"], r["e"])][r["src"]].append(r)
-        rank[r["src"]] = min(rank.get(r["src"], 99), r["rk"] or 99)
+        rank[(r["i"], r["src"])] = r["rk"] or 99
     out = {}
     cutoff = today - timedelta(days=RECENT_DAYS)
     for k, srcs in by.items():
-        ranked = sorted(srcs, key=lambda s: rank.get(s, 99))
+        ranked = sorted(srcs, key=lambda s: rank.get((k[0], s), 99))
         fresh = [s for s in ranked if srcs[s][-1]["d"] >= cutoff] or ranked
         pick = fresh[0]
         # a lower-ranked source wins when the first has stopped well behind it (the OECD's EU prices
@@ -57,7 +58,9 @@ def _points(q: Rows, inds: list[str], ids: list[str] | None, today: date) -> dic
         newest = max(fresh, key=lambda s: srcs[s][-1]["d"])
         if srcs[newest][-1]["d"] > srcs[pick][-1]["d"] + timedelta(days=STALE_GAP_DAYS):
             pick = newest
-        out[k] = srcs[pick]
+        # one rhythm: Australia's prices came by the quarter until 2025 and come by the month since
+        same = [p for p in srcs[pick] if p["f"] == srcs[pick][-1]["f"]]
+        out[k] = same if len(same) > 1 else srcs[pick]
     return out
 
 
@@ -70,14 +73,15 @@ def _year_before(pts: list[dict]) -> dict | None:
 def _change(kind: str, now: float, before: float | None) -> float | None:
     if before is None:
         return None
-    if kind == "pct":
-        return round(100 * (now / before - 1), 3) if before else None
+    if kind == "pct":  # of a figure that can be below nothing (a balance, a change in stocks) a percentage says nothing
+        return round(100 * (now / before - 1), 3) if before > 0 and now >= 0 else None
     return round(now - before, 4)
 
 
 def _pick(fig: dict, pts: dict, entity: str, today: date) -> tuple[str, list[dict]] | None:
     cutoff = today - timedelta(days=RECENT_DAYS)
     tried = [(i, pts.get((i, entity))) for i in fig.get("use") or []]
+    tried = [(i, p) for i, p in tried if p and (p[-1]["f"] == "A" or p[-1]["d"] >= today - timedelta(days=STOPPED_DAYS))]
     for i, p in tried:
         if p and p[-1]["d"] >= cutoff:
             return i, p
@@ -102,7 +106,7 @@ def next_releases(today: date) -> dict[tuple[str, str], dict]:
 def _meta(q: Rows, inds: list[str]) -> dict[str, dict]:
     if not inds:
         return {}
-    return {r["indicator_id"]: r for r in q("""SELECT indicator_id, name, unit, decimals, frequency FROM indicators
+    return {r["indicator_id"]: r for r in q("""SELECT indicator_id, name, CASE unit WHEN '%' THEN 'percent' ELSE unit END AS unit, decimals, frequency FROM indicators
                                                 WHERE indicator_id IN (SELECT unnest(?))""", [inds])}
 
 

@@ -289,7 +289,7 @@ class WorldBankWDI(Connector):
     fetch_every_days = 7  # checked at most this often; the site answering "not changed" also skips the download
     fetch_version = 3  # 2: the API fallback asks for the Scorecard series too; 3: and for every year (date=1960:<this year>), refusing a cut-short answer
     carried_series = {"protected_sea_share": "the World Bank stopped publishing ER.MRN.PTMR.ZS in late 2026"}
-    stage_version = 10  # 10: a share's unit from the series' own name (high-tech exports said % of GDP); 9: marine protected areas kept from older vintages after the World Bank dropped it; 8: water, sanitation, clean cooking, nurses and air pollution deaths as main series (the Scorecard); 2: income per person in local currency became main series (gni/gdp_per_capita_lcu); 3: fixed broadband subscriptions; 4: science series; 5: high-tech exports back under high_tech_share_exports (4 mapped the code twice); 6: pollution and protected areas; 7: tourism, air, port and rail traffic
+    stage_version = 11  # 11: no lending rate of 0 (New Zealand's from 2022 on); 10: a share's unit from the series' own name (high-tech exports said % of GDP); 9: marine protected areas kept from older vintages after the World Bank dropped it; 8: water, sanitation, clean cooking, nurses and air pollution deaths as main series (the Scorecard); 2: income per person in local currency became main series (gni/gdp_per_capita_lcu); 3: fixed broadband subscriptions; 4: science series; 5: high-tech exports back under high_tech_share_exports (4 mapped the code twice); 6: pollution and protected areas; 7: tourism, air, port and rail traffic
 
     def default_release(self, fetched_at: datetime) -> str:
         return fetched_at.strftime("%Y-%m")  # the file has no release name of its own
@@ -478,7 +478,8 @@ class WorldBankWDI(Connector):
             FROM (UNPIVOT wdi_raw ON {year_list} INTO NAME year VALUE value) u
             JOIN wdi_map m ON m.series = trim(u."{series_col}")
             JOIN wdi_keep k ON k.code = trim(u."{code_col}")
-            WHERE TRY_CAST(u.value AS DOUBLE) IS NOT NULL""")
+            WHERE TRY_CAST(u.value AS DOUBLE) IS NOT NULL
+              AND NOT (m.indicator_id = 'lending_rate' AND TRY_CAST(u.value AS DOUBLE) = 0)""")  # no bank lends at 0: a blank typed as 0
         con.execute("DROP TABLE wdi_raw")
 
         self.listed_indicators = [_indicator(code, ind, meta.get(code, {}), names.get(code, code), ind in MAIN)

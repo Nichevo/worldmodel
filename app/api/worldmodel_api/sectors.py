@@ -14,6 +14,7 @@ from typing import Callable
 
 from worldmodel_contract import sector_measures as sm
 from worldmodel_contract import sectors as sec
+from worldmodel_contract import sureness
 
 Q = Callable[[str, list], list[dict]]
 ROUTES = 40          # routes kept per stage
@@ -21,6 +22,34 @@ RANKED = 40          # countries listed per ranking
 HIGH_HHI = 2500      # Herfindahl-Hirschman index above which supply counts as highly concentrated
 FULL = 0.5           # a newest year with fewer than this share of the usual countries is still coming in
 EV_COUNTRIES = ["world", "NZL", "AUS", "CHN", "USA", "eu", "NOR", "GBR", "JPN"]
+
+
+def _kept_source(q: Q, inds: list[str]) -> dict[str, str]:
+    """The one source used for each mineral two sources count in different ways (sureness.yaml, differ: the ore's
+    weight or the iron in it): the one with the most figures, or a table would change its way of counting from one
+    country or year to the next."""
+    mixed = [i for i in inds if i.startswith("sp_") and sureness.differ_why(i)]
+    if not mixed:
+        return {}
+    best: dict[str, tuple[int, str]] = {}
+    for r in q(f"""SELECT indicator_id AS i, source_id AS s, count(*) AS n FROM series WHERE indicator_id IN ({', '.join('?' for _ in mixed)})
+                   AND breakdown = '' AND variant = 'central' AND freq = 'A' AND status = 'E' GROUP BY 1, 2""", mixed):
+        best[r["i"]] = max(best.get(r["i"], (0, "")), (r["n"], r["s"]))
+    return {i: src for i, (_, src) in sorted(best.items())}
+
+
+def _one_way(q: Q, inds: list[str]) -> str:
+    """The SQL condition that keeps to those sources."""
+    return "".join(f" AND NOT (s.indicator_id = '{i}' AND s.source_id <> '{src}')" for i, src in _kept_source(q, inds).items())
+
+
+def _counted_note(q: Q, ind: str | None) -> str | None:
+    """How such a mineral is counted on its page, and by whom."""
+    src = _kept_source(q, [ind] if ind else []).get(ind or "")
+    if not src:
+        return None
+    name = next((r["name"] for r in q("SELECT name FROM sources WHERE source_id = ?", [src])), src)
+    return f"{sureness.differ_why(ind)} Every figure here is from one of them: {name}."
 
 
 def _yearly(q: Q, inds: list[str], entity: str | None = None) -> list[dict]:
@@ -38,7 +67,7 @@ def _yearly(q: Q, inds: list[str], entity: str | None = None) -> list[dict]:
         JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
         JOIN entities en ON en.entity_id = s.entity_id
         WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A'
-          AND s.status = 'E' AND s.value IS NOT NULL AND en.type IN ('country', 'historical_country'){where}
+          AND s.status = 'E' AND s.value IS NOT NULL AND en.type IN ('country', 'historical_country'){where}{_one_way(q, inds)}
         QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1""", params)
 
 
@@ -137,7 +166,8 @@ def listing(q: Q, hidden: list[str]) -> dict:
     top exporter and producer: enough for the Sectors page's cards. Countries only (a source's own
     World line would otherwise be the top producer), each from its best-ranked source."""
     names = _names(q)
-    years = q("""
+    one = _one_way(q, [i for _, st in sec.stages() if (i := sec.production_indicator(st))])
+    years = q(f"""
         WITH t AS (
             SELECT s.indicator_id AS ind, s.entity_id AS e, year(s.period_start) AS y, arg_min(s.value, coalesce(r.rank, 99)) AS v
             FROM series s
@@ -145,7 +175,7 @@ def listing(q: Q, hidden: list[str]) -> dict:
             LEFT JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
             WHERE (s.indicator_id LIKE 'sx\\_%' ESCAPE '\\' OR s.indicator_id LIKE 'sp\\_%' ESCAPE '\\') AND s.breakdown = ''
               AND s.variant = 'central' AND s.freq = 'A' AND s.status = 'E' AND s.value IS NOT NULL
-              AND en.type IN ('country', 'historical_country')
+              AND en.type IN ('country', 'historical_country'){one}
             GROUP BY 1, 2, 3)
         SELECT ind, y, count(*) AS n, sum(v) AS total, arg_max(e, v) AS top, max(v) / sum(v) * 100 AS top_share
         FROM t WHERE v > 0 GROUP BY 1, 2""", [])
@@ -197,6 +227,7 @@ def page(q: Q, sector_id: str, year: int | None = None, country: str = "NZL") ->
         stages.append({
             "id": st["id"], "name": st["name"], "unit": sec.stage_unit(st), "hs": [str(c) for c in st.get("hs", [])],
             "how": st.get("how"), "production_indicator": d["production"],
+            "production_note": _counted_note(q, d["production"]),
             "production_unit": units.get(d["production"] or "", sec.stage_unit(st)),
             "exports": exp, "imports": imp, "production": prod, "reserves": res,
             "exports_tonnes": [[y, sum(v for v in vals.values() if v and v > 0)] for y, vals in sorted(exp_t.items())],
@@ -887,7 +918,7 @@ def _top_makers(q: Q, inds: list[str], names: dict[str, str]) -> dict[str, dict]
             FROM series s JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
             JOIN entities en ON en.entity_id = s.entity_id
             WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A' AND s.status = 'E'
-              AND s.value > 0 AND en.type IN ('country', 'historical_country')
+              AND s.value > 0 AND en.type IN ('country', 'historical_country'){_one_way(q, inds)}
             QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1),
         years AS (SELECT i, y, count(*) AS n FROM t GROUP BY 1, 2),
         spans AS (SELECT i, y, n, max(n) OVER (PARTITION BY i ORDER BY y RANGE BETWEEN 5 PRECEDING AND CURRENT ROW) AS most FROM years),
@@ -1061,7 +1092,7 @@ def _country_stages(q: Q, country: str, y: int | None, names: dict[str, str]) ->
             FROM series s JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
             JOIN entities en ON en.entity_id = s.entity_id
             WHERE s.indicator_id IN ({ph}) AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A' AND s.value > 0
-              AND en.type IN ('country', 'historical_country')
+              AND en.type IN ('country', 'historical_country'){_one_way(q, list(want))}
             QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1),
         years AS (SELECT indicator_id, y, count(*) AS n, bool_or(entity_id = ?) AS has FROM t GROUP BY 1, 2),
         spans AS (SELECT *, max(n) OVER (PARTITION BY indicator_id ORDER BY y RANGE BETWEEN 5 PRECEDING AND CURRENT ROW) AS most FROM years),

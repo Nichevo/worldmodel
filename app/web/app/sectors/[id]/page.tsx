@@ -118,6 +118,7 @@ function StageView({ d, st, country, year }: { d: SectorDetail; st: SectorStage;
             </div>
             <p className="caption">World {MEASURE_TEXT[measure].toLowerCase()}: {amount(m.total.find((t) => t[0] === m.year)?.[1], unit)} from {m.countries} countries.
               {measure === "exports" && routes && st.routes.length ? ` Lines: the ${st.routes.length} biggest routes, wider for more.` : ""}</p>
+            {measure === "production" && st.production_note ? <p className="caption">{st.production_note}</p> : null}
           </div>
           <div className="card">
             <h3>Leading countries</h3>

@@ -34,7 +34,8 @@ export function changeText(f: { change: number | null; change_kind: "pt" | "pct"
   const arrow = value > 0 ? "▲" : value < 0 ? "▼" : "";
   const n = Math.abs(value);
   if (f.change_kind === "pct") return `${arrow} ${n.toFixed(n < 10 ? 1 : 0)}%`;
-  const pts = f.unit === "%" || f.unit.startsWith("%") ? " pt" : "";
+  if (n >= 1000 && !f.unit.startsWith("%") && f.unit !== "percent") return `${arrow} ${formatValue(n, f.unit, 0)}`; // jobs, dollars
+  const pts = f.unit === "%" || f.unit.startsWith("%") || f.unit === "percent" ? " pt" : "";
   return `${arrow} ${n.toFixed(Math.max(1, Math.min(2, f.decimals ?? 1)))}${pts}`;
 }
 

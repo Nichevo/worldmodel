@@ -310,7 +310,7 @@ def _watch(lo: str, hi: str, entity: str | None = None) -> list[dict]:
     confirm = rows("""SELECT entity_id, kind, start_date, title FROM events WHERE start_date BETWEEN
         CAST(? AS DATE) - INTERVAL 3 DAY AND CAST(? AS DATE) + INTERVAL 3 DAY""", [lo, hi])
     return briefing.watch_hits(items, ws, lo, until=hi, min_outlets=int(s.get("news_watch_outlets", 1)),
-                               cities=_city_index(ents), confirm=confirm)
+                               cities=_city_index(ents), confirm=confirm, headline_only=bool(s.get("news_watch_headline", True)))
 
 
 @api.get("/map-events")

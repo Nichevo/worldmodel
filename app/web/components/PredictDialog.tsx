@@ -1,5 +1,7 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
+import FigureChoice from "@/components/FigureChoice";
 import { useState } from "react";
 import { toast } from "@/lib/ai";
 import { CATEGORY_TEXT, pred, type Prediction } from "@/lib/predictions";
@@ -95,9 +97,9 @@ export function PredictForm({ initial, onSaved }: { initial?: Partial<Prediction
           <option value="">None</option>
           {Object.entries(CATEGORY_TEXT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select></label>
-      <label>Country (optional)<input value={p.entity ?? ""} onChange={(e) => set("entity", e.target.value.toUpperCase())} placeholder="NZL" maxLength={12} /></label>
+      <CountryChoice value={p.entity ?? ""} onChange={(id) => set("entity", id)} label="Country (optional)" optional />
       {p.kind === "number" && <>
-        <label>Indicator, to check it by itself<input value={p.indicator ?? ""} onChange={(e) => set("indicator", e.target.value)} placeholder="inflation" /></label>
+        <FigureChoice value={p.indicator ?? ""} onChange={(id) => set("indicator", id)} label="Figure, to check it by itself" />
         <label>For the year<input type="number" value={p.year ?? ""} onChange={num("year")} /></label>
       </>}
       <label style={{ gridColumn: "1 / -1" }}>Link (optional)<input value={p.link ?? ""} onChange={(e) => set("link", e.target.value)} /></label>

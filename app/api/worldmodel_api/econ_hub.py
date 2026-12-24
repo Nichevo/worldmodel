@@ -112,9 +112,9 @@ def findings(f: dict, rank: tuple[int, int] | None, peer_name: str) -> list[str]
     if len(pts) >= 8 and f["id"] not in ("cpi_index",):
         hi, lo = max(pts), min(pts)
         if v >= hi > lo:
-            out.append(f"{f['label']} is the highest in the last {len(pts)} {_per(f['freq'])}.")
+            out.append(f"{f['label']}: the highest in the last {len(pts)} {_per(f['freq'])}.")
         elif v <= lo and hi > lo:
-            out.append(f"{f['label']} is the lowest in the last {len(pts)} {_per(f['freq'])}.")
+            out.append(f"{f['label']}: the lowest in the last {len(pts)} {_per(f['freq'])}.")
     cy = f.get("change_year")
     if cy is not None and f["change_kind"] == "pt" and abs(cy) >= 1 and f["id"] in ("unemp", "rate", "bond", "cpi", "gdp_y", "debt"):
         out.append(f"{f['label']}: {'up' if cy > 0 else 'down'} {abs(cy):.1f} points on a year before.")
@@ -138,13 +138,15 @@ def country(q: Rows, entity: str, today: date | None = None) -> dict:
     by_id = {f["id"]: f for f in figures()}
     inds = list(dict.fromkeys(i for f in shown for i in by_id[f["id"]].get("use") or []))
     pts = _points(q, inds, peers, today) if peers else {}
+    units = {i: m["unit"] or "" for i, m in _meta(q, inds).items()}
     cutoff = today - timedelta(days=RECENT_DAYS)
     ranks: dict[str, tuple[int, int]] = {}
     for f in shown:
         vals = {}
         for e in peers:
             got = _pick(by_id[f["id"]], pts, e, today)
-            if got and got[1][-1]["d"] >= cutoff:
+            # in the same unit only: petrol is in cents a litre here and dollars a gallon there
+            if got and got[1][-1]["d"] >= cutoff and units.get(got[0]) == f["unit"]:
                 vals[e] = got[1][-1]["v"]
         r = _good_rank(f.get("good"), vals, entity)
         if r:
@@ -248,9 +250,13 @@ def world(q: Rows, today: date | None = None) -> dict:
     """The World now front page."""
     today = today or date.today()
     tiles = []
-    g = q("""SELECT period_start AS d, value AS v FROM series WHERE indicator_id = 'gdp_growth' AND entity_id = 'world'
-             AND breakdown = '' AND variant = 'central' AND isfinite(value) AND year(period_start) <= ? ORDER BY period_start DESC LIMIT 2""",
-          [today.year])
+    # the year and the one before it from the same source: the IMF and the World Bank both give the world's growth
+    g = q("""WITH w AS (SELECT s.period_start AS d, s.value AS v, s.source_id AS src, coalesce(r.rank, 99) AS rk
+                        FROM series s LEFT JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
+                        WHERE s.indicator_id = 'gdp_growth' AND s.entity_id = 'world' AND s.freq = 'A' AND s.breakdown = ''
+                          AND s.variant = 'central' AND isfinite(s.value) AND year(s.period_start) <= ?)
+             SELECT d, any_value(v) AS v FROM w WHERE src = (SELECT src FROM w ORDER BY d DESC, rk LIMIT 1)
+             GROUP BY d ORDER BY d DESC LIMIT 2""", [today.year])
     if g:
         tiles.append({"id": "world_growth", "label": f"World growth ({g[0]['d'].year})", "value": g[0]["v"], "unit": "%",
                       "note": f"{g[0]['v'] - g[1]['v']:+.1f} on {g[1]['d'].year}" if len(g) > 1 else "", "indicator": "gdp_growth",

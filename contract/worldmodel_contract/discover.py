@@ -731,13 +731,17 @@ def _shape(f: dict) -> str:
 
 
 def _world(con, finds: list[dict]) -> dict[str, list[list]]:
-    """The world's figures for the indicators that may be merged (from the warehouse's aggregates)."""
+    """The world's figures for the indicators that may be merged (from the warehouse's aggregates), each line from its
+    best source alone: with every source's in one line, it jumped between them."""
     ids = sorted({f["indicator_id"] for f in finds if f["kind"] in MERGE_KINDS and f.get("indicator_id")})
     if not ids:
         return {}
     try:
-        got = con.execute(f"""SELECT indicator_id, year(period_start), value FROM series WHERE entity_id = 'world' AND breakdown = ''
-            AND variant = 'central' AND freq = 'A' AND indicator_id IN ({', '.join('?' * len(ids))}) AND value IS NOT NULL ORDER BY 1, 2""", ids).fetchall()
+        got = con.execute(f"""SELECT s.indicator_id, year(s.period_start), s.value FROM series s
+            LEFT JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
+            WHERE s.entity_id = 'world' AND s.breakdown = '' AND s.variant = 'central' AND s.freq = 'A'
+              AND s.indicator_id IN ({', '.join('?' * len(ids))}) AND s.value IS NOT NULL
+            QUALIFY dense_rank() OVER (PARTITION BY s.indicator_id ORDER BY coalesce(r.rank, 99), s.source_id) = 1 ORDER BY 1, 2""", ids).fetchall()
     except Exception:  # noqa: BLE001 - a warehouse without world figures: the middle country stands in
         got = []
     out: dict[str, list[list]] = {}

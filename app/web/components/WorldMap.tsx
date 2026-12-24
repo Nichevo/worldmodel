@@ -53,6 +53,7 @@ import { FUEL_COLOURS } from "@/lib/fuels";
 import { metalFilter } from "@/lib/mines";
 import { ohmClickAt } from "@/lib/ohm";
 import { KeyCard, Legend, PlaneColourKey } from "@/components/MapKey";
+import { startMap } from "@/lib/startmap";
 
 // MapLibre's worker file, copied into public/ on npm install (scripts/copy-maplibre-worker.mjs).
 if (typeof window !== "undefined") maplibregl.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${maplibregl.getVersion()}`);
@@ -577,7 +578,7 @@ export default function WorldMap({
 
   useEffect(() => {
     if (!el.current) return;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: {
         version: 8,
@@ -593,6 +594,7 @@ export default function WorldMap({
       attributionControl: { compact: true, customAttribution: "Borders: Natural Earth" },
       renderWorldCopies: true, // drag round the globe without running off the edge
     });
+    if (!m) return;
     registerMap(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     if (pictures) globeShow.current = addGlobeButton(m, () => globeOn.current, (on) => { saveSettings({ map_globe: on }).catch(() => undefined); });

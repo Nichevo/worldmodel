@@ -13,6 +13,7 @@ import PictureStrip from "@/components/PictureStrip";
 import { changeStatus, type ChangeStatus, changeTiles } from "@/lib/spotting";
 import { askWhatChanged, type Dates, defaultPair, pairDownload, placeDates, type Source, sources, waybackVersions,
   type WaybackVersion, latestPictures, esriTaken, esriTakenMany, type LatestS2, type EsriTaken, naipPictures, type NaipPic } from "@/lib/thennow";
+import { startMap } from "@/lib/startmap";
 
 type Mode = "slider" | "side" | "flicker";
 type Size = "normal" | "tall";
@@ -85,8 +86,9 @@ export default function ThenNow({ start, onTimelapse, model, extra, pair: wanted
   useEffect(() => {
     if (!elA.current || !elB.current) return;
     const opts = { center: [centre.lon, centre.lat] as [number, number], zoom: centre.zoom, maxZoom: 20, dragRotate: false, pitchWithRotate: false, attributionControl: false as const };
-    const ma = new maplibregl.Map({ container: elA.current, style: rasterStyle(undefined), ...opts });
-    const mb = new maplibregl.Map({ container: elB.current, style: rasterStyle(undefined), ...opts });
+    const ma = startMap({ container: elA.current, style: rasterStyle(undefined), ...opts });
+    const mb = startMap({ container: elB.current, style: rasterStyle(undefined), ...opts });
+    if (!ma || !mb) return;
     quietMapErrors(ma);
     quietMapErrors(mb);
     mb.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");

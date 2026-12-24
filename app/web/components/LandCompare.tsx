@@ -22,6 +22,7 @@ import { windowData } from "@/lib/layers";
 import { tileUrl } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
 import { useEntityNames } from "@/lib/flags";
+import { startMap } from "@/lib/startmap";
 
 export type Show = null | "all" | CoverId;
 const LABELS: Record<CoverId, string> = { trees: "Tree cover", crops: "Cropland", grass: "Grassland", shrub: "Shrubs and sparse plants",
@@ -194,13 +195,14 @@ function CoverMap({ geometry, colour, show, rivers, zoom, onFit }: { geometry?: 
     const polys = polysOf(geometry);
     const box = fitBox(polys);
     const bg = cssVar("--no-data");
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": bg } }] },
       bounds: box ?? undefined, fitBoundsOptions: { padding: 16 },
       maxZoom: 12, scrollZoom: false, dragRotate: false, pitchWithRotate: false, renderWorldCopies: true,
       attributionControl: false, // the caption below names Natural Earth and ESA WorldCover
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

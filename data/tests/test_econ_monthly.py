@@ -90,6 +90,7 @@ def con(tmp_path_factory):
                                                                 ("id:WSM", "2026M09", 4.4)]),
         "DXGSRMRCHSACD": gem("DXGSRMRCHSACD", "Exports Merchandise, current US$, millions", [("FJI", "2026M09", 100.0)]),
         "DMGSRMRCHSACD": gem("DMGSRMRCHSACD", "Imports Merchandise, current US$, millions", [("FJI", "2026M09", 250.0)]),
+        "TOTRESV": gem("TOTRESV", "Total Reserves", [("FJI", "2026M09", 1500.0)]),
         "IPTOTSAKD": gem("IPTOTSAKD", "Industrial production", [("FJI", "2025M09", 50.0), ("FJI", "2026M09", 51.0)]),
     }
     for s, data in files.items():
@@ -131,6 +132,7 @@ def test_gem(con):
     assert vals(con, "m_cpi_yoy", "USA", "wb_gem") == [("2026-09", "M", 2.95)]  # kept as the second source
     assert vals(con, "m_cpi_yoy", "WSM", "wb_gem") == [("2026-09", "M", 4.4)]  # code only in country.id
     assert vals(con, "m_trade_balance_usd", "FJI") == [("2026-09", "M", -150e6)]
+    assert vals(con, "m_reserves_usd", "FJI") == [("2026-09", "M", 1.5e9)]  # in millions, though the name does not say so
     assert vals(con, "m_ip_yoy", "FJI") == [("2026-09", "M", 2.0)]
 
 

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Fold from "@/components/Fold";
 import Grid from "@/components/Grid";
 import { researchApi, KIND_TAG, type Library, type LibraryStudy } from "@/lib/research";
 import { dayText } from "@/lib/format";
@@ -46,6 +47,7 @@ function ResearchPage() {
     && matches(s, words)), [lib, claim, area, kind, against, freeOnly, words]);
   const claimText = claim ? lib?.studies.flatMap((s) => s.used).find((u) => u.key === claim || u.places.some((p) => p.key === claim))?.claim : "";
 
+  const few = shown.length <= 6; // a search or one note's studies: open at once
   if (err) return <Grid><h1>Research library</h1><p className="bad">Could not load the research library: {err}</p></Grid>;
   if (!lib) return <Grid><h1>Research library</h1><p className="muted">Loading…</p></Grid>;
   if (lib.off) return (
@@ -60,7 +62,7 @@ function ResearchPage() {
       </div>
       <p className="small ink-2" style={{ maxWidth: 820 }}>
         Each study is a paper, book or report that a research note in the app cites, with what it found and where we use it.
-        Studies that disagree with what a page shows are kept and marked, so you can weigh both sides. Books are not peer-reviewed and say so.
+        Studies that disagree with what a page shows are kept and marked, so you can weigh both sides. Press a line for more. Books are not peer-reviewed and say so.
         {lib.checked ? ` Links, citation counts and free copies last checked with OpenAlex on ${dayText(lib.checked)}.` : " Citation counts appear after the first monthly link check."}
         {lib.note ? ` ${lib.note}` : ""}
       </p>
@@ -90,7 +92,7 @@ function ResearchPage() {
         return (
           <div className="card" key={a}>
             <h3>{a} <span className="muted small">{list.length}</span></h3>
-            {list.map((s) => <StudyRow key={s.id} s={s} />)}
+            {list.map((s) => <StudyRow key={`${s.id} ${few}`} s={s} open={few} />)}
           </div>
         );
       })}
@@ -99,36 +101,36 @@ function ResearchPage() {
   );
 }
 
-function StudyRow({ s }: { s: LibraryStudy }) {
+function StudyRow({ s, open }: { s: LibraryStudy; open: boolean }) {
   const free = s.check?.oa_url || (s.free ? s.url : null);
+  const worst = s.used.some((u) => u.says === "against") ? "against" : s.used.some((u) => u.says === "mixed") ? "mixed" : "";
   return (
-    <div id={s.id} style={{ borderTop: "1px solid var(--line, #e5e5e5)", padding: "8px 0" }}>
-      <div>
-        <b>{s.who} ({s.year})</b>, <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>
-        {s.where ? <span className="muted">, {s.where}</span> : null}
+    <Fold id={s.id} start={open} className="study"
+      head={<><b className="who">{s.who} ({s.year})</b><span className="grow small">{s.finding || s.title}</span></>}
+      side={<>{worst && <span className={`small ${SAYS[worst].cls}`}>{SAYS[worst].word}</span>}
+        {free ? <a className="small" href={free} target="_blank" rel="noreferrer">Free to read</a> : <span className="small muted">Paywalled</span>}</>}>
+      <p>
+        <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>{s.where ? <span className="muted">, {s.where}</span> : null}
         {s.kind && s.kind !== "paper" ? <span className="tag small" style={{ marginLeft: 6 }}>{KIND_TAG[s.kind] ?? s.kind}{s.kind === "book" ? ", not peer-reviewed" : ""}</span> : null}
-        {" "}<span className="small muted">
-          {free ? <a href={free} target="_blank" rel="noreferrer">free to read</a> : "paywalled"}
-          {s.check?.cited_by != null ? ` · cited ${s.check.cited_by.toLocaleString()} times` : ""}
-          {s.check?.broken ? <span className="bad"> · link did not open at the last check</span> : null}
-        </span>
-      </div>
-      {s.finding && <div className="small">{s.finding}</div>}
-      {s.numbers && <div className="small ink-2">Key numbers: {s.numbers}</div>}
+        {s.check?.cited_by != null ? <span className="small muted"> · cited {s.check.cited_by.toLocaleString()} times</span> : null}
+        {s.check?.broken ? <span className="small bad"> · link did not open at the last check</span> : null}
+      </p>
+      {s.finding && <p className="small">{s.finding}</p>}
+      {s.numbers && <p className="small ink-2">Key numbers: {s.numbers}</p>}
       {(s.covers || s.caveat) && (
-        <div className="small muted">{s.covers ? `Covers: ${s.covers}. ` : ""}{s.caveat ? `Caveat: ${s.caveat}` : ""}</div>
+        <p className="small muted">{s.covers ? `Covers: ${s.covers}. ` : ""}{s.caveat ? `Caveat: ${s.caveat}` : ""}</p>
       )}
       {s.used.length > 0 && (
-        <ul className="small" style={{ margin: "4px 0 0 0", paddingLeft: 18 }}>
+        <ul className="small" style={{ paddingLeft: 18 }}>
           {s.used.map((u) => (
             <li key={u.key}>
               <span className={SAYS[u.says]?.cls}>{SAYS[u.says]?.word ?? u.says}</span>: {u.claim}{" "}
-              <span className="muted">Used on {u.places.map((p, i) => (
+              <span className="muted">Used on {u.places.filter((p, i) => u.places.findIndex((x) => x.label === p.label) === i).map((p, i) => (
                 <span key={p.key}>{i ? ", " : ""}{p.href ? <a href={p.href}>{p.label}</a> : p.label}</span>))}</span>
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </Fold>
   );
 }

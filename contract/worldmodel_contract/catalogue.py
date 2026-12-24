@@ -696,6 +696,7 @@ NAME_ALIASES = {
     "north korea": "PRK", "korea north": "PRK", "democratic people s republic of korea": "PRK",
     "burma": "MMR", "myanmar burma": "MMR", "ivory coast": "CIV", "cote d ivoire": "CIV",
     "congo kinshasa": "COD", "democratic republic of congo": "COD", "dr congo": "COD", "drc": "COD", "zaire": "COD",
+    "congo d r": "COD", "d r congo": "COD", "lao p d r": "LAO",
     "congo brazzaville": "COG", "republic of congo": "COG", "congo": "COG", "east timor": "TLS", "timor leste": "TLS",
     "cape verde": "CPV", "swaziland": "SWZ", "eswatini": "SWZ", "macedonia": "MKD", "north macedonia": "MKD",
     "fyr macedonia": "MKD", "czech republic": "CZE", "czechia": "CZE", "the gambia": "GMB", "gambia": "GMB",

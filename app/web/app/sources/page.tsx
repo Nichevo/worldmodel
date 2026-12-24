@@ -142,8 +142,8 @@ function Sources() {
                     <td>{r.entity_name}</td>
                     <td className="num">{r.year}</td>
                     <td className="num">{formatValue(r.value_a, r.unit, r.decimals)}</td>
-                    <td className="num" title={r.source_b_name}>{formatValue(r.value_b, r.unit, r.decimals)}</td>
-                    <td className="num">{r.diff > 0 ? "+" : ""}{formatValue(r.diff, r.unit, r.decimals)}</td>
+                    <td className="num" >{formatValue(r.value_b, r.unit, r.decimals)} <span className="muted small">{r.source_b_name}</span></td>
+                    <td className="num">{r.diff > 0 ? "+" : ""}{r.unit === "percent" ? `${r.diff.toFixed(r.decimals)} pts` : formatValue(r.diff, r.unit, r.decimals)}</td>
                     <td className="num">{r.flagged ? <b>{pct(r.rel)}</b> : pct(r.rel)}</td>
                   </tr>
                 ))}

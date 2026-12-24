@@ -72,6 +72,7 @@ def test_watchlist(client):
                                                "threshold": -100}).json()
     items = client.get("/api/v1/watchlist").json()["items"]
     assert items[0]["id"] == w["id"] and "above" in items[0]["text"] and not items[0]["alert"]  # above both years: no crossing
+    assert items[0]["title"].endswith(", New Zealand") and "inflation" not in items[0]["title"].split(",")[1]  # names, not codes
     assert client.post("/api/v1/watchlist", json={"kind": "nothing"}).status_code == 422
     assert client.delete(f"/api/v1/watchlist/{w['id']}").status_code == 200
 

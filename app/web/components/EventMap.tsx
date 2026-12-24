@@ -12,6 +12,7 @@ import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
 import { useSettings } from "@/lib/settings";
 import { timeText, utc } from "@/lib/format";
+import { startMap } from "@/lib/startmap";
 
 const X = (e: unknown) => e as maplibregl.ExpressionSpecification;
 
@@ -24,12 +25,13 @@ export default function EventMap({ ev, snap, height = 340, rasters = [] }: { ev:
   useEffect(() => {
     if (!el.current || ev.lon == null || ev.lat == null) return;
     const lon = ev.lon, lat = ev.lat;
-    const m = new maplibregl.Map({
+    const m = startMap({
       container: el.current,
       style: { version: 8, glyphs: ONLINE_FONTS, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": cssVar("--surface") } }] },
       center: [lon, lat], zoom: 6, maxZoom: 13, dragRotate: false, pitchWithRotate: false,
       attributionControl: { compact: true, customAttribution: `${snap.storm ? "Storm: GDACS" : "Shaking: USGS ShakeMap"} · Borders: Natural Earth` },
     });
+    if (!m) return;
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;

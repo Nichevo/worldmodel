@@ -98,7 +98,7 @@ function Nearest({ entity, preset, year, inds, onPick }: { entity: string; prese
         </div>
         {d.note ? <p className="muted">{d.note}</p> : (
           <div className="table-scroll">
-            <table className="small summary-table">
+            <table className="small summary-table alike-table">
               <thead><tr><th>Country</th><th className="num" title="100 is identical on every figure; 37 is one standard step apart on average">Likeness</th>
                 <th>Closest on</th>{cols.map((c) => <th key={c} className="num" title={label(c)}>{short(c)}</th>)}</tr></thead>
               <tbody>
@@ -106,7 +106,7 @@ function Nearest({ entity, preset, year, inds, onPick }: { entity: string; prese
                 {d.nearest.map((r) => (
                   <tr key={r.entity_id}>
                     <td><Link href={`/entity/${r.entity_id}`}>{r.name}</Link>{" "}
-                      <button className="link small" title={`Find the countries like ${r.name}`} onClick={() => onPick(r.entity_id)}>like it</button></td>
+                      <button className="link small muted" title={`Find the countries like ${r.name}`} onClick={() => onPick(r.entity_id)}>like it</button></td>
                     <td className="num">{r.likeness.toFixed(0)}</td>
                     <td className="small muted">{r.closest_on.slice(0, 2).map(short).join(", ")}</td>
                     {cols.map((c) => <td key={c} className="num">{fmt(c, r.values[c])}</td>)}

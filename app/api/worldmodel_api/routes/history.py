@@ -387,7 +387,7 @@ def long_event_wikipedia(url: str, fetch: bool = True):
 def long_country(entity_id: str):
     """A country's long view: its long-run figures, who ruled the place where its capital is,
     and the best-known events there."""
-    names = rows("SELECT name FROM entities WHERE entity_id = ?", [entity_id])
+    names = rows("SELECT coalesce(short_name, name) AS name FROM entities WHERE entity_id = ?", [entity_id])
     if not names:
         raise HTTPException(404, f"no entity {entity_id}")
     meta = catalogue.history()["series"]

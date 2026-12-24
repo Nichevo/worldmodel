@@ -367,7 +367,8 @@ class OECDKEI(Connector):
 
 # ------------------------------------------------------------------------------------ WB GEM
 # GEM series code -> (figure id, how): "value" as is, "yoy" growth on a year ago worked out,
-# "usd" a US dollar amount (scaled by the "millions" in the series name).
+# "usd" a US dollar amount (scaled by the "millions" in the series name), "usd_m" one in millions
+# though its name does not say so.
 GEM_SERIES: dict[str, tuple[str, str]] = {
     "CPTOTSAXNZGY": ("m_cpi_yoy", "value"),
     "IPTOTSAKD": ("m_ip_yoy", "yoy"),
@@ -375,7 +376,7 @@ GEM_SERIES: dict[str, tuple[str, str]] = {
     "UNEMPSA_": ("m_unemployment", "value"),
     "DXGSRMRCHSACD": ("m_exports_usd", "usd"),
     "DMGSRMRCHSACD": ("m_imports_usd", "usd"),
-    "TOTRESV": ("m_reserves_usd", "usd"),
+    "TOTRESV": ("m_reserves_usd", "usd_m"),
     "DPANUSSPB": ("m_fx_usd", "value"),
 }
 
@@ -421,8 +422,8 @@ def gem_rows(files: dict[str, list], out: DatedRows) -> int:
         for (iso, f), vals in by.items():
             if how == "yoy":
                 vals = yoy(vals, f)
-            elif how == "usd":
-                s = gem_scale(name)
+            elif how in ("usd", "usd_m"):
+                s = 1e6 if how == "usd_m" else gem_scale(name)
                 vals = {d: v * s for d, v in vals.items()}
                 if fid in ("m_exports_usd", "m_imports_usd") and f == "M":
                     for d, v in vals.items():
@@ -439,6 +440,7 @@ def gem_rows(files: dict[str, list], out: DatedRows) -> int:
 
 class WBGEM(Connector):
     source_id = "wb_gem"
+    stage_version = 2  # 2: foreign reserves are in millions of dollars, though the series' name does not say so
     switch = "econ_monthly_fetch"
     fetch_every_days = 14
 

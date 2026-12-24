@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import AskButton from "@/components/AskButton";
 import CountryChoice from "@/components/CountryChoice";
+import FigureChoice from "@/components/FigureChoice";
 import Calibration from "@/components/calls/Calibration";
 import ComingUp from "@/components/calls/ComingUp";
 import Disagree from "@/components/calls/Disagree";
@@ -238,8 +239,8 @@ function BaseTab() {
   return (
     <>
       <div className="seg small">{(["preset", "event", "rule"] as const).map((m) => <button key={m} className={own === m ? "on" : ""} onClick={() => mode(m)}>
-        {m === "preset" ? "Ready-made" : m === "event" ? "An event" : "A rule on an indicator"}</button>)}{" "}
-        <ResearchNote at="page.outlook.base_rates" label="Why start from base rates" /></div>
+        {m === "preset" ? "Ready-made" : m === "event" ? "An event" : "A rule on a figure"}</button>)}</div>
+      <p className="small" style={{ margin: 0 }}><ResearchNote at="page.outlook.base_rates" label="Why start from base rates" /></p>
       <div className="card ratio-form">
         {own === "preset" && <label style={{ gridColumn: "1 / -1" }}>How often…<select value={String(q.preset)} onChange={(e) => set("preset", e.target.value)}>
           {presets.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></label>}
@@ -249,7 +250,7 @@ function BaseTab() {
           <label>Chance within (years)<input type="number" min={1} max={50} value={q.within ?? 1} onChange={(e) => set("within", Number(e.target.value))} /></label>
         </>}
         {own === "rule" && <>
-          <label>Indicator<input value={String(q.indicator ?? "")} onChange={(e) => set("indicator", e.target.value)} /></label>
+          <FigureChoice value={String(q.indicator ?? "")} onChange={(id) => set("indicator", id)} />
           <label>Once it is<span className="row"><select value={String(q.if_op)} onChange={(e) => set("if_op", e.target.value)}><option>above</option><option>below</option></select>
             <input type="number" step="any" value={q.if_value ?? ""} onChange={(e) => set("if_value", e.target.value === "" ? undefined : Number(e.target.value))} style={{ width: 90 }} /></span></label>
           <label>How often is it<span className="row"><select value={String(q.then_op)} onChange={(e) => set("then_op", e.target.value)}><option>above</option><option>below</option></select>
@@ -327,7 +328,7 @@ function WatchTab() {
           <p className="caption">For a circle round a spot (say 300 km round a port), right-click the map: Watch around here.</p>
         </>}
         {w.kind !== "crowd" && w.kind !== "place" && <>
-          <label>Indicator<input required value={w.indicator ?? ""} onChange={(e) => setW({ ...w, indicator: e.target.value })} placeholder="inflation" /></label>
+          <FigureChoice value={w.indicator ?? ""} onChange={(id) => setW({ ...w, indicator: id })} />
           <CountryChoice value={w.entity ?? ""} onChange={(c) => setW({ ...w, entity: c })} />
         </>}
         {w.kind === "indicator" && <label>Alert when it<span className="row">
@@ -353,7 +354,7 @@ function WatchTab() {
                   : x.kind === "place" ? (x.lat != null && x.lon != null
                     ? <Link href={`/?at=${x.lon},${x.lat},6`}>{x.title ?? x.name ?? `${x.km} km round ${x.lat.toFixed(2)}, ${x.lon.toFixed(2)}`}</Link>
                     : <Link href={`/entity/${x.entity}`}>{x.title ?? x.name ?? <EntityName id={x.entity} />}</Link>)
-                  : <Link href={`/indicator/${x.indicator}?entity=${x.entity}`}>{x.indicator} in <EntityName id={x.entity} /></Link>}
+                  : <Link href={`/indicator/${x.indicator}?entity=${x.entity}`}>{x.title ?? <>{x.indicator} in <EntityName id={x.entity} /></>}</Link>}
                 <span className="small muted"> {x.kind === "indicator" ? (FIGURE_OPS.find(([k]) => k === x.op)?.[1] ?? x.op) + (x.threshold != null ? ` ${x.threshold}` : "")
                   : x.kind === "place" ? (x.checks ?? []).map((c) => (typeof c === "string" ? c : c.check)).join(", ") : x.kind === "forecast" ? `IMF revision of ${x.threshold} or more` : ""}</span>
                 {x.note && <div className="small muted">{x.note}</div>}</td>

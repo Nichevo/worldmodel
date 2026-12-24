@@ -100,7 +100,7 @@ export default function SinceLastLooked({ days, ready }: { days?: number; ready:
         )}
         {part === "watch" && (
           <ul className="since-list">{d.watch.map((w) => (
-            <li key={w.id}><b>{w.title ?? (w.kind === "indicator" ? `${w.indicator} in ${w.entity}` : w.name ?? w.entity)}</b>: {w.text}</li>))}
+            <li key={w.id}><b>{w.title ?? w.name ?? w.entity}</b>: {w.text}</li>))}
             <li><Link href="/predictions?tab=watchlist">Your watchlist</Link></li>
           </ul>
         )}
