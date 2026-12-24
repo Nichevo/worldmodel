@@ -32,6 +32,7 @@ import { cssVar } from "@/lib/colors";
 import { compact } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
+import EntityName from "@/components/EntityName";
 
 // Transport and trade routes: sea (ports, chokepoints, lanes), air, rail and rivers, the
 // networks under it all (undersea cables, pipelines) and accidents. One country's figures are on its own page.
@@ -141,7 +142,7 @@ function TransportView() {
           <div className="card"><h3>Busiest ports</h3>
             {p.ports.length ? <table className="small"><thead><tr><th>Port</th><th className="num">Ship calls</th><th className="num">Tonnes in</th><th className="num">Tonnes out</th></tr></thead>
               <tbody>{p.ports.map((r) => (
-                <tr key={r.port_id}><td>{r.name} {r.entity_id ? <Link className="muted" href={`/entity/${r.entity_id}`}>{r.entity_id}</Link> : null}</td>
+                <tr key={r.port_id}><td>{r.name} {r.entity_id ? <Link className="muted" href={`/entity/${r.entity_id}`}><EntityName id={r.entity_id} /></Link> : null}</td>
                   <td className="num">{r.calls.toLocaleString()}</td><td className="num">{r.import_t ? compact(r.import_t) : ""}</td>
                   <td className="num">{r.export_t ? compact(r.export_t) : ""}</td></tr>))}</tbody></table> : notLoaded}
             {p.ports[0] ? <p className="caption">{p.ports[0].year}, estimated from ship tracking (IMF PortWatch).</p> : null}

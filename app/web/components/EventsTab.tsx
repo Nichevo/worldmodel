@@ -98,7 +98,7 @@ export default function EventsTab({ start, model }: { start?: { lon?: number; la
   const extra = useMemo(() => pictureSources(pics?.pictures ?? []), [pics]);
   const pair = useMemo(() => eventPair(pics?.pictures ?? []), [pics]);
   const about = sel ? `${sel.label} (${sel.source === "ems" ? "Copernicus EMS activation" : `GDACS ${sel.alert ?? ""} alert`}), ${day(sel.when)}${sel.country ? `, ${sel.country}` : ""}. ${sel.about ?? ""}`
-    : place ? `A place at ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)} round ${place.day}.` : "";
+    : place ? `A place at ${place.lat.toFixed(3)}, ${place.lon.toFixed(3)} round ${dayText(place.day)}.` : "";
   // Maxar's releases over the event's place (within about 50 km of its box), else by name
   const maxarHits = sel ? maxar.filter((m) => {
     if (m.box && sel.lon != null && sel.lat != null) {

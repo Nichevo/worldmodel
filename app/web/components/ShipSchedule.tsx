@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import { ServicePart } from "@/components/ShipServices";
+import { clock, dayText, timeText } from "@/lib/format";
 
 export type OnTime = "on_time" | "early" | "slipping" | "late" | "none" | "not_tracked";
 const PILL: Record<OnTime, { label: string; color: string }> = {
@@ -25,7 +26,7 @@ export const hrs = (h?: number | null) => {
   if (a < 1) return "on the hour";
   return a >= 24 ? `${sign}${Math.floor(a / 24)} d${a % 24 ? ` ${a % 24} h` : ""}` : `${sign}${a} h`;
 };
-const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const when = (t?: number | null) => (t ? timeText(t * 1000, { year: false }) : "");
 /** A port's id as the API keeps it (its UN/LOCODE without spaces, else N and its name), and the link to its history. */
 export const portId = (locode?: string | null, name?: string | null) => {
   const k = (t?: string | null) => (t ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -90,9 +91,9 @@ function EtaChart({ v }: { v: Voyage }) {
   let d = "";
   h.forEach(([s, e], i) => { d += i === 0 ? `M${X(s)},${Y(e)}` : `H${X(s)}V${Y(e)}`; });
   d += `H${X(x1)}`;
-  const day = (t: number) => new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  const day = (t: number) => dayText(t * 1000, { year: false });
   const tick = (t: number) => (y1 - y0 < 4 * 86400
-    ? `${day(t)} ${new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false })}` : day(t));
+    ? `${day(t)} ${clock(t * 1000)}` : day(t));
   const ticks = [y0 + pad, (y0 + y1) / 2, y1 - pad];
   const late = (v.moved_h ?? 0) >= 12;
   const col = late ? "#d9480f" : "#2b8a3e";
@@ -176,8 +177,8 @@ export function LateWord({ state, h }: { state: PCall["arr_state"]; h: number | 
     {word}{showH ? <span className="muted" style={{ fontWeight: "normal" }}> {hrs(h)}</span> : null}</span>;
 }
 
-const day = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
-const short = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const day = (t?: number | null) => (t ? timeText(t * 1000, { year: false, weekday: true }) : "");
+const short = (t: number) => timeText(t * 1000, { year: false });
 const hours = (h: number) => (Math.abs(h) >= 48 ? `${Math.round(h / 24)} days` : `${Math.round(Math.abs(h))} h`);
 
 // The call that matters now (in port, else the next booked), in one or two sentences.

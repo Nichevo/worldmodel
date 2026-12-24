@@ -6,6 +6,8 @@ import { Guarded } from "@/components/Grid";
 import { get } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { MODEL_COLOURS, SKILL_ENOUGH_DAYS, type SkillModel, type SkillTable } from "@/lib/weather";
+import { timeText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // Forecast accuracy: which weather model has been most right, region by region and city by city.
 // The scores are built up on this PC every 6 hours (api forecast_skill.py), so the page starts empty.
@@ -73,7 +75,7 @@ export default function ForecastSkill() {
           each forecast against what happened: the city airport&apos;s own weather reports, or Open-Meteo&apos;s analysis where there are none.
           A model&apos;s rank in a city is the average of its ranks on temperature, wind and rain over the last 60 days.</p>
         <p className="small">
-          {t.rounds ? <><b>{t.days} days in</b> ({t.rounds} rounds, last {t.last_round ? new Date(t.last_round).toLocaleString() : "–"}); {scored} of {t.cities.length} cities ranked.</>
+          {t.rounds ? <><b>{t.days} days in</b> ({t.rounds} rounds, last {t.last_round ? timeText(t.last_round) : "–"}); {scored} of {t.cities.length} cities ranked.</>
             : <b>Nothing recorded yet.</b>}{" "}
           {t.running ? "Recording now… " : ""}
           {early && <span className="muted">Rankings settle after about three weeks; until then a model can lead by luck.</span>}
@@ -136,7 +138,7 @@ export default function ForecastSkill() {
             return (
               <Fragment key={c.id}>
                 <tr onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
-                  <td>{c.name} <span className="muted">{c.country}</span></td>
+                  <td>{c.name} <span className="muted"><EntityName id={c.country} /></span></td>
                   <td>{c.icao ? <>{c.icao}{top ? <span className="muted"> ({Math.round(top.airport_share * 100)}% of hours)</span> : null}</> : <span className="muted">analysis only</span>}</td>
                   <td>{top ? <><Swatch model={top.model} /> {top.name}</> : <span className="muted">too few checks</span>}</td>
                   <td>{top ? `${r1(top.temp)} °C · ${r1(top.wind)} km/h` : ""}</td>

@@ -15,6 +15,7 @@ import { useSettings } from "@/lib/settings";
 import {
   addField, checkField, CONF_LABEL, confClass, type FieldDetail, fieldDetail, fieldList, type FieldRow, type Mark, removeField, renameField, setWatchMark, watchMarks,
 } from "@/lib/watches";
+import { timeText, utc, dayText } from "@/lib/format";
 
 type List = Awaited<ReturnType<typeof fieldList>>;
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -70,7 +71,7 @@ export default function FieldWatchTab({ focus }: { focus?: string | null }) {
   const fields = list?.fields ?? [];
   const areas = useMemo(() => ({ key: fields.map((f) => `${f.id}${f.flags.length}`).join(","), data: { type: "FeatureCollection" as const, features: fields.map((f) => ({
     type: "Feature" as const, geometry: f.geometry, properties: { key: f.id, color: flagColour(f), opacity: f.id === open ? 0.7 : 0.45, sort: f.id === open ? 2 : 1,
-      label: `<b>${f.name}</b>${f.flags[0] ? `<br/>${f.flags[0].label}` : ""}${f.latest ? `<br/>Greenness ${f.latest.ndvi.toFixed(2)} on ${f.latest.day}` : ""}` } })) } }), [fields, open]);
+      label: `<b>${f.name}</b>${f.flags[0] ? `<br/>${f.flags[0].label}` : ""}${f.latest ? `<br/>Greenness ${f.latest.ndvi.toFixed(2)} on ${dayText(f.latest.day)}` : ""}` } })) } }), [fields, open]);
   const add = (lng: number, lat: number) => {
     setAdding(false);
     addField({ name: name || "", lon: lng, lat, metres: size }).then((f) => { setName(""); setOpen(f.id); load(); }).catch((e) => setErr(errText(e)));
@@ -129,7 +130,7 @@ export default function FieldWatchTab({ focus }: { focus?: string | null }) {
           {detail.error && <p className="small error">Last reading failed: {detail.error}</p>}
           {detail.line.length || detail.past.length ? <FieldChart d={detail} /> : <p className="small muted">No clear pictures read yet{list?.working ? " (reading now)" : ""}.</p>}
           <p className="small">{detail.clear} clear pictures this year, {detail.cloudy} too cloudy; {detail.years_past} past years to compare with.
-            {detail.checked ? ` Last read ${detail.checked.slice(0, 16).replace("T", " ")} UTC.` : ""}</p>
+            {detail.checked ? ` Last read ${timeText(utc(detail.checked))}.` : ""}</p>
           {detail.flags.map((x) => (
             <div key={x.flag} className="small" style={{ marginBottom: 6 }}>
               <span className={`chip-conf ${confClass(x.confidence)}`}>{CONF_LABEL[x.confidence]}</span> <b>{x.label}</b>: {x.reasons}{" "}

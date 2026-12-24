@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { get } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
 import { greatCircle } from "@/lib/distance";
+import { timeText } from "./format";
 
 let shipsAt: number | null = null; // seconds since 1970
 const subs = new Set<() => void>();
@@ -232,7 +233,7 @@ export function journeyText(j: Journey, plane: boolean): string[] {
     if (j.left_typed) {
       // the crew has not changed the destination since leaving that port
       out.push(`Destination sent: ${j.destination} (that is ${place(j.left_typed)}, the port it has just left: not updated yet)`);
-      if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list${j.booked?.arrival ? `, due ${new Date(j.booked.arrival * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""})`);
+      if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list${j.booked?.arrival ? `, due ${timeText(j.booked.arrival * 1000, { year: false })}` : ""})`);
     } else if (j.destination) out.push(`Going to: ${j.destination}${j.port ? ` (${place(j.port)})` : ""}${j.eta ? `, due ${j.eta}` : ""}`);
     else if (j.port_by === "booking" && j.port) out.push(`Going to: ${place(j.port)} (its next booking in the port's own list)`);
     if (j.sea_path?.nm) out.push(`By sea: ${j.sea_path.nm.toLocaleString()} nautical miles to go${j.sea_path.passages.length ? ` via ${j.sea_path.passages.map((p) => PASSAGE[p] ?? p).join(", ")}` : ""}`);

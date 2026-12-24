@@ -8,6 +8,7 @@ import { api, type NewsArticle, type NewsPreview, type WatchHit } from "@/lib/ap
 import { useEntityNames } from "@/lib/flags";
 import { useRouter } from "next/navigation";
 import { eventHref, looksLikeEvent, openFromNews } from "@/lib/bigevents";
+import { dayText } from "@/lib/format";
 
 // A news item on the map, opened large: the place, headline, picture, summary, related reports,
 // when and where it came from, and the other news kept about the same country in the map's
@@ -83,7 +84,7 @@ export function articlesFor(hit: WatchHit, more: NewsArticle[]): NewsArticle[] {
 }
 
 function when(a: NewsArticle): { day: string; utc: string | null; local: string | null } {
-  const day = new Date(`${a.date}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const day = dayText(a.date);
   if (!a.time) return { day, utc: null, local: null };
   const t = new Date(a.time);
   if (Number.isNaN(t.getTime())) return { day, utc: null, local: null };
@@ -241,7 +242,7 @@ export default function NewsPanel({ hit, start, end, onClose }: {
               {looksLikeEvent(a.headline) && <OpenAsEvent a={a} entity={hit.entity_id} />}
               <AskButton title={a.headline} entity={hit.entity_id} parts={() => [{
                 key: "news", kind: "page", label: "News item",
-                text: `${a.headline}\n${a.outlet ?? ""} ${a.date}${a.url ? ` ${a.url}` : ""}\n${summary || wikiSummary || ""}`,
+                text: `${a.headline}\n${a.outlet ?? ""} ${dayText(a.date)}${a.url ? ` ${a.url}` : ""}\n${summary || wikiSummary || ""}`,
               }]} />
             </div>
           </div>

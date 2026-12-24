@@ -63,7 +63,7 @@ function DiseaseView() {
           const n = await diseaseApi.now(measure);
           return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
             { key: "data", kind: "data", label: `${n.measure?.label ?? measure}, latest week`,
-              text: n.rows.map((r) => `${r.name}: ${fmt(r.value, n.measure)} (usual ${fmt(r.usual, n.measure)}, ${n.levels?.[r.level] ?? r.level}) week of ${r.week}`).join("\n") }];
+              text: n.rows.map((r) => `${r.name}: ${fmt(r.value, n.measure)} (usual ${fmt(r.usual, n.measure)}, ${n.levels?.[r.level] ?? r.level}) week of ${dayText(r.week)}`).join("\n") }];
         }} />
         <span className="spacer" /><Link href="/settings#disease" className="small muted">Settings</Link></div>
       <Tabs page={DISEASE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)} />

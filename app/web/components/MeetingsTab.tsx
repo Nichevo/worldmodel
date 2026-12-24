@@ -12,6 +12,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { useSettings } from "@/lib/settings";
 import { type FishingAnswer, fishingIn, type GfwEvent, type GfwShip, meetingSpots, meetingsIn } from "@/lib/watches";
+import { dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const ship = (v?: GfwShip) => (v ? `${v.name ?? "unnamed"}${v.flag ? ` (${v.flag})` : ""}${v.type ? `, ${v.type}` : ""}` : "");
@@ -58,9 +59,9 @@ export default function MeetingsTab({ start }: { start?: { lon: number; lat: num
   const rows = useMemo(() => [...(got?.rows ?? [])].sort((a, b) => b.start.localeCompare(a.start)), [got]);
   const marks: MapMark[] = useMemo(() => [
     ...rows.map((r, i) => ({ key: r.id, lng: r.lon, lat: r.lat, color: colourOf(r), r: 7, text: String(i + 1),
-      label: `<b>${ship(r.vessel).replace(/[<>&]/g, "")}</b><br/>met <b>${ship(r.other).replace(/[<>&]/g, "")}</b><br/>${r.start.slice(0, 10)}, ${r.hours ?? "?"} hours` })),
+      label: `<b>${ship(r.vessel).replace(/[<>&]/g, "")}</b><br/>met <b>${ship(r.other).replace(/[<>&]/g, "")}</b><br/>${dayText(r.start)}, ${r.hours ?? "?"} hours` })),
     ...(waiting?.rows ?? []).slice(0, 300).map((r) => ({ key: `w${r.id}`, lng: r.lon, lat: r.lat, color: "#868e96", hollow: true, r: 4,
-      label: `${ship(r.vessel).replace(/[<>&]/g, "")}<br/>waiting about ${r.hours ?? "?"} hours, ${r.start.slice(0, 10)}` })),
+      label: `${ship(r.vessel).replace(/[<>&]/g, "")}<br/>waiting about ${r.hours ?? "?"} hours, ${dayText(r.start)}` })),
   ], [rows, waiting]);
   // ships waiting near a port: the last 15 days against the 15 before, for a queue
   const queue = useMemo(() => {
@@ -97,7 +98,7 @@ export default function MeetingsTab({ start }: { start?: { lon: number; lat: num
               <div className="scroll" style={{ maxHeight: 440 }}><table className="summary-table small">
                 <thead><tr><th>#</th><th>When</th><th>Ship</th><th>Met</th><th>Hours</th><th>From shore</th></tr></thead>
                 <tbody>{rows.slice(0, 200).map((r, i) => (
-                  <tr key={r.id}><td><span className="sat-num" style={{ background: colourOf(r) }}>{i + 1}</span></td><td style={{ whiteSpace: "nowrap" }}>{r.start.slice(0, 10)}</td>
+                  <tr key={r.id}><td><span className="sat-num" style={{ background: colourOf(r) }}>{i + 1}</span></td><td style={{ whiteSpace: "nowrap" }}>{dayText(r.start)}</td>
                     <td>{ship(r.vessel)}</td><td>{ship(r.other)}</td><td>{r.hours ?? ""}</td><td>{r.shore_km != null ? `${Math.round(r.shore_km)} km` : ""}</td></tr>))}
                 </tbody></table></div>)}
           </div>

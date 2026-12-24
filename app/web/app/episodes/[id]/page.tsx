@@ -15,6 +15,7 @@ import { type Episode, type EpisodeChart, cyclesApi, episodeOption, fmt1 } from 
 import { logHistory } from "@/lib/history";
 import { useTabName } from "@/lib/tabname";
 import ResearchNote from "@/components/ResearchNote";
+import { dayText } from "@/lib/format";
 
 // One big episode: what happened when, the key charts with the episode shaded, who was hit,
 // figures before, during and after, and does today look like the run-up.
@@ -47,9 +48,9 @@ export default function EpisodePage() {
       <div className="card">
         <div className="card-head"><h3>Timeline</h3>
           <CardAsk onAsk={() => openAsk({ title: `${e.title}: timeline`, parts: [
-            { key: "data", kind: "data", label: "Timeline", text: e.timeline.map((t) => `${t.date}: ${t.text}`).join("\n") },
+            { key: "data", kind: "data", label: "Timeline", text: e.timeline.map((t) => `${dayText(t.date)}: ${t.text}`).join("\n") },
             { key: "description", kind: "description", label: "Summary", text: e.summary }] })} /></div>
-        <ol className="episode-timeline">{e.timeline.map((t) => <li key={t.date + t.text}><b>{t.date}</b> {t.text}</li>)}</ol>
+        <ol className="episode-timeline">{e.timeline.map((t) => <li key={t.date + t.text}><b>{dayText(t.date)}</b> {t.text}</li>)}</ol>
       </div>
 
       <div className="cards-2">

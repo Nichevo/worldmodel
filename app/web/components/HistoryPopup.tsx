@@ -9,7 +9,7 @@ import { api, send, type ForecastPoint, type Indicator, type SeriesRow } from "@
 import { useChartEvents } from "@/lib/events";
 import { chrome } from "@/lib/charts";
 import { cssVar } from "@/lib/colors";
-import { compact, formatValue } from "@/lib/format";
+import { compact, formatValue, dayText } from "@/lib/format";
 import { entityColors, FIXED_ENTITY } from "@/lib/look";
 import { periodWords, px, xLabel } from "@/lib/period";
 import { useSettings } from "@/lib/settings";
@@ -234,7 +234,7 @@ export function Popup({ ask, onClose }: { ask: HistoryAsk; onClose: () => void }
         )}
         <footer className="history-foot small">
           {ask.source && <>{ask.source} · </>}
-          {ask.next && <>Next out {new Date(`${ask.next.date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+          {ask.next && <>Next out {dayText(ask.next.date, { year: false })}
             {ask.next.estimated ? " (estimated)" : ""} · </>}
           {ask.note && <>{ask.note} · </>}
           <Link href={`/indicator/${ask.indicator}?entities=${ids.join(",")}`} onClick={onClose}>Open full chart</Link>

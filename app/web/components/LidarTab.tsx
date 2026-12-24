@@ -15,6 +15,7 @@ import {
 } from "@/lib/lidar";
 import { addZone } from "@/lib/zones";
 import { get } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const YEAR_COLOURS: [number, string][] = [[2026, "#5f3dc4"], [2022, "#1971c2"], [2018, "#0ca678"], [2014, "#f59f00"], [0, "#e8590c"]];
@@ -71,7 +72,7 @@ export default function LidarTab({ start }: { start?: { lon: number; lat: number
       {status && !status.on && <p className="warn-text small">Laser surveys are switched off in <Link href="/settings#lidar_on">Settings &gt; Satellite</Link>.</p>}
       {status && status.on && (
         <p className="small">
-          {status.surveys ? <><b>{status.surveys}</b> laser surveys of New Zealand, <b>{status.with_trees}</b> of them with trees and buildings as well as the bare ground. LINZ&apos;s list read {status.checked?.slice(0, 10)}.</>
+          {status.surveys ? <><b>{status.surveys}</b> laser surveys of New Zealand, <b>{status.with_trees}</b> of them with trees and buildings as well as the bare ground. LINZ&apos;s list read {dayText(status.checked)}.</>
             : status.state === "running" ? "Reading LINZ's list of surveys (about a minute the first time)…" : status.error ?? "LINZ's list of surveys has not been read yet."}
           {!!status.jobs.length && <> Working out now: {status.jobs.map((j) => `${j.key.split(":")[1]} (${j.step ?? j.state})`).join(", ")}.</>}
         </p>)}

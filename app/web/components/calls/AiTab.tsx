@@ -8,6 +8,7 @@ import ScoreHelp from "@/components/calls/ScoreHelp";
 import Grid from "@/components/Grid";
 import { api, type AIStatus } from "@/lib/api";
 import { aiForecast, type AiItem, type Pastcast } from "@/lib/calls";
+import { dayText } from "@/lib/format";
 
 function resultOf(it: AiItem): "right" | "wrong" | null {
   if (!it.outcome) return null;
@@ -73,7 +74,7 @@ export default function AiTab() {
               return (
                 <details key={it.id} className="ai-item">
                   <summary><b>{answerWords(it.final, it.kind)}</b> {it.question}
-                    <span className="muted small"> · {it.model} · {it.at.slice(0, 10)}{it.due ? ` · due ${it.due}` : ""}</span>
+                    <span className="muted small"> · {it.model} · {dayText(it.at)}{it.due ? ` · due ${dayText(it.due)}` : ""}</span>
                     {r && <span className={`grade-chip ${r === "right" ? "proven" : "weak"}`}>{r === "right" ? "Right" : "Wrong"}</span>}
                     {it.deleted && <span className="muted small"> (removed from the log)</span>}</summary>
                   <Tries tries={it.tries} kind={it.kind} />
@@ -109,7 +110,7 @@ export default function AiTab() {
             <summary><b>{r.model}</b>, training ended {r.cutoff.slice(0, 7)}: {r.n} questions
               {typeof r.brier_ai === "number" && <> · Brier {r.brier_ai.toFixed(3)}</>}
               {typeof r.brier_crowd === "number" && <> vs crowd {r.brier_crowd.toFixed(3)}</>}
-              <span className="muted small"> · {r.at.slice(0, 10)}</span></summary>
+              <span className="muted small"> · {dayText(r.at)}</span></summary>
             <p className="small">{r.words}</p>
             <table className="small ai-past">
               <thead><tr><th>Question</th><th>Asked</th><th>AI</th><th>Crowd</th><th>Came</th></tr></thead>

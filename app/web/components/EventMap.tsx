@@ -11,6 +11,7 @@ import { type BigEvent, type Snapshot, STORM_WIND } from "@/lib/bigevents";
 import { cssVar } from "@/lib/colors";
 import { countryShapes } from "@/lib/geo";
 import { useSettings } from "@/lib/settings";
+import { timeText, utc } from "@/lib/format";
 
 const X = (e: unknown) => e as maplibregl.ExpressionSpecification;
 
@@ -51,7 +52,7 @@ export default function EventMap({ ev, snap, height = 340, rasters = [] }: { ev:
       m.addLayer({ id: "shake-label", type: "symbol", source: "shake", layout: { "symbol-placement": "line", "text-field": ["concat", "MMI ", ["to-string", ["get", "mmi"]]] as unknown as maplibregl.ExpressionSpecification,
         "text-font": ["Noto Sans Regular"], "text-size": 10 }, paint: { "text-color": "#333", "text-halo-color": "#fff", "text-halo-width": 1.5 } });
       const after: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: (off.aftershocks ?? []).map((a) => ({
-        type: "Feature", properties: { mag: a.mag, label: `M${a.mag} ${a.time.slice(0, 16).replace("T", " ")} UTC` }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) };
+        type: "Feature", properties: { mag: a.mag, label: `M${a.mag} ${timeText(utc(a.time))}` }, geometry: { type: "Point", coordinates: [a.lon, a.lat] } })) };
       m.addSource("after", { type: "geojson", data: after });
       m.addLayer({ id: "after", type: "circle", source: "after", paint: {
         "circle-radius": ["interpolate", ["linear"], ["get", "mag"], 4, 3, 6, 8, 7, 12] as unknown as maplibregl.ExpressionSpecification,

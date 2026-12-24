@@ -17,6 +17,7 @@ import {
 } from "@/lib/space";
 import { useView } from "@/lib/tab";
 import { SPACE_VIEWS } from "@/lib/views";
+import { dayText } from "@/lib/format";
 
 // The solar system from above: planets on their orbits for any date from 1957 to 2050, the
 // asteroids by what they are made of, the paths of spacecraft that left Earth, and a fact
@@ -234,7 +235,7 @@ function SpacePage() {
           {st?.job.state === "failed" && <p className="small warn-text">Not downloaded: {st.job.error} <button className="link" onClick={() => fetch("/api/v1/space/fetch", { method: "POST" }).then(status)}>Try again</button></p>}
           {!!st?.job.skipped?.length && <p className="small muted">Horizons gave no path for: {st.job.skipped.join("; ")}.</p>}
           <p className="caption">
-            Planets from JPL&apos;s orbital elements (good from 1800 to 2050). {asteroids.length ? `${asteroids.length.toLocaleString()} asteroids from JPL's Small-Body Database (${st?.asteroids_have?.fetched.slice(0, 10)}); bright dots have a measured type, faint ones are guessed from how much light they reflect.` : ""}
+            Planets from JPL&apos;s orbital elements (good from 1800 to 2050). {asteroids.length ? `${asteroids.length.toLocaleString()} asteroids from JPL's Small-Body Database (${dayText(st?.asteroids_have?.fetched)}); bright dots have a measured type, faint ones are guessed from how much light they reflect.` : ""}
             {" "}Spacecraft paths from JPL Horizons. Sizes of dots are not to scale.
           </p>
         </div>

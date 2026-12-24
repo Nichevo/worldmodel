@@ -12,6 +12,7 @@ import type { NewsdeskMap, NewsdeskMapStory } from "@/lib/api";
 import { whenText } from "@/lib/bigevents";
 import { useEntityNames } from "@/lib/flags";
 import { ND_THEMES, storyTheme, themeColor, themeLabel } from "@/lib/newsdeskMap";
+import { dayText } from "@/lib/format";
 
 const SIDES: [string, string, string][] = [["left", "Left", "--series-1"], ["centre", "Centre", "--muted"], ["right", "Right", "--div-neg-3"]];
 
@@ -29,7 +30,7 @@ function LeanBar({ counts }: { counts: Record<string, number> | undefined }) {
   );
 }
 
-const day = (d: string | null) => d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }) : null;
+const day = (d: string | null) => d ? dayText(d.slice(0, 10), { year: false }) : null;
 
 // group: a news group or country badge clicked on the map: the list is its stories (most important first) in place
 // of the country's. period: how far back the map's news reaches ("last 24 hours").
@@ -159,7 +160,7 @@ export default function NewsdeskPanel({ data, id, group = null, period = "last t
               <AskButton title={st.title} entity={country ?? undefined} parts={() => [{
                 key: "newsdesk", kind: "page", label: "News story grouped by Newsdesk",
                 text: `${st.title}\n${st.outlets ?? 0} outlets, ${st.languages ?? 0} languages, score ${st.score ?? "?"}; countries ${(st.countries ?? []).join(", ")}\n`
-                  + (st.events ?? []).map((e) => `- ${e.what}${e.place ? ` (${e.place})` : ""}${e.day ? ` ${e.day}` : ""}`).join("\n"),
+                  + (st.events ?? []).map((e) => `- ${e.what}${e.place ? ` (${e.place})` : ""}${e.day ? ` ${dayText(e.day)}` : ""}`).join("\n"),
               }]} />
             </div>
           </div>

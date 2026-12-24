@@ -6,6 +6,8 @@ import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
 import Grid from "@/components/Grid";
 import { osintApi, type SanctionListing, type SanctionsNow } from "@/lib/osint";
+import EntityName from "@/components/EntityName";
+import { dayText } from "@/lib/format";
 
 // Who sanctions whom, today: listings in force by target country (rows) and by the list that
 // names them (columns), from OpenSanctions' merge of more than 300 official lists. Newest
@@ -92,17 +94,17 @@ function SanctionsPage() {
             {hits !== null && (hits.length ? (
               <table className="small"><tbody>{hits.map((h) => (
                 <tr key={h.os_id}><td><a href={h.url} target="_blank" rel="noreferrer">{h.name}</a></td><td className="muted">{SCHEMA_TEXT[h.schema] ?? h.schema}</td>
-                  <td>{list(h.targets).map((t) => <Flag key={t} id={t} />)}{list(h.targets).join(", ")}</td>
-                  <td className="muted">{list(h.authorities).map(authName).join(", ")}</td><td className="muted">{h.first_seen ?? ""}</td></tr>
+                  <td>{list(h.targets).map((t) => <span key={t} className="nowrap"><Flag id={t} /> <EntityName id={t} /> </span>)}</td>
+                  <td className="muted">{list(h.authorities).map(authName).join(", ")}</td><td className="muted">{dayText(h.first_seen)}</td></tr>
               ))}</tbody></table>
             ) : <p className="small muted">No match.</p>)}
           </div>
           <div className="card">
             <h3>Newest listings</h3>
             <table className="small"><tbody>{d.recent.slice(0, 40).map((h) => (
-              <tr key={h.os_id}><td style={{ whiteSpace: "nowrap" }}>{h.first_seen ?? ""}</td>
+              <tr key={h.os_id}><td style={{ whiteSpace: "nowrap" }}>{dayText(h.first_seen)}</td>
                 <td><a href={`https://www.opensanctions.org/entities/${h.os_id}/`} target="_blank" rel="noreferrer">{h.name}</a></td>
-                <td className="muted">{SCHEMA_TEXT[h.schema] ?? h.schema}</td><td>{list(h.targets).join(", ")}</td>
+                <td className="muted">{SCHEMA_TEXT[h.schema] ?? h.schema}</td><td>{list(h.targets).map((t, i) => <span key={t}>{i ? ", " : ""}<EntityName id={t} /></span>)}</td>
                 <td className="muted">{list(h.authorities).map(authName).join(", ")}</td></tr>
             ))}</tbody></table>
             <p className="caption">Sanctioned ships are also marked red on the map&apos;s Ships now layer when they report their position.</p>

@@ -7,6 +7,7 @@ import EChart from "@/components/EChart";
 import { openAsk } from "@/lib/ai";
 import { monthsOption, osintApi, type OsintCountry } from "@/lib/osint";
 import { mapLayersHref } from "@/lib/workspace";
+import { dayText } from "@/lib/format";
 
 // A country's last months from the OSINT sources: deaths in fighting (UCDP and ACLED side by side,
 // never added), protests and riots (ACLED), internet outages (IODA, Cloudflare Radar, KeepItOn) and
@@ -49,7 +50,7 @@ export default function FightingCard({ entity, name }: { entity: string; name: s
       {(d.has.ucdp || d.has.acled) && <EChart option={deaths} height={210} label={`Deaths in fighting by month, ${name}`} />}
       {sum("protests") + sum("riots") + sum("outages") > 0 && <EChart option={unrest} height={170} label={`Protests, riots and internet outages by month, ${name}`} />}
       {flagged.length > 0 && (
-        <p className="small"><b>CrisisWatch and the events differ</b>: {flagged.map((m) => `${m.month} (${m.mismatch?.toLowerCase()})`).join("; ")}.{" "}
+        <p className="small"><b>CrisisWatch and the events differ</b>: {flagged.map((m) => `${dayText(m.month)} (${m.mismatch?.toLowerCase()})`).join("; ")}.{" "}
           <a href="#crisiswatch">See CrisisWatch</a></p>
       )}
       <p className="caption">UCDP counts deaths it can confirm (best estimate; this year's months are candidates, one or two months behind).

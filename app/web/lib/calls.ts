@@ -2,6 +2,7 @@
 // in one shape, for Forecasts > Coming up and Look back, the Briefing, the country page and charts.
 
 import { get, send } from "@/lib/api";
+import { dayText } from "./format";
 
 export type GradeKey = "proven" | "mixed" | "new" | "weak";
 export type Grade = {
@@ -180,7 +181,7 @@ export function dueWords(due: string | null, today = new Date()): string {
   if (days === 0) return "Due today";
   if (days === 1) return "Due tomorrow";
   if (days > 1 && days <= 31) return `Due in ${days} days`;
-  return `${days < 0 ? "Was due" : "Due"} ${d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+  return `${days < 0 ? "Was due" : "Due"} ${dayText(due)}`;
 }
 
 /** Text for Ask AI: one call with its reasons and outcome. */

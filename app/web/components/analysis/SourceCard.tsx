@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { analysis, type Provenance, type SourceRow } from "@/lib/analysis";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 
 export type SourceAsk = { entity: string; indicator: string; year: number; freq?: string };
 const EVENT = "wm-source";
@@ -27,7 +27,7 @@ export function SourceButton({ entity, indicator, year }: { entity: string; indi
 }
 
 function day(iso: string | null | undefined) {
-  return iso ? iso.slice(0, 10) : "–";
+  return iso ? dayText(iso) : "–";
 }
 
 function Row({ r, p, first }: { r: SourceRow; p: Provenance; first: boolean }) {

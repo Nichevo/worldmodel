@@ -52,6 +52,7 @@ import { YearEventTools } from "@/components/long/YearEvents";
 import {
   LAYER_GROUPS, MAP_LAYERS, NO_INDICATOR, QUICK_SETS, WINDOWS, wholeYear, windowDates, type Action, type LayerDef, type Panel as PanelState,
 } from "@/lib/workspace";
+import { timeText, dayText } from "@/lib/format";
 
 // ----------------------------------------------------------------------------- what the app's own layers draw
 // Colours per kind of event, from the app's palette (names of CSS variables).
@@ -219,7 +220,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         if (!("features" in fcOrCount)) {
           const { n, all, newest } = fcOrCount;
           out[id] = id === "earthquakes"
-            ? `${n} of magnitude ${quakeMin}+ in window${all > n ? `; ${all} smaller hidden (pick a smaller magnitude below)` : ""}${newest && newest < end ? `; newest stored ${newest.slice(0, 10)}` : ""}`
+            ? `${n} of magnitude ${quakeMin}+ in window${all > n ? `; ${all} smaller hidden (pick a smaller magnitude below)` : ""}${newest && newest < end ? `; newest stored ${dayText(newest)}` : ""}`
             : `${n} in window`;
           continue;
         }
@@ -241,7 +242,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     const outlines: MapOutline[] = on("w") && cw?.month
       ? cw.rows.filter((r) => r.subkind !== "unchanged").map((r) => ({
           entity: r.entity_id, color: cssVar(CW_OUTLINE[r.subkind] ?? "--muted"),
-          label: `CrisisWatch ${cw.month}: <b>${esc(CW_LABEL[r.subkind] ?? r.subkind)}</b>${r.place ? ` (${esc(r.place)})` : ""}` }))
+          label: `CrisisWatch ${dayText(cw.month)}: <b>${esc(CW_LABEL[r.subkind] ?? r.subkind)}</b>${r.place ? ` (${esc(r.place)})` : ""}` }))
       : [];
     if (on("Å") && stressW) {
       const taken = new Set(outlines.map((o) => o.entity));
@@ -408,7 +409,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
     };
     const legend: { label: string; color: string; shape: "dot" | "ring" | "outline" }[] = [];
     if (on("w") && outlines.length) {
-      legend.push({ label: `CrisisWatch ${cw?.month}: worse`, color: cssVar(CW_OUTLINE.deteriorated), shape: "outline" },
+      legend.push({ label: `CrisisWatch ${dayText(cw?.month)}: worse`, color: cssVar(CW_OUTLINE.deteriorated), shape: "outline" },
         { label: "alert", color: cssVar(CW_OUTLINE.risk_alert), shape: "outline" }, { label: "better", color: cssVar(CW_OUTLINE.improved), shape: "outline" });
     }
     if (on("Å") && stressW) {
@@ -451,7 +452,7 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
         : !uc.under_covered.length ? "no figures yet (Newsdesk reads them from worldmodel)"
         : `${uc.under_covered.filter((r) => r.ratio < 0.5).length} under half their share, of ${uc.under_covered.length} with figures`;
     }
-    if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${cw.month}`;
+    if (cw?.month) all.crisiswatch = `${cw.rows.filter((r) => r.subkind !== "unchanged").length} changed, ${dayText(cw.month)}`;
     if (ev) { all.events = `${ev.events.length} in window`; all.news = `${watchIn.length} in the last ${nw.label}${ev.watch.length > watchIn.length ? ` (${ev.watch.length - watchIn.length} older in the map's window)` : ""}`; }
     if (on(NEWSDESK_LETTER)) {
       all.newsdesk = ndFailed ? `could not be read (${ndFailed})` : !nd ? "reading Newsdesk…" : !nd.ok ? (nd.error ?? "Newsdesk has no summary yet")
@@ -1364,7 +1365,7 @@ function ShipsTime({ ships, planes }: { ships: boolean; planes: boolean }) {
     }, 1500);
     return () => clearInterval(t);
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fmt = (t: number) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fmt = (t: number) => timeText(t * 1000, { year: false });
   const size = st ? (st.bytes > 1e9 ? `${(st.bytes / 1e9).toFixed(1)} GB` : `${Math.max(0.1, st.bytes / 1e6).toFixed(1)} MB`) : "";
   return (
     <div className="lp-section">

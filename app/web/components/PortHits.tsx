@@ -44,7 +44,7 @@ export default function PortHits({ onPlace }: { onPlace: (key: string) => void }
     <div className="card">
       <div className="card-head"><h3>What has hit ports since 2019</h3>
         <CardAsk onAsk={() => ask("Biggest hits to ports", "Event, place, worst week, calls lost, back in",
-          shown.slice(0, 60).map((r) => `${r.start_date} ${r.title}\t${r.place_name}\t${r.worst_pct}%\t${r.lost_calls}\t${backIn(r)}`).join("\n"))} /></div>
+          shown.slice(0, 60).map((r) => `${dayText(r.start_date)} ${r.title}\t${r.place_name}\t${r.worst_pct}%\t${r.lost_calls}\t${backIn(r)}`).join("\n"))} /></div>
       <div className="chips-row small">
         <button className={`chip${!kind ? " on" : ""}`} aria-pressed={!kind} onClick={() => setKind("")}>All {countText(hits.length)}</button>
         {kinds.map(([id, k]) => <button key={id} className={`chip${kind === id ? " on" : ""}`} aria-pressed={kind === id} onClick={() => setKind(kind === id ? "" : id)}>{many(id, k.name)} {k.n}</button>)}

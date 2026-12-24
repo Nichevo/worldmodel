@@ -13,7 +13,7 @@ import { Guarded } from "@/components/Grid";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark } from "@/components/WorldMap";
 import { cssVar } from "@/lib/colors";
-import { timeText, utc } from "@/lib/format";
+import { timeText, utc, dayText } from "@/lib/format";
 import { useRows } from "@/lib/rows";
 import { useSettings } from "@/lib/settings";
 import {
@@ -195,7 +195,7 @@ function Find({ p, marks, onMark }: { p: Row; marks: Record<string, Mark>; onMar
       <ul className="small">{p.reasons.split(" · ").filter(Boolean).map((x, i) => <li key={i}>{x}</li>)}</ul>
       <div className="chips-row small">
         {(dark || !p.matched) && <MarkButtons kind={dark ? "dark" : "radar"} id={p.id} marks={marks} onMark={onMark}
-          about={{ confidence: p.confidence, lon: p.lon, lat: p.lat, label: dark ? `${p.name || p.mmsi} silent ${day.slice(0, 10)}` : `Radar spot ${day.slice(0, 10)}` }} />}
+          about={{ confidence: p.confidence, lon: p.lon, lat: p.lat, label: dark ? `${p.name || p.mmsi} silent ${dayText(day)}` : `Radar spot ${dayText(day)}` }} />}
         <Link href={`/spotting?tab=events&lon=${p.lon.toFixed(4)}&lat=${p.lat.toFixed(4)}&day=${day.slice(0, 10)}`}>Pictures of the place that day</Link>
       </div>
     </>

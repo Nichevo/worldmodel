@@ -13,6 +13,7 @@ import { seriesVar } from "@/lib/colors";
 import { useChartEvents } from "@/lib/events";
 import { change, priceName, priceUnit, priceValue, pricesChart, shownLines, type PriceMode } from "@/lib/prices";
 import { money } from "@/lib/sectors";
+import { dayText } from "@/lib/format";
 
 // The Commodity prices tab: any prices on one chart (as prices, an index or after
 // inflation, with the app's event bands), every price in a table, and who gains and who
@@ -210,7 +211,7 @@ export default function CommodityPrices({ ids, setIds }: { ids: string[]; setIds
                     <tr key={r.id} className={picked.includes(r.id) ? "on" : ""}>
                       <td><label><input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggle(r.id)} /> {priceName(r.name)}</label></td>
                       <td>{r.sectors.map((s, k) => <span key={s.id}>{k ? ", " : ""}<Link href={`/sectors/${s.id}`}>{s.name}</Link></span>)}</td>
-                      <td className="c" title={`${r.unit}, ${r.date}`}>{priceValue(r.value)} <span className="muted">{priceUnit(r.unit)}</span></td>
+                      <td className="c" title={`${r.unit}, ${dayText(r.date)}`}>{priceValue(r.value)} <span className="muted">{priceUnit(r.unit)}</span></td>
                       {pct(r.m1)}{pct(r.y1)}{pct(r.y5)}{pct(r.y10)}
                       <td className="c">{r.real_vs_1980 ? `×${r.real_vs_1980.toFixed(r.real_vs_1980 < 10 ? 1 : 0)}` : "–"}</td>
                       <td style={{ minWidth: 110 }}><span className="sx-range" title={`${priceValue(r.low10)} to ${priceValue(r.high10)}`}><span style={{ left: `${r.pos10}%` }} /></span></td>

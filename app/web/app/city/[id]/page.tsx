@@ -18,7 +18,7 @@ import WorldMap from "@/components/WorldMapLazy";
 import { api, type CityDetail, type CitySeries, type Wikipedia } from "@/lib/api";
 import { cityPoints, cityPopulation, people } from "@/lib/cities";
 import { cssVar, seriesColor } from "@/lib/colors";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { useSettings } from "@/lib/settings";
 import { useTabName } from "@/lib/tabname";
@@ -89,7 +89,7 @@ export default function CityPage() {
               {page.extract.split(/\n+/).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
               <p className="caption">
                 {page.url && <><a href={page.url} target="_blank" rel="noreferrer">Read more on Wikipedia</a> · </>}
-                {page.licence} · copy from {page.fetched_at.slice(0, 10)}, refreshed monthly
+                {page.licence} · copy from {dayText(page.fetched_at)}, refreshed monthly
               </p>
             </>
           ) : (

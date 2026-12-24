@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { news } from "@/lib/whatsnew";
 import { useSettings } from "@/lib/settings";
+import { dayText } from "@/lib/format";
 
 // On this day: events from the events list that started on today's date in past years (Settings > Briefing).
 export default function OnThisDay() {
@@ -14,7 +15,7 @@ export default function OnThisDay() {
     news.onThisDay().then((d) => setItems(d.items)).catch(() => setItems([]));
   }, [s.on_this_day]);
   if (s.on_this_day === false || !items?.length) return null;
-  const day = new Date().toLocaleDateString(undefined, { day: "numeric", month: "long" });
+  const day = dayText(new Date(), { year: false });
   return (
     <div className="on-this-day">
       <h3 className="brief-group-head">On this day, {day}</h3>

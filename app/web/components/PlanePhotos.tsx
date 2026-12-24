@@ -21,7 +21,7 @@ export function PlanePhotos({ id, reg, max = 3, height = 110 }: { id: string; re
           <a href={ph.page ?? undefined} target="_blank" rel="noreferrer" title="Open the photo's page">
             <img src={ph.thumb} alt={`Photo of the plane${reg ? ` ${reg}` : ""}`} style={{ height, width: "auto", display: "block", borderRadius: 4 }} loading="lazy" />
           </a>
-          <figcaption className="small muted" style={{ fontSize: 11 }}>
+          <figcaption className="small muted" style={{ fontSize: 11.5 }}>
             © {ph.author ?? "unknown"}{ph.licence ? ` (${ph.licence})` : ""} · <a href={ph.page ?? undefined} target="_blank" rel="noreferrer">{ph.source ?? "source"}</a>
           </figcaption>
         </figure>

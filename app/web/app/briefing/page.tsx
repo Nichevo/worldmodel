@@ -20,6 +20,7 @@ import { useSettings } from "@/lib/settings";
 import SinceLastLooked from "@/components/whatsnew/SinceLastLooked";
 import OnThisDay from "@/components/whatsnew/OnThisDay";
 import { news as whatsNew } from "@/lib/whatsnew";
+import { timeText } from "@/lib/format";
 
 // The Briefing: what is new since the last refresh, in four lanes. Happening (CrisisWatch's
 // month, news that names a watch word, events of the last days, top news), Found (Discover's
@@ -99,7 +100,7 @@ export default function BriefingPage() {
         <span className="muted small">since {b.since}</span>
         <div className="seg" role="group" aria-label="How far back">
           <button className={!weekView && visitOn ? "on" : ""} aria-pressed={!weekView && visitOn}
-            title={visit?.previous ? `Your previous visit: ${new Date(visit.previous).toLocaleString()}` : "No earlier visit noted yet: the last 7 days"}
+            title={visit?.previous ? `Your previous visit: ${timeText(visit.previous)}` : "No earlier visit noted yet: the last 7 days"}
             onClick={() => { setWeekView(false); setSinceVisit(true); setDays(visitDays); }}>Since last visit</button>
           {DAYS.map(([d, label]) => {
             const on = !weekView && !visitOn && (days ?? b.days) === d;

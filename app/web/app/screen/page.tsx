@@ -9,6 +9,7 @@ import { CardView } from "@/components/whatsnew/BoardCards";
 import { api, type Indicator } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { boardsApi, fig, news, type Board, type RecordRow } from "@/lib/whatsnew";
+import { timeText } from "@/lib/format";
 
 // Screen mode: the whole window, turning through a few panels every so often (Settings > Briefing: Screen mode
 // seconds) for a spare screen or a TV. Since you last looked, each board, the latest records and a map of fighting.
@@ -43,7 +44,7 @@ export default function ScreenPage() {
     return () => clearInterval(t);
   }, [paused, n, secs]);
   useEffect(() => {
-    const tick = () => setClock(new Date().toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
+    const tick = () => setClock(timeText(new Date(), { year: false, weekday: true }));
     tick();
     const t = setInterval(tick, 30_000);
     const key = (e: KeyboardEvent) => {

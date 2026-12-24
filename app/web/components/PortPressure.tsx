@@ -241,8 +241,8 @@ function PlaceWeeks({ d, now, hit, onHit }: { d: PressureDetail; now?: PressureP
     <div className="card">
       <div className="card-head">
         <h3>{d.name}{d.kind === "port" && d.entity_id ? <Link className="muted" href={`/entity/${d.entity_id}`}>, {name(d.entity_id)}</Link> : null}</h3>
-        <CardAsk onAsk={() => ask(`${d.name} against normal`, "Week, ships, normal", d.weeks.map((w) => `${w.week}\t${w.value}\t${w.normal ?? ""}`).join("\n")
-          + "\nEvents:\n" + d.impacts.map((i) => `${i.start_date} ${i.title}: ${hitText(i)}`).join("\n"))} /></div>
+        <CardAsk onAsk={() => ask(`${d.name} against normal`, "Week, ships, normal", d.weeks.map((w) => `${dayText(w.week)}\t${w.value}\t${w.normal ?? ""}`).join("\n")
+          + "\nEvents:\n" + d.impacts.map((i) => `${dayText(i.start_date)} ${i.title}: ${hitText(i)}`).join("\n"))} /></div>
       <div className="chips-row small">
         {now ? <span><b>{countText(now.weekly)}</b> ships a week, <span className={tone(now.vs_normal)}>{against(now.vs_normal)}</span></span> : null}
         <label><input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} /> Hits</label>
@@ -264,7 +264,7 @@ function PlaceMore({ d, hit, onHit, onPlace }: { d: PressureDetail; hit: string 
     <Grid className="three">
       <div className="card">
         <div className="card-head"><h3>What hit {d.name}</h3>
-          <CardAsk onAsk={() => ask(`Events at ${d.name}`, "Event, what happened to the ships", d.impacts.map((i) => `${i.start_date} ${i.title}\t${hitText(i)}`).join("\n"))} /></div>
+          <CardAsk onAsk={() => ask(`Events at ${d.name}`, "Event, what happened to the ships", d.impacts.map((i) => `${dayText(i.start_date)} ${i.title}\t${hitText(i)}`).join("\n"))} /></div>
         {rows.length ? (
           <table className="small click-rows fits"><thead><tr><th>Event</th><th className="num">Worst week</th><th className="num">Back in</th></tr></thead>
             <tbody>{rows.map((i) => {

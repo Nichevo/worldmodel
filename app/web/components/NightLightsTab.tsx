@@ -8,10 +8,11 @@ import { useEffect, useState } from "react";
 import { type LightsEvent, type LightsPlace, nightLights } from "@/lib/watches";
 import { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
+import { dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const pct = (v: number | null) => (v == null ? "" : `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`);
-const monthName = (m: string | null) => (m ? new Date(`${m}-15T00:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" }) : "");
+const monthName = (m: string | null) => (m ? dayText(m) : "");
 
 export default function NightLightsTab() {
   const [d, setD] = useState<{ places: LightsPlace[]; events: LightsEvent[]; latest: string | null; has_key: boolean; on: boolean; attribution: string } | null>(null);

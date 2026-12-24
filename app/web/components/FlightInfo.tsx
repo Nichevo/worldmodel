@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { get } from "@/lib/api";
 import type { Journey } from "@/lib/ships";
+import { dayText } from "@/lib/format";
 
 type T = { utc?: string | null; local?: string | null } | null;
 type End = {
@@ -41,8 +42,8 @@ const STATUS: Record<string, string> = { EnRoute: "In the air", Approaching: "Ap
 type History = { flights: { saved: number; date: string; number?: string | null; late_leave_min?: number | null; late_arrive_min?: number | null }[];
   fares: { saved: number; month?: string | null; currency?: string | null; cheapest: number; count: number }[] };
 const shortDay = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso)
-  ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-NZ", { day: "numeric", month: "short", timeZone: "UTC" }) : iso;
-const savedDay = (t: number) => new Date(t * 1000).toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+  ? dayText(iso, { year: false }) : iso;
+const savedDay = (t: number) => dayText(t * 1000, { year: false });
 
 type Route = { from: string; to: string; day: string | null; airline?: string | null; number?: string | null };
 const money = (n: number, cur: string) => `${cur} ${Math.round(n).toLocaleString()}`;
@@ -143,7 +144,7 @@ export function SeatPrices({ route }: { route: Route | null }) {
       <p className="small muted">Shown once the flight&apos;s route is known (airline flights only).</p>
     </>
   );
-  const day = (iso?: string | null) => iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) : "";
+  const day = (iso?: string | null) => iso ? dayText(iso, { year: false, weekday: true }) : "";
   const fareLine = (label: string, f: Fare | null, withDate = true) => f && (
     <p className="small" style={{ margin: "2px 0" }}>
       {label}: <b>{money(f.price, d!.currency)}</b>
@@ -162,7 +163,7 @@ export function SeatPrices({ route }: { route: Route | null }) {
           {(d.error || d.note) && <p className="small muted" style={{ margin: "2px 0" }}>{d.error ?? d.note}</p>}
           {past && past.fares.length > 1 && (
             <p className="small" style={{ margin: "2px 0" }}>Cheapest seen on earlier looks: {past.fares.slice(-8).reverse().map((h) =>
-              `${savedDay(h.saved)} ${money(h.cheapest, h.currency ?? d.currency)}${h.month ? ` (for ${h.month})` : ""}`).join(" · ")}</p>
+              `${savedDay(h.saved)} ${money(h.cheapest, h.currency ?? d.currency)}${h.month ? ` (for ${dayText(h.month)})` : ""}`).join(" · ")}</p>
           )}
           <p className="small" style={{ margin: "4px 0" }}>Check fares: {d.links.map((l, i) => <span key={l.href}>{i ? " · " : ""}<a href={l.href} target="_blank" rel="noreferrer">{l.label}</a></span>)}</p>
           {d.count > 0 && <p className="caption">One-way fares people found on Aviasales in the last few days ({d.count} seen this month), not a live price for a seat. From Travelpayouts.</p>}

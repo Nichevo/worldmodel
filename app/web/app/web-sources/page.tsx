@@ -6,6 +6,7 @@ import { toast } from "@/lib/ai";
 import { api, type MyTable, type WebSource, type WebSources } from "@/lib/api";
 import Grid from "@/components/Grid";
 import { JobPanel, useJob } from "@/components/Upkeep";
+import { dayText } from "@/lib/format";
 
 // Web sources: every source read from web pages (scrape.bat) or saved from your own browser
 // (verify.bat), in one list, with one button per row that does the right thing: read it now,
@@ -22,7 +23,7 @@ const STATE: Record<WebSource["state"], { label: string; cls: string }> = {
   fresh: { label: "Saved recently", cls: "state-ok" },
 };
 
-const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+const day = (iso?: string | null) => (iso ? dayText(iso, { year: false }) : "");
 
 function howItComes(r: WebSource): string {
   if (r.on_demand) return r.run || "Read when you ask, from its own button";

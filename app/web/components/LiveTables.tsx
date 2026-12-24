@@ -19,6 +19,7 @@ import { ON_TIME_STATES, OnTimePill, SchedulePart, type OnTime } from "@/compone
 import type { LiveTab } from "@/lib/workspace";
 import { ServicesTab } from "@/components/ShipServices";
 import type { CameraBus } from "@/lib/camera";
+import { clock, timeText, dayText } from "@/lib/format";
 
 // A plane's flag (from the country that issued its transponder address) and its airline's logo.
 export function PlaneFlag({ code, title }: { code?: string | null; title?: string | null }) {
@@ -76,7 +77,7 @@ export type Plane = {
   from?: Airport | null; to?: Airport | null; route_plausible?: boolean;
 };
 
-const when = (t?: number | null) => (t ? new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
+const when = (t?: number | null) => (t ? timeText(t * 1000, { year: false }) : "");
 const n = (v?: number | null, d = 0) => (typeof v === "number" ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "");
 const dot = (groups: { id: string; color: string }[], g: string) => (
   <i style={{ background: groups.find((x) => x.id === g)?.color ?? "#adb5bd", display: "inline-block", width: 9, height: 9, borderRadius: 5, marginRight: 6 }} />
@@ -251,7 +252,7 @@ export function Sweeps() {
               <thead><tr><th>Started</th><th>What</th><th>Outcome</th><th>Minutes</th><th>Reports</th><th>New ships</th><th>Why</th></tr></thead>
               <tbody>{d.rows.map((r) => (
                 <tr key={`${r.what}${r.start}${r.end}`}>
-                  <td>{new Date(r.start * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td>{timeText(r.start * 1000, { year: false })}</td>
                   <td>{r.what === "sweep" ? "Whole-world sweep" : "Connection"}</td>
                   <td style={{ color: r.outcome === "finished" ? undefined : "#c92a2a" }}>{r.outcome}</td>
                   <td>{r.minutes}</td><td>{n(r.reports)}</td><td>{r.new_ships == null ? "" : n(r.new_ships)}</td>
@@ -494,8 +495,8 @@ function OwnerPart({ id }: { id: string }) {
   const g = o.gfw, w = o.wikidata;
   const lines: React.ReactNode[] = [];
   if (w && !w.error && !w.none) {
-    if (w.builder?.length) lines.push(<>Built by {w.builder.join(", ")}{w.launched ? `, launched ${w.launched}` : ""}</>);
-    else if (w.launched) lines.push(<>Launched {w.launched}</>);
+    if (w.builder?.length) lines.push(<>Built by {w.builder.join(", ")}{w.launched ? `, launched ${dayText(w.launched)}` : ""}</>);
+    else if (w.launched) lines.push(<>Launched {dayText(w.launched)}</>);
     if (w.owner?.length) lines.push(<>Owner: {w.owner.join(", ")}</>);
     if (w.operator?.length) lines.push(<>Operator: {w.operator.join(", ")}</>);
     if (w.class) lines.push(<>Class: {w.class}</>);
@@ -656,8 +657,8 @@ function FlightsPart({ icao, callsign }: { icao: string; callsign: string | null
       .then((x) => live && setD(x)).catch(() => live && setD({ flights: [], note: "Could not read the saved flights." }));
     return () => { live = false; };
   }, [icao, callsign, by, days]);
-  const day = (t: number) => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  const hm = (t: number) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const day = (t: number) => timeText(t * 1000, { year: false, weekday: true });
+  const hm = (t: number) => clock(t * 1000);
   return (
     <>
       <div className="row small" style={{ gap: 8, alignItems: "baseline" }}>

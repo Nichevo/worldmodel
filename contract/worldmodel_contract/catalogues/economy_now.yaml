@@ -29,7 +29,7 @@ groups:
       - {id: va_manuf, label: Manufacturing output on a year ago, use: [m_va_manuf_yoy, m_manuf_yoy], change: pt, good: up}
       - {id: va_industry, label: Industry output on a year ago, use: [m_va_industry_yoy], change: pt, good: up}
       - {id: va_construction, label: Construction output on a year ago, use: [m_va_construction_yoy, m_construction_yoy], change: pt, good: up}
-      - {id: va_trade, label: Trade, transport and hospitality on a year ago, use: [m_va_trade_yoy], change: pt, good: up}
+      - {id: va_trade, label: "Trade, transport and hospitality on a year ago", use: [m_va_trade_yoy], change: pt, good: up}
       - {id: va_finance, label: Finance and insurance on a year ago, use: [m_va_finance_yoy], change: pt, good: up}
       - {id: va_property, label: Real estate on a year ago, use: [m_va_property_yoy], change: pt, good: up}
       - {id: va_business, label: Business services on a year ago, use: [m_va_business_yoy], change: pt, good: up}
@@ -42,7 +42,7 @@ groups:
       - {id: youth, label: Youth unemployment, use: [m_youth_unemployment, youth_unemployment], change: pt, good: down}
       - {id: lt_unemp, label: Long-term unemployment, use: [m_lt_unemployment], change: pt, good: down}
       - {id: underuse, label: Labour underutilisation, use: [m_underutilisation], change: pt, good: down}
-      - {id: emp, label: People in work, on a year ago, use: [m_employment_yoy], change: pt, good: up}
+      - {id: emp, label: "People in work, on a year ago", use: [m_employment_yoy], change: pt, good: up}
       - {id: employed, label: Employed persons, use: [m_employed], change: pct, good: up}
       - {id: emp_change, label: Employment change, use: [m_employment_change, us_payrolls_change], change: pct, good: up}
       - {id: unemployed, label: Unemployed persons, use: [m_unemployed], change: pct, good: down}
@@ -50,7 +50,7 @@ groups:
       - {id: lfpr, label: Labour force participation, use: [m_participation, m_participation_ilo, labour_participation], change: pt, good: up}
       - {id: vacancies, label: Job vacancy rate, use: [m_job_vacancy_rate], change: pt}
       - {id: openings, label: Job openings (US), use: [us_job_openings], change: pct}
-      - {id: claims, label: Jobless claims, weekly (US), use: [us_jobless_claims], change: pct, good: down}
+      - {id: claims, label: "Jobless claims, weekly (US)", use: [us_jobless_claims], change: pct, good: down}
   - name: Wages and productivity
     figures:
       - {id: wage_growth, label: Wage growth (pay per employee on a year ago), use: [m_pay_yoy], change: pt, key: true}
@@ -91,7 +91,7 @@ groups:
       - {id: consumer_credit, label: Consumer credit (US), use: [us_consumer_credit], change: pct}
   - name: Trade
     figures:
-      - {id: tb, label: Trade balance (goods, a month), use: [m_trade_balance_usd], change: pct, key: true, good: up}
+      - {id: tb, label: "Trade balance (goods, a month)", use: [m_trade_balance_usd], change: pct, key: true, good: up}
       - {id: exp, label: Exports of goods (a month), use: [m_exports_usd], change: pct, good: up}
       - {id: imp, label: Imports of goods (a month), use: [m_imports_usd], change: pct}
       - {id: ca, label: Current account (% of GDP), use: [current_account_gdp], change: pt, key: true, grid: true, good: up}
@@ -141,16 +141,16 @@ groups:
       - {id: cci, label: Consumer confidence, use: [m_cci], change: pt, key: true, good: up}
       - {id: retail, label: Retail sales volume on a year ago, use: [m_retail_yoy], change: pt, good: up}
       - {id: saving, label: Household saving rate, use: [m_hh_saving_rate, us_saving_rate], change: pt}
-      - {id: real_income, label: Real disposable income per person, on the quarter, use: [m_real_income_growth], change: pt, good: up}
-      - {id: real_spending, label: Real household spending per person, on the quarter, use: [m_real_spending_growth], change: pt, good: up}
+      - {id: real_income, label: "Real disposable income per person, on the quarter", use: [m_real_income_growth], change: pt, good: up}
+      - {id: real_spending, label: "Real household spending per person, on the quarter", use: [m_real_spending_growth], change: pt, good: up}
       - {id: hh_debt_income, label: Household debt (% of disposable income), use: [oecd_household_debt_income], change: pt, good: down}
   - name: Housing
     figures:
       - {id: hpi, label: House prices (index), use: [bis_house_price_nominal], change: pct, key: true}
-      - {id: nz_median, label: House prices (median, NZ), use: [nzhouse_median_price_m], change: pct}
+      - {id: nz_median, label: "House prices (median, NZ)", use: [nzhouse_median_price_m], change: pct}
       - {id: permits, label: Building permits on a year ago, use: [m_permits_yoy], change: pt}
       - {id: starts, label: Housing starts on a year ago, use: [m_starts_yoy], change: pt}
-      - {id: us_starts, label: Housing starts (US, a year's pace), use: [us_housing_starts], change: pct}
+      - {id: us_starts, label: "Housing starts (US, a year's pace)", use: [us_housing_starts], change: pct}
       - {id: pti, label: House price to income, use: [dfed_price_to_income], change: pct, good: down}
       - {id: ptr, label: House price to rent, use: [oecd_price_to_rent], change: pct}
       - {id: ownership, label: Home ownership rate, use: [home_ownership_rate], change: pt}
@@ -210,7 +210,7 @@ markets:
     rows:
       - {label: Brent oil, entity: world, use: [mk_brent, price_crude_oil]}
       - {label: WTI oil, entity: world, use: [mk_wti]}
-      - {label: Natural gas, Europe, entity: world, use: [price_natural_gas_eu]}
+      - {label: "Natural gas, Europe", entity: world, use: [price_natural_gas_eu]}
       - {label: Gold, entity: world, use: [price_gold]}
       - {label: Copper, entity: world, use: [price_copper]}
       - {label: Iron ore, entity: world, use: [price_iron_ore]}

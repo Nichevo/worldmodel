@@ -17,6 +17,7 @@ import { useView } from "@/lib/tab";
 import { GROUP_COLOUR, partValue, stressApi, stressColour, stressWorld, type StressPast, type StressPastOne, type StressRow,
   type StressWorld } from "@/lib/stress";
 import { mapLayersHref } from "@/lib/workspace";
+import { dayText } from "@/lib/format";
 
 // Every country's stress now: sortable on any column, each row opens to show where its score comes from, a
 // "building up" view (pressures piling up with little fighting yet) and a Past view (monthly scores from 2018).
@@ -263,7 +264,7 @@ function PastView({ d, groups }: { d: StressWorld; groups: Map<string, Set<strin
                 <td style={{ whiteSpace: "nowrap" }}><span className="muted">{open === r.entity_id ? "▾ " : "▸ "}</span><Flag id={r.entity_id} /> {r.name}</td>
                 <td className="num">{r.months_high}</td>
                 <td>{r.last_high ? (r.last_high === p.months[p.months.length - 1] ? "now" : r.last_high) : <span className="muted">never</span>}</td>
-                <td>{r.worst.month}: <b style={{ color: stressColour(r.worst.score) }}>{r.worst.score.toFixed(1)}</b>{r.worst.groups.length ? <span className="muted"> ({r.worst.groups.join(", ")})</span> : null}</td>
+                <td>{dayText(r.worst.month)}: <b style={{ color: stressColour(r.worst.score) }}>{r.worst.score.toFixed(1)}</b>{r.worst.groups.length ? <span className="muted"> ({r.worst.groups.join(", ")})</span> : null}</td>
                 <td className="num">{r.mean.toFixed(1)}</td>
                 <td><ScoreStrip v={r.strip} labels={p.months} height={18} /></td>
               </tr>

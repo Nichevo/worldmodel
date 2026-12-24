@@ -20,6 +20,7 @@ import {
 import { useEntityNames } from "@/lib/flags";
 import { useTabName } from "@/lib/tabname";
 import { askEventChange, pictureSources } from "@/lib/watches";
+import { timeText, utc, dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const pct = (p: number) => (p >= 0.995 ? ">99%" : p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`);
@@ -110,7 +111,7 @@ function EventScreen() {
         </p>
         {msg && <p className="small">{msg}</p>}
         {ev.status === "waiting" && <p className="small warn-text">Waiting for the official record: the news came first. The next check looks again
-          {ev.words?.countries?.length ? ` (${ev.words.countries.map(names).join(", ")}, round ${ev.words.day})` : ""}.</p>}
+          {ev.words?.countries?.length ? ` (${ev.words.countries.map(names).join(", ")}, round ${dayText(ev.words.day)})` : ""}.</p>}
         {checks.length > 1 && (
           <div className="chips-row small" style={{ marginTop: 6, alignItems: "center" }}>
             <label htmlFor="ev-at">As it was at check</label>
@@ -192,7 +193,7 @@ function EventScreen() {
             {now.inside && <InsideCard d={now.inside} />}
             {(now.past?.count || off.pager?.past?.length) ? (
               <div className="card"><h3 style={{ marginTop: 0 }}>Past {ev.kind === "VO" ? "eruptions" : "quakes"} near here</h3>
-                {now.past && <p className="small" style={{ margin: "2px 0" }}>{now.past.count} deadly ones within {ev.kind === "VO" ? 50 : 300} km{now.past.first ? ` since ${now.past.first}` : ""}, {now.past.deaths.toLocaleString()} deaths in all.</p>}
+                {now.past && <p className="small" style={{ margin: "2px 0" }}>{now.past.count} deadly ones within {ev.kind === "VO" ? 50 : 300} km{now.past.first ? ` since ${dayText(now.past.first)}` : ""}, {now.past.deaths.toLocaleString()} deaths in all.</p>}
                 <table className="summary-table small"><tbody>
                   {(now.past?.worst ?? []).map((p) => <tr key={`${p.year}${p.title}`}><td>{p.year}</td><td>{p.title} <span className="muted">{p.km} km away</span></td>
                     <td className="n">{p.deaths ? `${Math.round(p.deaths).toLocaleString()} ${Math.round(p.deaths) === 1 ? "death" : "deaths"}` : p.size != null ? `M${p.size}` : ""}</td></tr>)}
@@ -222,7 +223,7 @@ function aboutText(ev: BigEvent): string {
     o.pager?.exposure?.length ? `People in shaking: ${o.pager.exposure.map((r) => `${r.roman} ${r.people}`).join(", ")}.` : "",
     o.pager?.deaths?.length ? `Death chances: ${o.pager.deaths.map((b) => `${b.min}-${b.max}: ${Math.round(b.p * 100)}%`).join(", ")}.` : "",
     ...(n?.so_what ?? []),
-    n?.news.length ? `News: ${n.news.slice(0, 12).map((x) => `${x.headline} (${x.outlet ?? x.source}, ${x.date})`).join("; ")}.` : "",
+    n?.news.length ? `News: ${n.news.slice(0, 12).map((x) => `${x.headline} (${x.outlet ?? x.source}, ${dayText(x.date)})`).join("; ")}.` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -343,7 +344,7 @@ function StormKey({ storm }: { storm: Storm }) {
       </div>
       <p className="caption" style={{ margin: "4px 0 0" }}>
         {storm.name}{storm.severity ? `: ${storm.severity}` : ""}{cats.length ? `; reached ${cats.join(", ").toLowerCase()}` : ""}. Track points every 12 hours (UTC);
-        coloured areas are where winds reached that speed. GDACS{storm.source ? ` from ${storm.source}` : ""}{storm.modified ? `, updated ${storm.modified.slice(0, 16).replace("T", " ")} UTC` : ""}.
+        coloured areas are where winds reached that speed. GDACS{storm.source ? ` from ${storm.source}` : ""}{storm.modified ? `, updated ${timeText(utc(storm.modified))}` : ""}.
         {storm.page && <> <a href={storm.page} target="_blank" rel="noreferrer">GDACS report ↗</a></>}
       </p>
     </div>

@@ -6,6 +6,7 @@ import Grid from "@/components/Grid";
 import { toast } from "@/lib/ai";
 import { apiAccess, type ApiAccess } from "@/lib/api";
 import { saveSettings, useSettings } from "@/lib/settings";
+import { timeText, dayText } from "@/lib/format";
 
 // The public API: its switch, keys for other PCs, the log of calls, and examples to copy for
 // a browser, PowerShell, Python, Excel and an AI assistant (MCP).
@@ -74,7 +75,7 @@ export default function ApiPage() {
           <table className="small summary-table">
             <thead><tr><th>Name</th><th>Starts</th><th>Made</th><th>Last used</th><th className="num">Today</th><th className="num">All</th><th /></tr></thead>
             <tbody>{d.keys.map((k) => (
-              <tr key={k.id}><td>{k.name}</td><td><code>{k.start}…</code></td><td>{k.made.slice(0, 10)}</td><td>{k.last_used?.slice(0, 16).replace("T", " ") ?? "never"}</td>
+              <tr key={k.id}><td>{k.name}</td><td><code>{k.start}…</code></td><td>{dayText(k.made)}</td><td>{timeText(k.last_used) || "never"}</td>
                 <td className="num">{k.today}</td><td className="num">{k.total}</td>
                 <td><button className="link small" onClick={() => apiAccess.revoke(k.id).then(load)} title="The key stops working at once">Take back</button></td></tr>
             ))}</tbody>

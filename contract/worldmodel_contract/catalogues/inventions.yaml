@@ -458,17 +458,17 @@ inventions:
   - {id: alphafold, name: AI predicts protein shapes, year: 2020, category: science, place: London, where: GBR, who: "DeepMind (AlphaFold 2); Nobel Prize 2024",
      what: "AI working out the 3D shape of proteins from their recipe, which used to take years of lab work; shapes for 200 million proteins published free.",
      wiki: AlphaFold, spread: [], related: [ai_publications_per_million]}
-  - {id: robotaxi-service, name: Driverless taxi rides for the public, year: 2020, category: transport, place: Phoenix, Arizona, where: USA, who: Waymo,
+  - {id: robotaxi-service, name: Driverless taxi rides for the public, year: 2020, category: transport, place: "Phoenix, Arizona", where: USA, who: Waymo,
      what: "Paid taxi rides with nobody in the driver's seat, open to the public; later in San Francisco and Los Angeles, and from other firms in Chinese cities.", wiki: Waymo, spread: [], related: [road_deaths_rate]}
   - {id: drought-wheat, name: Drought-tolerant GM wheat, year: 2020, category: food, place: Argentina, where: ARG, who: Bioceres and CONICET (HB4 wheat),
      what: "Wheat carrying a sunflower gene that helps it cope with drought; the first genetically modified wheat approved for farming.",
      wiki: Genetically_modified_wheat, spread: [], related: [cereal_yield]}
   - {id: cultivated-meat-sale, name: Lab-grown meat first sold, year: 2020, category: food, place: Singapore, where: SGP, who: Eat Just (GOOD Meat chicken),
      what: "Chicken grown from animal cells in tanks went on sale in a restaurant after Singapore approved it, though only in tiny amounts.", wiki: Cultured_meat, spread: [], related: []}
-  - {id: glp1-weight-loss, name: Weight-loss jabs (GLP-1 drugs), year: 2021, category: medicine, place: Denmark, where: DNK, who: Novo Nordisk (Wegovy); Eli Lilly (Zepbound, 2023),
+  - {id: glp1-weight-loss, name: Weight-loss jabs (GLP-1 drugs), year: 2021, category: medicine, place: Denmark, where: DNK, who: "Novo Nordisk (Wegovy); Eli Lilly (Zepbound, 2023)",
      what: "Weekly injections copying a gut hormone that cut appetite; people lose about 15-20% of their weight on average.",
      wiki: Semaglutide, spread: [], related: [diabetes_prevalence]}
-  - {id: malaria-vaccine, name: Malaria vaccines, year: 2021, category: medicine, place: Africa, where: GBR, who: GSK (RTS,S); Oxford and the Serum Institute (R21, 2023),
+  - {id: malaria-vaccine, name: Malaria vaccines, year: 2021, category: medicine, place: Africa, where: GBR, who: "GSK (RTS,S); Oxford and the Serum Institute (R21, 2023)",
      what: "The first vaccines against malaria recommended by WHO for children in Africa; rolled out from 2024.", wiki: Malaria_vaccine,
      spread: [], related: [malaria_incidence, under5_mortality]}
   - {id: gene-edited-food, name: Gene-edited food on sale, year: 2021, category: food, place: Japan, where: JPN, who: Sanatech Seed (GABA tomato),

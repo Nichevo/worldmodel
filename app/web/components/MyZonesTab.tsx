@@ -19,6 +19,7 @@ import {
   removeZone, ringsOf, updateZone, type ZoneAlert, type ZoneCheck, zoneCheck, zoneChecks, type ZoneChecks, type ZoneEvery, zoneFile, zoneList, type ZoneList,
   type ZoneRow, zonesExportUrl, zonesMonthUrl,
 } from "@/lib/zones";
+import { timeText, dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const COLOURS = ["#2563eb", "#d9480f", "#2b8a3e", "#862e9c", "#c2255c", "#0b7285", "#5c940d", "#495057"];
@@ -34,7 +35,7 @@ const DETAILS: [string, string][] = [["towns", "Towns"], ["rivers", "Rivers"], [
 const DETAILS_DEFAULT = ["towns", "rivers", "ne_lakes"];
 const kept = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
 const keep = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
-const when = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
+const when = (iso: string | null | undefined) => (iso ? timeText(iso) : "–");
 const sizeText = (km2: number) => (km2 >= 10 ? `${Math.round(km2).toLocaleString()} km²` : km2 >= 1 ? `${km2.toFixed(1)} km²` : `${Math.round(km2 * 100)} ha`);
 
 type Form = { name: string; group: string; colour: string; every: ZoneEvery; day: string; checks: ZoneChecks; alert: ZoneAlert };
@@ -115,7 +116,7 @@ function CheckReport({ zone, checks, day, setDay, marks, onMark, onCheck, onEdit
       </h3>
       <div className="chips-row small" style={{ flexWrap: "wrap" }}>
         {checks.length > 0 && <label>Check <select value={day ?? ""} onChange={(e) => setDay(e.target.value)}>
-          {checks.map((k) => <option key={k.day} value={k.day}>{k.day}{k.picture_day ? ` (picture ${k.picture_day})` : k.cloudy ? " (cloudy)" : ""}</option>)}</select></label>}
+          {checks.map((k) => <option key={k.day} value={k.day}>{dayText(k.day)}{k.picture_day ? ` (picture ${dayText(k.picture_day)})` : k.cloudy ? " (cloudy)" : ""}</option>)}</select></label>}
         <button disabled={working} onClick={onCheck}>{working ? "Checking…" : "Check now"}</button>
         {day && <a href={f("report.html")} target="_blank" rel="noreferrer">Open report (print to PDF)</a>}
         <button className="link" onClick={() => openZoneFolder(zone.id, day ?? undefined).then((r) => setFolderNote(r.opened ? null : `Saved in ${r.folder}`)).catch((e) => setFolderNote(errText(e)))}>Open folder</button>
@@ -136,8 +137,8 @@ function CheckReport({ zone, checks, day, setDay, marks, onMark, onCheck, onEdit
             {c.confidence && <span className={`chip-conf ${confClass(c.confidence)}`}>{CONF_LABEL[c.confidence]}</span>} <b>{c.summary}</b>
           </p>
           <p className="small muted">
-            {c.picture ? <>Picture {c.picture.day}, {pct(c.picture.clear)} of the zone clear{c.picture.metres ? `, ${c.picture.metres} m per pixel` : ""}. </> : null}
-            {c.before?.day ? <>Compared with the picture of {c.before.day} (check {c.before.check}). </> : <>First check, so nothing to compare with yet; the same weeks of past years are the yardstick. </>}
+            {c.picture ? <>Picture {dayText(c.picture.day)}, {pct(c.picture.clear)} of the zone clear{c.picture.metres ? `, ${c.picture.metres} m per pixel` : ""}. </> : null}
+            {c.before?.day ? <>Compared with the picture of {dayText(c.before.day)} (check {c.before.check}). </> : <>First check, so nothing to compare with yet; the same weeks of past years are the yardstick. </>}
             {c.cloudy ? `${c.candidates} pictures looked at, none clear enough. ` : ""}Checked {when(c.checked)} UTC.
           </p>
           {c.widespread && <p className="small warn-text">{c.widespread}</p>}
@@ -180,11 +181,11 @@ function CheckReport({ zone, checks, day, setDay, marks, onMark, onCheck, onEdit
             </>)}
           {!!c.finds?.length && (<><h4>Found inside the zone</h4><ul className="small">{c.finds.map((x, i) => (
             <li key={i}>{x.confidence && <span className={`chip-conf ${confClass(x.confidence as "high")}`}>{CONF_LABEL[x.confidence as "high"] ?? x.confidence}</span>} {x.text}
-              {x.when ? <span className="muted"> · {x.when}</span> : null}{x.open ? <> · <Link href={x.open}>open</Link></> : null}</li>))}</ul></>)}
+              {x.when ? <span className="muted"> · {dayText(x.when)}</span> : null}{x.open ? <> · <Link href={x.open}>open</Link></> : null}</li>))}</ul></>)}
           {!!c.linz_new?.length && (<p className="small">New aerial photos cover it: {c.linz_new.map((s) => `${s.title} (${s.years})`).join("; ")}. <Link href={`/spotting?tab=thennow&lon=${zone.centre[0].toFixed(5)}&lat=${zone.centre[1].toFixed(5)}&z=15`}>See it in Then and now</Link>.</p>)}
           {!!c.lidar_new?.length && (<p className="small">New laser survey over the zone: {c.lidar_new.map((s) => `${s.title} (${s.years})`).join("; ")}. Its trees, ground and changes are on the laser card below.</p>)}
           {!!c.maxar_new?.length && (<><h4>Maxar/Vantor sharp pictures and ICEYE radar over the zone</h4><ul className="small">{c.maxar_new.map((m) => (
-            <li key={m.id}>{m.when} · {m.sat}{m.event ? ` (${m.event})` : ""}{m.new ? <b> · new release</b> : null} · <Link href={`/spotting?tab=thennow&lon=${m.lon}&lat=${m.lat}&z=15&pick=${encodeURIComponent(m.id)}`}>see it in Then and now</Link></li>))}</ul></>)}
+            <li key={m.id}>{dayText(m.when)} · {m.sat}{m.event ? ` (${m.event})` : ""}{m.new ? <b> · new release</b> : null} · <Link href={`/spotting?tab=thennow&lon=${m.lon}&lat=${m.lat}&z=15&pick=${encodeURIComponent(m.id)}`}>see it in Then and now</Link></li>))}</ul></>)}
           {c.ai && (c.ai.words ? <p className="small"><b>Local AI note</b> ({c.ai.model}): {c.ai.words}</p> : c.ai.error ? <p className="small muted">Local AI note failed: {c.ai.error}</p> : null)}
           <p className="caption">{c.attribution}. Changes are possibilities to check, not facts: a ploughed field, a dry summer or a high tide can all look like change.</p>
         </>)}
@@ -248,7 +249,7 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
   useEffect(() => { if (map && list) { const z = zones.find((x) => x.id === focus); if (z) fitTo(z.bbox); else fitAll(map, zones); } }, [map, list != null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const areas = useMemo(() => ({
-    key: zones.map((z) => `${z.id}${z.colour}${z.km2}${z.last?.day ?? ""}`).join(",") + `|${open}|${shape ? "s" : ""}`,
+    key: zones.map((z) => `${z.id}${z.colour}${z.km2}${dayText(z.last?.day) || ""}`).join(",") + `|${open}|${shape ? "s" : ""}`,
     data: { type: "FeatureCollection" as const, features: zones.filter((z) => !(shape && z.id === editing)).map((z) => ({
       type: "Feature" as const, geometry: z.geometry, properties: { key: z.id, color: z.colour, opacity: z.id === open ? 0.35 : 0.18, sort: z.id === open ? 2 : 1,
         label: `<b>${z.name}</b><br/>${z.last?.summary ?? "Not checked yet"}<br/>Next check ${when(z.next)}` } })) },

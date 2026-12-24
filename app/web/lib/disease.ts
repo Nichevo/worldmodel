@@ -5,6 +5,7 @@ import { get } from "@/lib/api";
 import { chrome } from "@/lib/charts";
 import { cssVar } from "@/lib/colors";
 import { entityColors } from "@/lib/look";
+import { dayText } from "./format";
 
 export type Measure = {
   id: string; disease: string; label: string; unit: string; kind: "pct" | "rate" | "count"; sources: string; main?: boolean;
@@ -248,7 +249,7 @@ export function sparkPoints(spark: [string, number][], w: number, h: number): st
   return spark.map((p, i) => `${i ? "L" : "M"}${((i / (spark.length - 1)) * (w - 4) + 2).toFixed(1)},${(h - 2 - ((p[1] - lo) / (hi - lo || 1)) * (h - 4)).toFixed(1)}`).join("");
 }
 
-export const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" });
+export const weekLabel = (iso: string) => dayText(iso);
 export const trendWord = (t: string | null) => (t === "rising" ? "rising 3 weeks" : t === "falling" ? "falling 3 weeks" : t === "steady" ? "steady" : "");
 
 // One country's death rates by cause over the years, or one cause across countries.

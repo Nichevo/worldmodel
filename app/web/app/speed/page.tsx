@@ -12,6 +12,7 @@ import type { SpeedWindow } from "@/lib/speed";
 import { SPEED_VIEWS } from "@/lib/views";
 import { useView } from "@/lib/tab";
 import { MAP_LAYERS } from "@/lib/workspace";
+import { timeText } from "@/lib/format";
 
 // Speed: the slowest API calls, pages and map layers on this PC, timed as you use the app
 // (worldmodel_api/speed.py, lib/speed.ts), with a guess at why each is slow, a look inside one call,
@@ -432,7 +433,7 @@ function Sweeps({ summary }: { summary: SpeedSummary | null }) {
       {list === null ? <p className="muted">Loading…</p> : list.length === 0 ? <p className="muted">No sweeps yet.</p> : list.map((s) => (
         <div className="card" key={s.id}>
           <div className="card-head">
-            <h3 style={{ margin: 0 }}>{new Date(s.at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} <span className="muted small">{s.how}</span></h3>
+            <h3 style={{ margin: 0 }}>{timeText(s.at, { year: false })} <span className="muted small">{s.how}</span></h3>
             <button className="small" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? "Less" : "Slowest 25"}</button>
           </div>
           <p className="small" style={{ margin: "4px 0" }}>

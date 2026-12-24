@@ -49,7 +49,7 @@ function CrowdView() {
       <AskButton title={name} parts={async () => {
         const l = await crowdApi.list({ limit: 40 });
         return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
-          { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${q.closes?.slice(0, 10) ?? "?"}`).join("\n") }];
+          { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${dayText(q.closes) || "?"}`).join("\n") }];
       }} />}>
       {tab === "topics" && <CrowdTopics onMore={(category, country) => { setFilter({ category, country }); router.push("/crowd?tab=questions"); }} />}
       {tab === "questions" && <QuestionsTab key={`${filter.category}|${filter.country}`} country={filter.country} category={filter.category} />}

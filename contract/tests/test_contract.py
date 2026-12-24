@@ -17,6 +17,30 @@ def test_crosswalk_covers_the_world():
     assert not any(ents[m].type == "historical_country" for m in world)
 
 
+def test_no_text_in_the_lists_is_cut_at_a_comma():
+    """In {label: Housing starts (US, a year's pace)} the comma ends the label and the rest becomes a name of its own with
+    nothing after it: a text with a comma needs quotes."""
+    from pathlib import Path
+
+    import yaml
+
+    may_be_empty = {"strength", "deaths", "power", "end"}
+    cut = []
+
+    def look(node, where):
+        if isinstance(node, dict):
+            cut.extend(f"{where}: {k}" for k, v in node.items() if v is None and k not in may_be_empty)
+            for v in node.values():
+                look(v, where)
+        elif isinstance(node, list):
+            for v in node:
+                look(v, where)
+
+    for f in sorted((Path(catalogue.__file__).parent / "catalogues").glob("*.yaml")):
+        look(yaml.safe_load(f.read_text(encoding="utf-8")), f.name)
+    assert not cut
+
+
 def test_every_source_has_a_subject():
     """source_subjects.yaml groups the Source guide: each source once, and none it does not know."""
     listed = [s for d in catalogue._yaml("source_subjects.yaml") for s in d["sources"]]

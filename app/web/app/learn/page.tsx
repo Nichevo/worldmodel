@@ -7,7 +7,7 @@ import IndicatorSelect from "@/components/IndicatorSelect";
 import Tabs from "@/components/Tabs";
 import GuessDraw from "@/components/learn/GuessDraw";
 import { api, type Entity, type Indicator, type LearnPage, type Quiz } from "@/lib/api";
-import { formatValue } from "@/lib/format";
+import { formatValue, timeText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
 import { useView } from "@/lib/tab";
@@ -169,7 +169,7 @@ function QuizTab({ page, onDone }: { page: LearnPage; onDone: () => void }) {
       <div className="card">
         <h3>Your rounds</h3>
         {rounds.length ? <table className="summary-table small"><tbody>
-          {rounds.slice(-10).reverse().map((r) => <tr key={r.at}><td>{new Date(r.at).toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "short" })}</td>
+          {rounds.slice(-10).reverse().map((r) => <tr key={r.at}><td>{timeText(r.at)}</td>
             <td>{page.topics.find((t) => t.id === r.topic)?.name ?? "Everything mixed"}</td><td className="num">{r.right} / {r.asked}</td></tr>)}
         </tbody></table> : <p className="small muted">No rounds yet. Scores are kept on this PC only.</p>}
       </div>

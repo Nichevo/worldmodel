@@ -9,6 +9,8 @@ import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { get, send } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
+import { timeText, dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // Transport > Congestion: how busy airports get hour by hour against their limits, road
 // counting sites against normal, live traffic, and trains now with lateness by line.
@@ -47,7 +49,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const ask = (title: string, label: string, text: string) => openAsk({ title, parts: [{ key: title, kind: "data", label, text }] });
 const n0 = (v: number | null | undefined) => (v == null ? "" : Math.round(v).toLocaleString());
-const when = (t?: number) => (t ? new Date(t * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "never");
+const when = (t?: number) => (t ? timeText(t * 1000) : "never");
 const useTone = (v: number | null) => (v == null ? "" : v >= 95 ? "tone-bad" : v >= 75 ? "tone-neutral" : "tone-good");
 const axis = () => ({ axisLabel: { color: cssVar("--ink-2") }, splitLine: { lineStyle: { color: cssVar("--border") } } });
 
@@ -154,7 +156,7 @@ function Airports({ initial }: { initial?: string }) {
             <table className="small"><thead><tr><th>Airport</th><th className="num">A day</th><th>Limits</th><th className="num">Gates</th><th className="num">Stands</th></tr></thead>
               <tbody>{shown.map((a) => (
                 <tr key={a.icao} className={a.icao === code ? "on" : ""} style={{ cursor: "pointer" }} onClick={() => setCode(a.icao)}>
-                  <td>{a.name} <span className="muted">{a.iata ?? a.icao} {a.country}</span></td><td className="num">{n0(a.per_day)}</td>
+                  <td>{a.name} <span className="muted">{a.iata ?? a.icao} · <EntityName id={a.country} /></span></td><td className="num">{n0(a.per_day)}</td>
                   <td className="small">{[a.hourly_limit ? `${a.hourly_limit}/h` : "", a.annual_limit ? `${(a.annual_limit / 1000).toFixed(0)}k/yr` : "",
                     a.curfew ? `curfew ${a.curfew}` : "", a.slot_level ? `level ${a.slot_level}` : ""].filter(Boolean).join(" · ")}</td>
                   <td className="num">{n0(a.gates)}</td><td className="num">{n0(a.stands)}</td></tr>))}</tbody></table>
@@ -254,7 +256,7 @@ function Roads({ initial }: { initial?: string }) {
       </div>
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">{s ? `${s.name} (${s.source_name})` : "One counting site"}</span>
-          {s ? <CardAsk onAsk={() => ask(`${s.name} traffic`, "Day, vehicles", s.daily.slice(-120).map((r) => `${r.day}\t${r.vehicles}`).join("\n"))} /> : null}</div>
+          {s ? <CardAsk onAsk={() => ask(`${s.name} traffic`, "Day, vehicles", s.daily.slice(-120).map((r) => `${dayText(r.day)}\t${r.vehicles}`).join("\n"))} /> : null}</div>
         <div className="chips-row small">
           <input placeholder="Site id, e.g. nzta:01N00419" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Counting site" />
           <button onClick={() => setId(typed.trim())}>Show</button>

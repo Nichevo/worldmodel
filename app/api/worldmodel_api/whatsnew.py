@@ -17,11 +17,13 @@
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 
 from worldmodel_contract import forecast as statforecast
+from worldmodel_contract import relations
 from worldmodel_contract.queries import period_label
 
 from worldmodel_api import userdata
@@ -175,7 +177,8 @@ RECENT = {"D": 10, "B": 10, "W": 21, "M": 75, "Q": 160, "A": 730}
 
 def records(q: Rows, entities: list[str] | None, today: date | None = None, limit: int = 400) -> list[dict]:
     """Series whose latest figure is a record: highest or lowest ever (ten years or more of figures before it) or
-    in the last ten years. entities=None looks at every country and group (slower)."""
+    in the last ten years. entities=None looks at every country and group (slower). A year, quarter or month that is
+    not over yet is left out: half a year's rain is no record low."""
     today = today or date.today()
     where = "AND s.entity_id IN (SELECT unnest(?))" if entities is not None else ""
     params: list = [entities] if entities is not None else []
@@ -186,6 +189,9 @@ def records(q: Rows, entities: list[str] | None, today: date | None = None, limi
                    {period_label('s.')} AS p
             FROM series s JOIN indicator_sources r ON r.indicator_id = s.indicator_id AND r.source_id = s.source_id
             WHERE s.breakdown = '' AND s.variant = 'central' AND s.status = 'E' AND isfinite(s.value) {where}
+              AND NOT (s.freq = 'A' AND year(s.period_start) >= {today.year})
+              AND NOT (s.freq = 'M' AND s.period_start >= DATE '{today.replace(day=1).isoformat()}')
+              AND NOT (s.freq = 'Q' AND s.period_start >= DATE '{date(today.year, 3 * ((today.month - 1) // 3) + 1, 1).isoformat()}')
             QUALIFY row_number() OVER (PARTITION BY s.indicator_id, s.entity_id, s.period_start ORDER BY r.rank) = 1),
         l AS (SELECT i, e, max(d) AS ld FROM b GROUP BY i, e HAVING max(d) >= ?),
         j AS (SELECT b.*, l.ld FROM b JOIN l USING (i, e)),
@@ -218,6 +224,29 @@ def records(q: Rows, entities: list[str] | None, today: date | None = None, limi
                     "last_time": str(then)[:10] if then else None, "spark": spark[-60:] if len(spark) > 60 else spark})
     out.sort(key=lambda r: r["date"], reverse=True)
     return out[:limit]
+
+
+def fold_same(rs: list[dict]) -> list[dict]:
+    """Records of one place that say the same thing once: people, men and women all at their highest is one row, with the
+    others named under `also`. rs carry indicator_name (relations.built_from judges by names and ids)."""
+    out: list[dict] = []
+    kept: dict[tuple, list[dict]] = {}
+    for r in rs:
+        key = (r["entity_id"], r["kind"][:3], r["freq"])
+        twin = next((k for k in kept.get(key, []) if _same_thing(k["indicator_id"], k["indicator_name"], r["indicator_id"], r["indicator_name"])), None)
+        if twin:
+            if r["indicator_name"] not in twin["also"]:
+                twin["also"].append(r["indicator_name"])
+            continue
+        r = {**r, "also": []}
+        kept.setdefault(key, []).append(r)
+        out.append(r)
+    return out
+
+
+@functools.lru_cache(maxsize=200_000)
+def _same_thing(x: str, x_name: str, y: str, y_name: str) -> bool:
+    return relations.built_from(x, x_name, y, y_name) is not None
 
 
 def records_seen(rs: list[dict], scope: str = "key", now: datetime | None = None) -> list[dict]:

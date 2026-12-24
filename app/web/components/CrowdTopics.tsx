@@ -6,7 +6,7 @@ import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
 import { CATEGORY_TEXT, crowdApi, type CrowdQ, pct, pred, type Prediction, type ScoreRow } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
-import { localDay } from "@/lib/format";
+import { localDay, dayText } from "@/lib/format";
 
 // Crowd questions by topic: a card per topic with the busiest open questions, the crowd's odds as a
 // bar, your own forecast as a gold mark when you made one, and the move this week; then your scorecard.
@@ -30,7 +30,7 @@ export function OddsRow({ q, mine }: { q: CrowdQ; mine?: number | null }) {
       </div>
       <span className="small muted">{q.kind !== "binary" && q.options?.[0] ? `${q.options[0].name} leads · ` : ""}{q.site_name}
         {q.forecasters ? ` · ${q.forecasters.toLocaleString()} forecasters` : q.volume ? ` · $${Math.round(q.volume).toLocaleString()} traded` : ""}
-        {q.closes ? ` · closes ${q.closes.slice(0, 10)}` : ""}</span>
+        {q.closes ? ` · closes ${dayText(q.closes)}` : ""}</span>
     </div>
   );
 }

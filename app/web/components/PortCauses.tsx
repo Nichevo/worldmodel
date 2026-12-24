@@ -12,6 +12,8 @@ import { useEntityNames } from "@/lib/flags";
 import { weeksText } from "@/lib/pressure";
 import { useRows } from "@/lib/rows";
 import { pred } from "@/lib/predictions";
+import { dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // Transport > Port pressure > Lost calls by cause, and Transport > Strike watch. Causes are what
 // coincided with a short week (port_cause_weeks, made by the build), not proof; the strike chance
@@ -116,6 +118,7 @@ export function StrikeWatchView() {
   const [open, setOpen] = useState<string | null>(null);
   const [logged, setLogged] = useState<Record<string, string>>({});
   const [country, setCountry] = useState("");
+  const name = useEntityNames();
   useEffect(() => { api.strikeWatch().then(setD).catch(() => setD(null)); }, []);
   const countries = useMemo(() => [...new Set((d?.agreements ?? []).map((a) => a.country))].sort(), [d]);
   if (!d) return <p className="muted">Loading…</p>;
@@ -133,17 +136,17 @@ export function StrikeWatchView() {
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">Port labour agreements, soonest ending first</span>
           <CardAsk onAsk={() => ask("Port labour agreements", "Agreement, country, ends, status, strike chance, reasons",
-            shown.map((a) => `${a.name}\t${a.country}\t${a.end ?? "end not found"}\t${a.status_name}\t${Math.round(a.chance * 100)}%\t${a.why.join("; ")}`).join("\n"))} /></div>
+            shown.map((a) => `${a.name}\t${name(a.country)}\t${a.end ?? "end not found"}\t${a.status_name}\t${Math.round(a.chance * 100)}%\t${a.why.join("; ")}`).join("\n"))} /></div>
         <div className="chips-row small">
           <label>Country <select value={country} onChange={(e) => setCountry(e.target.value)}><option value="">All</option>
-            {countries.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
+            {[...countries].sort((a, b) => name(a).localeCompare(name(b))).map((c) => <option key={c} value={c}>{name(c)}</option>)}</select></label>
           <span className="muted">{d.past_struck} of the {d.past_rounds} past rounds kept here ended in a strike or lockout.</span>
         </div>
         <table className="small"><thead><tr><th>Agreement</th><th>Ports</th><th>Ends</th><th>Where it stands</th><th>Strike chance</th><th /></tr></thead>
           <tbody>{shown.map((a) => (
             <Fragment key={a.id}>
               <tr style={{ cursor: "pointer" }} onClick={() => setOpen(open === a.id ? null : a.id)} className={open === a.id ? "on" : ""}>
-                <td><b>{a.name}</b> <span className="muted">{a.country}</span></td>
+                <td><b>{a.name}</b> <span className="muted"><EntityName id={a.country} /></span></td>
                 <td>{a.ports.slice(0, 4).join(", ")}{a.ports.length > 4 ? ` and ${a.ports.length - 4} more` : ""}</td>
                 <td className="mono">{a.end ? <>{a.end} <span className="muted">({daysOff(a.days_to_end)})</span></> : <span className="muted">not found</span>}</td>
                 <td>{a.status_name}{a.signals.recent_strikes ? <span className="tone-bad"> · struck lately</span> : a.signals.protests ? <span> · {a.signals.protests} protest{a.signals.protests > 1 ? "s" : ""}</span> : null}</td>
@@ -170,14 +173,14 @@ export function StrikeWatchView() {
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">Past port strikes and what they cost</span>
           <CardAsk onAsk={() => ask("Past port strikes", "Strike, dates, ports, calls lost, worst week, days back",
-            d.strikes.map((s) => `${s.title}\t${s.start_date} to ${s.end_date}\t${s.ports.join(", ")}\t${s.lost_calls ?? ""}\t${s.worst_pct ?? ""}%\t${s.recover_days ?? ""}`).join("\n"))} /></div>
+            d.strikes.map((s) => `${s.title}\t${dayText(s.start_date)} to ${dayText(s.end_date)}\t${s.ports.join(", ")}\t${s.lost_calls ?? ""}\t${s.worst_pct ?? ""}%\t${s.recover_days ?? ""}`).join("\n"))} /></div>
         {d.strikes.length ? (
           <div style={{ overflowX: "auto", maxHeight: 520 }}>
             <table className="small"><thead><tr><th>Strike</th><th>Dates</th><th>Ports</th><th className="num">Calls lost</th><th className="num">Worst week</th><th className="num">Back in</th></tr></thead>
               <tbody>{d.strikes.map((s) => (
                 <tr key={s.strike_id}><td>{s.ref ? <a href={s.ref} target="_blank" rel="noreferrer">{s.title}</a> : s.title}
                   {s.origin === "acled" ? <span className="muted"> (ACLED)</span> : null}</td>
-                  <td className="mono">{s.start_date}{s.end_date !== s.start_date ? ` to ${s.end_date}` : ""}{s.approx ? <span className="muted"> about</span> : null}</td>
+                  <td className="mono">{dayText(s.start_date)}{s.end_date !== s.start_date ? ` to ${dayText(s.end_date)}` : ""}{s.approx ? <span className="muted"> about</span> : null}</td>
                   <td>{s.ports.join(", ")}</td><td className="num">{s.lost_calls == null ? "" : Math.max(0, s.lost_calls).toLocaleString()}</td>
                   <td className={`num ${s.worst_pct != null && s.worst_pct <= -10 ? "tone-bad" : ""}`}>{s.worst_pct == null ? "" : `${s.worst_pct > 0 ? "+" : ""}${s.worst_pct}%`}</td>
                   <td className="num">{s.recover_days == null ? "" : `${s.recover_days} d`}</td></tr>))}</tbody></table>

@@ -6,7 +6,7 @@ import ChartCard from "@/components/ChartCard";
 import { openHistory, useHoverPreview } from "@/components/HistoryPopup";
 import Help from "@/components/Help";
 import { api, type EconFigure, type EconNow, type Indicator } from "@/lib/api";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { periodWords, px } from "@/lib/period";
 import { KEY_COUNTRIES } from "@/lib/topics";
 
@@ -52,7 +52,7 @@ function changeColour(f: EconFigure): string | undefined {
   return good ? "var(--pos, #174a9c)" : "var(--neg, #a8460a)";
 }
 
-const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const DAY = (d: string) => dayText(d, { year: false });
 
 export default function EconomyNowCard({ entity, name, indicators }: { entity: string; name: string; indicators: Map<string, Indicator> }) {
   const [data, setData] = useState<EconNow | null>(null);
@@ -139,7 +139,7 @@ export default function EconomyNowCard({ entity, name, indicators }: { entity: s
             Click a value or its line for the whole history. Hover a row for the figure a year before. Change is from the period before. Monthly where the country publishes monthly,
             quarterly or yearly otherwise. Every country side by side: <Link href="/economy?tab=grid">World grid</Link>. Everything on {name}&apos;s economy, with findings:{" "}
             <Link href={`/economy/${entity}`}>full economy page</Link>.
-            {data.missing.length > 0 && ` Not available for ${name}: ${data.missing.map((m) => m.label.toLowerCase()).join(", ")}.`}
+            {data.missing.length > 0 && ` Not available for ${name}: ${data.missing.map((m) => (/^[A-Z][a-z]/.test(m.label) ? m.label[0].toLowerCase() + m.label.slice(1) : m.label)).join(", ")}.`}
           </p>
         </>
       )}

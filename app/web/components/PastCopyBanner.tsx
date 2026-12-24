@@ -4,11 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { onPastCopy } from "@/lib/api";
+import { timeText } from "@/lib/format";
 
 const when = (iso: string) => {
   const d = new Date(iso);
   return isNaN(+d) ? "before the last refresh"
-    : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+    : timeText(d, { year: false });
 };
 
 // A clear note at the top of the page when any of what it shows is the copy from the build before (the API's kept

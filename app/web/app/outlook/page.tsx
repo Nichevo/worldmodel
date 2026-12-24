@@ -21,6 +21,7 @@ import ForecastFrame from "@/components/ForecastFrame";
 import ResearchNote from "@/components/ResearchNote";
 import { stressColour } from "@/lib/stress";
 import { type Past, StripBar, TroubleStoryBody, fmt as fmtTrouble, fmtChange } from "@/components/outlook/TroubleStory";
+import { dayText } from "@/lib/format";
 
 type Tab = "trouble" | "recession" | "nowcasts" | "nzcast" | "calendar" | "attention";
 const KEY = ["NZL", "AUS", "GBR", "USA"];
@@ -44,7 +45,7 @@ function OutlookView() {
       <AskButton title={name} parts={async () => {
         const o = await outlookApi.odds(KEY);
         return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
-          { key: "data", kind: "data", label: "Recession odds", text: o.countries.map((c) => `${c.name}: ${c.odds ?? "no reading"}% (${c.month ?? ""})`).join("\n") }];
+          { key: "data", kind: "data", label: "Recession odds", text: o.countries.map((c) => `${c.name}: ${c.odds ?? "no reading"}% (${dayText(c.month) || ""})`).join("\n") }];
       }} />}>
       {tab === "trouble" && <TroubleTab />}
       {tab === "recession" && <RecessionTab start={country ?? "NZL"} />}
@@ -81,7 +82,7 @@ function RecessionTab({ start }: { start: string }) {
         <div className="card">
           <div className="card-head"><h3>Every country with a reading, highest odds first</h3>
             <CardAsk onAsk={() => openAsk({ title: "Recession odds by country", parts: [
-              { key: "data", kind: "data", label: "Odds", text: all.countries.map((c) => `${c.name}: ${c.odds}% (${c.month})`).join("\n") }] })} /></div>
+              { key: "data", kind: "data", label: "Odds", text: all.countries.map((c) => `${c.name}: ${c.odds}% (${dayText(c.month)})`).join("\n") }] })} /></div>
           <div className="odds-table">
             {all.countries.map((c) => (
               <button key={c.entity} className={`odds-line${pick === c.entity ? " on" : ""}`} onClick={() => setPick(c.entity)}>
@@ -138,7 +139,7 @@ function AttentionTab() {
   return (
     <Guarded>
       <div className="card">
-        <div className="card-head"><h3>{d.day ? `Countries among Wikipedia's most-read articles on ${d.day}` : "Most-read countries"}</h3>
+        <div className="card-head"><h3>{d.day ? `Countries among Wikipedia's most-read articles on ${dayText(d.day)}` : "Most-read countries"}</h3>
           <CardAsk onAsk={() => openAsk({ title: "Countries people are reading about", parts: [
             { key: "data", kind: "data", label: "Most read", text: d.countries.map((c) => `#${c.rank} ${c.name}: ${c.views} views`).join("\n") }] })} /></div>
         {d.note && <p className="muted small">{d.note}</p>}

@@ -157,3 +157,24 @@ def test_layer_count_in_time_window_by_size():
     got = layerwin.count(d, "2026-12-07", "2026-12-14", 4.5)
     assert got["n"] == 2 and got["all"] == 3 and got["newest"] == "2026-12-14T03:00"
     assert layerwin.count(d)["n"] == 4
+
+
+def test_flows_goods_trade_adds_up_the_goods_by_partner():
+    import duckdb
+
+    from worldmodel_api import flows
+
+    con = duckdb.connect()
+    con.execute("CREATE TABLE series (entity_id VARCHAR, indicator_id VARCHAR, breakdown VARCHAR, freq VARCHAR, variant VARCHAR, period_start DATE, value DOUBLE)")
+    con.executemany("INSERT INTO series VALUES (?, ?, ?, 'A', 'central', ?, ?)", [
+        ("NZL", "tgx_04", "partner=CHN", "2024-01-01", 5e9), ("NZL", "tgx_44", "partner=CHN", "2024-01-01", 2e9), ("NZL", "tgx_04", "partner=AUS", "2024-01-01", 1e9),
+        ("NZL", "tgx_04", "partner=CHN", "2023-01-01", 4e9), ("NZL", "tgm_27", "partner=KOR", "2024-01-01", 3e9), ("NZL", "tgx_04", "", "2024-01-01", 9e9)])
+
+    def q(sql, params=None):
+        cur = con.execute(sql, params or [])
+        names = [c[0] for c in cur.description]
+        return [dict(zip(names, r)) for r in cur.fetchall()]
+
+    assert flows.values(q, "goods", "NZL", "out") == ([2023, 2024], 2024, {"CHN": 7e9, "AUS": 1e9})
+    assert flows.values(q, "goods", "NZL", "out", 2023)[2] == {"CHN": 4e9}
+    assert flows.values(q, "goods", "NZL", "in")[2] == {"KOR": 3e9}

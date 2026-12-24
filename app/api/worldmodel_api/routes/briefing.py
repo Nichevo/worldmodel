@@ -412,7 +412,8 @@ def briefing_page(days: int | None = Query(None, ge=1, le=90)):
     finds = sorted(feed["items"], key=lambda f: (not f.get("new"), -f.get("rank_score", 0)))
     ahead = (date.today() + timedelta(days=60)).isoformat()
     due = [e for e in _starting((date.today() + timedelta(days=1)).isoformat(), ahead)
-           if e["kind"] in ("election", "sport", "summit", "court", "un", "treaty") or e["entity_id"] in keys]
+           if e.get("precision") != "year"  # a bare year is stored as 1 January: not a day to wait for
+           and (e["kind"] in ("election", "sport", "summit", "court", "un", "treaty") or e["entity_id"] in keys)]
     hl = highlights.search()
     names = {r["entity_id"]: r["short_name"] for r in rows("SELECT entity_id, short_name FROM entities")}
     p_happening, p_due = _briefing_predict(s, keys, days)

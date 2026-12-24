@@ -3,6 +3,7 @@
 
 import { get, send } from "@/lib/api";
 import type { Watch } from "@/lib/predictions";
+import { countText } from "./format";
 
 export type Expected = { mean: number; lo: number | null; hi: number | null; model?: string };
 export type FigureOut = {
@@ -14,6 +15,7 @@ export type RecordRow = {
   indicator_id: string; entity_id: string; period: string; date: string; freq: string; value: number;
   kind: "high" | "low" | "high10" | "low10"; kind_name: string; since: string; last_time: string | null; spark: number[];
   seen_at: string; indicator_name: string; unit: string; decimals: number; topic: string | null; name: string;
+  also?: string[]; // near-copies of the figure that set the same record
 };
 export type StressMove = { entity_id: string; name: string; before: number; now: number; change: number; from: string; to: string };
 export type Broke = { source_id: string; name: string; error: string; at: string };
@@ -87,10 +89,11 @@ export function notesFor(all: Note[], indicator: string, entities: string[]): No
     || (n.kind === "date" && (!n.entity || want.has(n.entity))));
 }
 
-// A figure in its unit, short: 5.6%, 3.35%, 589,000.
+// A figure in its unit, short: 5.6%, 3.35%, 589,000, 4.28 billion.
 export function fig(v: number | null | undefined, unit: string, decimals = 1): string {
   if (v == null || !Number.isFinite(v)) return "–";
   const pct = /^%|percent/i.test(unit) ? "%" : "";
+  if (Math.abs(v) >= 1e6) return /US\$$/.test(unit) ? `US$ ${countText(v)}` : countText(v);
   const d = Math.abs(v) >= 1000 ? 0 : Math.min(3, Math.max(decimals, Math.abs(v) < 10 ? 1 : 0));
   return `${v.toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: pct ? Math.min(d, 1) : 0 })}${pct}`;
 }

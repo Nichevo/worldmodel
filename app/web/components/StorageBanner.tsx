@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type Expiring, type Storage } from "@/lib/api";
+import { dayText } from "@/lib/format";
 
 const gb = (b: number) => `${+(b / 1024 ** 3).toFixed(b < 10 * 1024 ** 3 ? 1 : 0)} GB`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
-const when = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const when = (iso: string) => dayText(iso);
 
 function expiryText(i: Expiring): string {
   if (i.unit === "backups") return `${i.label}: ${i.keep} of ${i.keep} kept, so ${i.what}.`;

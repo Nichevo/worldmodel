@@ -73,7 +73,7 @@ function FlowsView() {
           </>}
         </div>
       </div>
-      <p className="caption">Arcs are drawn between capitals (or the middle of a country), wider for bigger flows. Migrants are people living in a country by where they were born (UN, every five years); refugees by the country they fled (UNHCR); arms are SIPRI&apos;s trend-indicator values delivered over five years (what the weapons can do, not their price); sanctions count people and firms listed. Goods trade between every pair of countries is not in the app yet; New Zealand&apos;s trade by partner is.</p>
+      <p className="caption">Arcs are drawn between capitals (or the middle of a country), wider for bigger flows. Migrants are people living in a country by where they were born (UN, every five years); refugees by the country they fled (UNHCR); arms are SIPRI&apos;s trend-indicator values delivered over five years (what the weapons can do, not their price); sanctions count people and firms listed. Goods trade is each country&apos;s biggest partners (CEPII BACI); New Zealand&apos;s own figures by partner are a kind of their own, and newer.</p>
     </Cards>
   );
 }

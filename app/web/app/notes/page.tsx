@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { notesApi, type Note } from "@/lib/whatsnew";
+import { dayText } from "@/lib/format";
 
 // Your notes (Mine > Notes): every note you left on a chart point, a date, a country or a spot on the map,
 // with search, edit and delete, and a link to where it shows.
@@ -22,7 +23,7 @@ export default function NotesPage() {
   const where = (n: Note) => {
     const e = n.entity ? names[n.entity] ?? n.entity : null;
     if (n.kind === "point") return <><Link href={`/indicator/${n.indicator}?entity=${n.entity}`}>{names[n.indicator ?? ""] ?? n.indicator}</Link>, {e}, {n.period}</>;
-    if (n.kind === "date") return <>{n.date}, {e ?? "every country"}</>;
+    if (n.kind === "date") return <>{dayText(n.date)}, {e ?? "every country"}</>;
     if (n.kind === "country") return <Link href={`/entity/${n.entity}`}>{e}</Link>;
     return <Link href={`/?at=${n.lon},${n.lat},6&show=your_notes`}>{n.title ?? `${n.lat?.toFixed(2)}, ${n.lon?.toFixed(2)}`}</Link>;
   };
@@ -43,7 +44,7 @@ export default function NotesPage() {
         <ul className="since-list notes-list">
           {items.map((n) => (
             <li key={n.id}>
-              <div className="small muted">{where(n)} · {new Date(n.changed_at ?? n.created_at).toLocaleDateString()}</div>
+              <div className="small muted">{where(n)} · {dayText(n.changed_at ?? n.created_at)}</div>
               {editing === n.id ? (
                 <form onSubmit={(e) => { e.preventDefault(); notesApi.change(n.id, text).then(() => { setEditing(null); load(); }).catch((x) => setErr(String(x.message || x))); }}>
                   <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} style={{ width: "100%" }} autoFocus />

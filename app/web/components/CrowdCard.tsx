@@ -7,6 +7,7 @@ import CrowdRow from "@/components/CrowdRow";
 import { CallRow } from "@/components/PunditsTab";
 import { openAsk } from "@/lib/ai";
 import { crowdApi, type CrowdCountry, pct } from "@/lib/predictions";
+import { dayText } from "@/lib/format";
 
 // A country page's "What the crowd expects": its busiest open crowd questions and the ViEWS
 // conflict forecast for the next year. Hidden when there is neither.
@@ -23,9 +24,9 @@ export default function CrowdCard({ entity, name }: { entity: string; name: stri
   const pundits = d.pundits ?? [];
   if (!d.questions.length && !v && !pundits.length) return null;
   const ask = () => openAsk({ title: `${name}: what the crowd expects`, entity, parts: [
-    { key: "data", kind: "data", label: "Crowd questions", text: d.questions.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${q.closes?.slice(0, 10) ?? "?"}`).join("\n") },
-    ...(pundits.length ? [{ key: "pundits", kind: "data" as const, label: "Pundits' open calls (Prediction Archive)", text: pundits.map((c) => `${c.title} | ${c.predictor} | made ${c.made ?? "?"} | hit rate ${pct(c.accuracy)}`).join("\n") }] : []),
-    ...(v ? [{ key: "views", kind: "data" as const, label: "ViEWS conflict forecast", text: v.months.map((m) => `${m.month}: ${Math.round(m.deaths ?? 0)} deaths, ${pct(m.chance_25)} chance of 25+`).join("\n") }] : [])] });
+    { key: "data", kind: "data", label: "Crowd questions", text: d.questions.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${dayText(q.closes) || "?"}`).join("\n") },
+    ...(pundits.length ? [{ key: "pundits", kind: "data" as const, label: "Pundits' open calls (Prediction Archive)", text: pundits.map((c) => `${c.title} | ${c.predictor} | made ${dayText(c.made) || "?"} | hit rate ${pct(c.accuracy)}`).join("\n") }] : []),
+    ...(v ? [{ key: "views", kind: "data" as const, label: "ViEWS conflict forecast", text: v.months.map((m) => `${dayText(m.month)}: ${Math.round(m.deaths ?? 0)} deaths, ${pct(m.chance_25)} chance of 25+`).join("\n") }] : [])] });
   return (
     <div className="card" id="crowd">
       <div className="card-head"><h3>What the crowd expects</h3>

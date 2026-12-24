@@ -7,6 +7,7 @@ import { api, type BriefCard as Card } from "@/lib/api";
 import { openAsk, toast } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
 import { sparkPath } from "@/lib/look";
+import { dayText } from "@/lib/format";
 
 // One card for everything the app hears about: news and CrisisWatch (feeds), Discover finds,
 // events, things due and your own kept items. Every card has the same buttons: open it in
@@ -36,7 +37,7 @@ export default function BriefCard({ card, names, compact = false }: { card: Card
       .catch((e) => toast(`Not kept: ${e.message || e}`));
   };
   const ask = () => openAsk({ title: card.title, entity: card.entities[0], parts: [{ key: "card", kind: "highlight",
-    label: `${label}${card.date ? `, ${card.date}` : ""}`, text: [card.title, card.detail, card.source && `Source: ${card.source}`, card.url ?? ""].filter(Boolean).join("\n") }] });
+    label: `${label}${card.date ? `, ${dayText(card.date)}` : ""}`, text: [card.title, card.detail, card.source && `Source: ${card.source}`, card.url ?? ""].filter(Boolean).join("\n") }] });
   return (
     <article className={`brief-card tone-${card.tone} kind-${card.kind}${edge ? ` edge-${edge}` : ""}${card.group === "watch" && !card.confirmed ? " reported" : ""}${compact ? " compact" : ""}`}>
       <div className="brief-body">

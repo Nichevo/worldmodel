@@ -18,15 +18,15 @@ mines:
      status: operating, kind: open pit and underground, note: "New Zealand's biggest gold mine, in east Otago."}
   - {name: Reefton (Globe Progress), c: NZL, lat: -42.120, lon: 171.940, metal: gold, owners: OceanaGold (100%), opened: 2007, closed: 2016,
      status: closed, kind: open pit, note: "Mining stopped in 2016; the site is being rehabilitated."}
-  - {name: Stockton, c: NZL, lat: -41.680, lon: 171.880, metal: coal, output: 1000000, year: 2024, owners: BT Mining (Bathurst Resources 65%, Talley's 35%),
+  - {name: Stockton, c: NZL, lat: -41.680, lon: 171.880, metal: coal, output: 1000000, year: 2024, owners: "BT Mining (Bathurst Resources 65%, Talley's 35%)",
      opened: 1944, status: operating, kind: open cast, note: "Coking coal for export, on the Buller plateau; New Zealand's biggest coal mine."}
-  - {name: Rotowaro, c: NZL, lat: -37.585, lon: 175.090, metal: coal, output: 700000, year: 2024, owners: BT Mining (Bathurst Resources 65%, Talley's 35%),
+  - {name: Rotowaro, c: NZL, lat: -37.585, lon: 175.090, metal: coal, output: 700000, year: 2024, owners: "BT Mining (Bathurst Resources 65%, Talley's 35%)",
      opened: 1915, status: operating, kind: open cast, note: "Sub-bituminous coal near Huntly, mostly for NZ Steel and Fonterra."}
   - {name: Takitimu, c: NZL, lat: -45.950, lon: 168.040, metal: coal, output: 200000, year: 2024, owners: Bathurst Resources (100%),
      opened: 2010, status: operating, kind: open cast, note: "Sub-bituminous coal in Southland for South Island dairy factories."}
   - {name: Taharoa, c: NZL, lat: -38.175, lon: 174.715, metal: iron, output: 2000000, year: 2023, owners: Taharoa Ironsands Ltd, opened: 1972,
      status: operating, kind: ironsand dredging, note: "Ironsand slurry piped to ships offshore and sold to Asian steel mills."}
-  - {name: Waikato North Head, c: NZL, lat: -37.385, lon: 174.705, metal: iron, output: 1200000, year: 2023, owners: New Zealand Steel (BlueScope, 100%),
+  - {name: Waikato North Head, c: NZL, lat: -37.385, lon: 174.705, metal: iron, output: 1200000, year: 2023, owners: "New Zealand Steel (BlueScope, 100%)",
      opened: 1969, status: operating, kind: ironsand dredging, note: "Ironsand concentrate piped 18 km to the Glenbrook steel mill."}
 
   # ---- Lithium (output as lithium carbonate equivalent, about 0.15 t per tonne of 6% spodumene concentrate)

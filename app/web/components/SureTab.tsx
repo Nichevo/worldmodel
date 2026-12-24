@@ -9,6 +9,7 @@ import { Guarded } from "@/components/Grid";
 import { api, type Indicator, type SureKinds, type SureMark, type SureSummary } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { MARK_NAMES, gapText, loadSureKinds } from "@/lib/sure";
+import EntityName from "@/components/EntityName";
 
 const SHOWN: SureMark[] = ["solid", "some", "disputed", "differ", "one"];
 
@@ -123,7 +124,7 @@ export default function SureTab() {
             {byKind.map((k) => (
               <tr key={k.name}>
                 <td style={{ whiteSpace: "nowrap" }}><i className="sure-dot sure-none sure-kind" /> <b>{k.name}</b>
-                  {k.countries ? <div className="muted">only for {k.countries.join(", ")}</div> : null}</td>
+                  {k.countries ? <div className="muted">only for {k.countries.map((c, i) => <span key={c}>{i ? ", " : ""}<EntityName id={c} /></span>)}</div> : null}</td>
                 <td>{k.why}</td>
                 <td>{k.ids.slice(0, 12).map((id, n) => (
                   <Fragment key={id}>{n ? ", " : ""}<Link href={`/indicator/${id}`}>{names.get(id) ?? id}</Link></Fragment>))}

@@ -84,7 +84,8 @@ function CropMap({ level, shapes, fill, onHover, onPick, picked }: {
     const m = map.current;
     if (!m || !ready) return;
     const v = VIEW[level] ?? VIEW.world;
-    m.jumpTo({ center: v.center, zoom: v.zoom });
+    if (v === VIEW.world) m.fitBounds([[10, -56], [360, 78]], { duration: 0 }); // the whole world, the Pacific in the middle
+    else m.jumpTo({ center: v.center, zoom: v.zoom });
   }, [level, ready]);
 
   useEffect(() => {

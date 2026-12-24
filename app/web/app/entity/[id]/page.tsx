@@ -74,7 +74,7 @@ import Pyramid from "@/components/Pyramid";
 import HeadlineTile from "@/components/HeadlineTile";
 import Tabs from "@/components/Tabs";
 import { api, type Divergence, type EntityDetail, type Indicator, type ProfileRow } from "@/lib/api";
-import { formatValue, SOURCE_LABEL } from "@/lib/format";
+import { formatValue, SOURCE_LABEL, dayText } from "@/lib/format";
 import { KINDS, kindVar, useChartEvents, useProfileKinds } from "@/lib/events";
 import { useGovernments } from "@/lib/parties";
 import { saveSettings, useSettings } from "@/lib/settings";
@@ -284,7 +284,7 @@ export default function EntityPage() {
                 {s.predecessor_id === entity.entity_id
                   ? <>Succeeded by <Link href={`/entity/${s.successor_id}`}>{s.successor_id}</Link></>
                   : <>Formed from <Link href={`/entity/${s.predecessor_id}`}>{s.predecessor_id}</Link></>}
-                {` (${s.kind}, ${s.date})`}{i < entity.successions.length - 1 ? "; " : ""}
+                {` (${s.kind}, ${dayText(s.date)})`}{i < entity.successions.length - 1 ? "; " : ""}
               </span>
             ))}
           </p>

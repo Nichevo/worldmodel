@@ -16,6 +16,7 @@ import { mapMonthNow } from "@/lib/mapMonth";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, datedWindowQuery, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
 import { nightNow, withOffsets, zoneText } from "@/lib/timezones";
+import { dayText, timeText, utc } from "./format";
 const STAGE_WORDS: Record<string, string> = { listed: "Listed", ground: "Ground broken", spreading: "Spreading", structures: "Structures up", settling: "Settling", working: "Lights on / working" };
 
 export type MapLayerInfo = {
@@ -1266,27 +1267,27 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
     + `${typeof p.speed_kmh === "number" ? ` · ${num(p.speed_kmh)} km/h` : ""}${p.group && p.group !== "unknown" ? `<br/>${esc(PLANE_GROUPS.find((g) => g.id === p.group)?.label)}` : ""}`
     + (p.emergency ? `<br/><b style="color:#e03131">Squawking ${esc(p.squawk ?? "")}: ${esc(p.emergency)}</b>` : "")
     + lastKnown(p) + "<br/><span class=\"muted\">Click for where from and to</span>";
-  if (layer === "street_photos") return `<b>Street photo</b> (${esc(p.source)})${p.taken ? `<br/>${esc(String(p.taken).slice(0, 10))}` : ""}<br/><span class="muted">Click to see it</span>`;
-  if (layer === "wildlife") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${p.seen ? `, ${esc(String(p.seen).slice(0, 10))}` : ""}`;
-  if (layer === "radar_ships") return p.matched ? `<b>Ship seen by radar, with AIS</b>${p.name ? `<br/>${esc(p.name)}` : ""}<br/>${esc(String(p.when).slice(0, 16).replace("T", " "))} UTC`
-    : `<b>Possible dark ship</b> (${esc(p.confidence)})<br/>Radar spot ${esc(String(p.when).slice(0, 16).replace("T", " "))} UTC${typeof p.length_m === "number" ? `, about ${Math.round(p.length_m)} m` : ""}<br/><span class="muted">Click for why</span>`;
-  if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(String(p.last_heard).replace("T", " "))} UTC, silent ${esc(p.silent_hours)} hours`;
-  if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(String(p.when).replace("T", " "))} UTC, ${esc(p.area_km2)} km²`;
+  if (layer === "street_photos") return `<b>Street photo</b> (${esc(p.source)})${p.taken ? `<br/>${esc(dayText(String(p.taken).slice(0, 10)))}` : ""}<br/><span class="muted">Click to see it</span>`;
+  if (layer === "wildlife") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${p.seen ? `, ${esc(dayText(String(p.seen).slice(0, 10)))}` : ""}`;
+  if (layer === "radar_ships") return p.matched ? `<b>Ship seen by radar, with AIS</b>${p.name ? `<br/>${esc(p.name)}` : ""}<br/>${esc(timeText(utc(String(p.when))))}`
+    : `<b>Possible dark ship</b> (${esc(p.confidence)})<br/>Radar spot ${esc(timeText(utc(String(p.when))))}${typeof p.length_m === "number" ? `, about ${Math.round(p.length_m)} m` : ""}<br/><span class="muted">Click for why</span>`;
+  if (layer === "went_dark") return `<b>${esc(p.name || `Ship ${p.mmsi}`)} went silent</b> (${esc(p.confidence)})<br/>Last heard ${esc(timeText(utc(String(p.last_heard))))}, silent ${esc(p.silent_hours)} hours`;
+  if (layer === "oil_slicks") return `<b>Possible oil slick</b> (${esc(p.confidence)})<br/>${esc(timeText(utc(String(p.when))))}, ${esc(p.area_km2)} km²`;
   if (layer === "building_changes") return `<b>${esc(p.label)}</b> (${esc(p.confidence)})<br/>${esc(p.ha)} ha, since ${esc(p.year)}${p.was ? `, was ${esc(p.was)}` : ""}`;
   if (layer === "shipyards") return `<b>${esc(p.name)}</b>${typeof p.hulls === "number" ? `<br/>${p.hulls} hulls afloat (${esc(p.day)})` : ""}`;
   if (layer === "projects_building") return `<b>${esc(p.name)}</b><br/>${esc(STAGE_WORDS[String(p.stage)] ?? p.stage)}${p.life === "history" ? " (finished, history)" : ""}`;
   if (layer === "lidar_coverage") return `<b>${esc(p.title)}</b><br/>${esc(p.years)}${p.trees ? ", trees and ground" : ", bare ground only"}`;
   if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
   if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} Maxar pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
-  if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(String(p.time).slice(0, 10))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
+  if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(dayText(utc(String(p.time))))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
   if (layer === "watched_fields") return `<b>${esc(p.name)}</b>${p.flag ? `<br/>${esc(p.flag)} (${esc(p.confidence)})` : ""}${typeof p.ndvi === "number" ? `<br/>Greenness ${p.ndvi.toFixed(2)} on ${esc(p.last)}` : ""}`;
   if (layer === "renewables") return p.kind === "wind" ? `<b>${esc(p.turbines)} wind turbine${p.turbines === 1 ? "" : "s"}</b><br/>First seen ${esc(p.first_year)}${p.year !== p.first_year ? `, newest ${esc(p.year)}` : ""}`
     : `<b>Solar farm</b>, ${esc(p.ha)} ha<br/>First seen ${esc(p.year)}${p.year === 2017 ? " (or before)" : ""}`;
-  if (layer === "disaster_events") return `<b>${esc(p.label)}</b><br/>${esc(p.when ? String(p.when).slice(0, 10) : "")}${p.alert ? `, ${esc(p.alert)} alert` : ""}`;
+  if (layer === "disaster_events") return `<b>${esc(p.label)}</b><br/>${esc(p.when ? dayText(String(p.when).slice(0, 10)) : "")}${p.alert ? `, ${esc(p.alert)} alert` : ""}`;
   if (layer === "radio") return `<b>${esc(p.name)}</b>${p.place ? `<br/>${esc(p.place)}` : ""}${p.tags ? `<br/><span class="muted">${esc(String(p.tags).split(",").slice(0, 3).join(", "))}</span>` : ""}`;
   if (layer === "satellites") return `<b>${esc(p.name)}</b><br/>${esc(p.group_label)}${typeof p.height_km === "number" ? `, ${num(p.height_km)} km up` : ""}`;
   if (layer === "datacentres") return `<b>${esc(p.name)}</b>${p.operator && p.operator !== p.name ? `<br/>${esc(p.operator)}` : ""}`;
-  if (layer === "gps_jamming") return `<b>${esc(p.pct)}% of ${esc(p.planes)} planes</b> reported poor GPS accuracy (${esc(p.day)}, UTC)<br/><span class="muted">Click for the last 7 days</span>`;
+  if (layer === "gps_jamming") return `<b>${esc(p.pct)}% of ${esc(p.planes)} planes</b> reported poor GPS accuracy (${esc(dayText(String(p.day)))}, UTC day)<br/><span class="muted">Click for the last 7 days</span>`;
   if (layer === "weather_warnings") return `<b>${esc(p.headline || p.event)}</b>${p.severity ? ` (${esc(String(p.severity).toLowerCase())})` : ""}`
     + `${p.area ? `<br/>${esc(String(p.area).slice(0, 120))}` : ""}${typeof p.expires === "number" ? `<br/>Until ${esc(new Date(p.expires * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}`
     + `<br/><span class="muted">${esc(p.sender || p.source)} · click for the details</span>`;
@@ -1464,14 +1465,14 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
         { label: "First peoples card", hint: "Population, shares and land over time", href: `/entity/${p.country === "CAN" ? "CAN" : "USA"}` }] };
   }
   if (layer === "street_photos") {
-    const when = p.taken ? new Date(String(p.taken)).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+    const when = p.taken ? dayText(String(p.taken)) : "";
     return { title: `Street photo${when ? `, ${when}` : ""}`,
       lines: [typeof p.facing === "number" ? `Facing ${compass(p.facing)} (${Math.round(p.facing)}°)` : "", `${p.source}${p.by ? `, by ${p.by}` : ""}${p.licence ? ` (${p.licence})` : ""}`].filter(Boolean),
       image: p.picture || p.thumb ? { src: String(p.picture || p.thumb), big: p.big ? String(p.big) : undefined, href: String(p.page || p.picture), caption: "Click the picture to open it on the photo site, where you can step along the street." } : undefined,
       links: [{ label: `Open on ${p.source}`, hint: "The photo site: full size, and the next photos along the street", href: String(p.page ?? "") }].filter((l) => l.href) };
   }
   if (layer === "wildlife") {
-    const seen = p.seen ? new Date(String(p.seen)).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+    const seen = p.seen ? timeText(String(p.seen), { year: false, weekday: true }) : "";
     return { title: String(p.name ?? "Sighting"),
       lines: [p.latin && p.latin !== p.name ? String(p.latin) : "", `${p.group_label}${seen ? `, seen ${seen}` : ""}${p.place ? ` near ${p.place}` : ""}`,
         `${p.grade === "research" ? "Research grade (identified by others too)" : "Needs ID (not yet confirmed by others)"}${p.by ? `; by ${p.by}` : ""}${p.licence ? ` (${String(p.licence).toUpperCase()})` : ""}`,
@@ -1480,10 +1481,10 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
       links: [{ label: "The sighting on iNaturalist", hint: "Photos, who identified it and where", href: String(p.page ?? "") }].filter((l) => l.href) };
   }
   if (layer === "radar_ships") {
-    const when = String(p.when ?? "").slice(0, 16).replace("T", " ");
+    const when = timeText(utc(String(p.when ?? "")));
     const why = String(p.reasons ?? "").split(" · ").filter(Boolean);
     return { title: p.matched ? "Ship seen by radar (it had AIS)" : `Possible dark ship (${p.confidence} confidence)`,
-      lines: [`${p.kind === "optical" ? "Sentinel-2 optical" : "Sentinel-1 radar"} picture, ${when} UTC${typeof p.length_m === "number" ? `; about ${Math.round(p.length_m)} m long` : ""}${typeof p.speed_kn === "number" ? `, about ${Math.round(p.speed_kn)} knots` : ""}`,
+      lines: [`${p.kind === "optical" ? "Sentinel-2 optical" : "Sentinel-1 radar"} picture, ${when}${typeof p.length_m === "number" ? `; about ${Math.round(p.length_m)} m long` : ""}${typeof p.speed_kn === "number" ? `, about ${Math.round(p.speed_kn)} knots` : ""}`,
         ...why, p.matched ? "" : "A spot with no AIS is not proof of anything: AIS is not required for every boat, receivers miss some, and the picture model makes mistakes. Mark it on the Satellite page if you check it."].filter(Boolean),
       links: [{ label: "Dark ships on the Satellite page", hint: "This area's spots, with Looks right / Wrong", href: `/spotting?tab=darkships&lon=${at.lng.toFixed(3)}&lat=${at.lat.toFixed(3)}` },
         { label: "Before and after pictures here", hint: "Sentinel pictures round that day", href: `/spotting?tab=events&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
@@ -1523,7 +1524,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
   if (layer === "projects_building") {
     return { title: String(p.name ?? "Project"),
       lines: [`${STAGE_WORDS[String(p.stage)] ?? p.stage}${p.life === "history" ? ", finished and kept as history" : p.life === "review" ? ", in review" : ""}`,
-        typeof p.size === "number" ? `${num(p.size, 0)} ${p.unit ?? ""}` : "", p.country ? String(p.country) : "", p.added ? `Watched since ${String(p.added).slice(0, 10)}` : ""].filter(Boolean),
+        typeof p.size === "number" ? `${num(p.size, 0)} ${p.unit ?? ""}` : "", p.country ? String(p.country) : "", p.added ? `Watched since ${dayText(String(p.added))}` : ""].filter(Boolean),
       links: [{ label: "The project's card", hint: "Start and end pictures, stages and checks", href: `/spotting?tab=projects&project=${encodeURIComponent(String(p.id ?? ""))}` },
         { label: "Then and now pictures", hint: "Slide between years of pictures here", href: `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=15` }] };
   }
@@ -1550,7 +1551,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
   }
   if (layer === "big_events") {
     return { title: String(p.name ?? "Event"),
-      lines: [`${p.kind_name ?? "Event"}${typeof p.mag === "number" ? `, magnitude ${Number(p.mag).toFixed(1)}` : ""}${p.time ? `, ${String(p.time).slice(0, 16).replace("T", " ")} UTC` : ""}`,
+      lines: [`${p.kind_name ?? "Event"}${typeof p.mag === "number" ? `, magnitude ${Number(p.mag).toFixed(1)}` : ""}${p.time ? `, ${timeText(utc(String(p.time)))}` : ""}`,
         p.live ? "Still being checked" : "Closed: checks finished",
         typeof p.deaths_likely === "string" && p.deaths_likely ? `Deaths likely: ${p.deaths_likely}` : "",
         `${p.news ?? 0} news stories, ${p.pictures ?? 0} pictures saved${Number(p.new) > 0 ? `; ${p.new} changes you have not looked at` : ""}`].filter(Boolean),
@@ -1619,7 +1620,7 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
   if (layer === "disaster_events") {
     const ems = p.source === "ems";
     return { title: String(p.label ?? "Event"),
-      lines: [`${p.kind ?? ""}${p.when ? `, ${String(p.when).slice(0, 10)}` : ""}${p.country ? `, ${p.country}` : ""}`, ems ? "Copernicus EMS mapped it from satellite pictures." : `GDACS ${p.alert ?? ""} alert.`].filter(Boolean),
+      lines: [`${p.kind ?? ""}${p.when ? `, ${dayText(String(p.when).slice(0, 10))}` : ""}${p.country ? `, ${p.country}` : ""}`, ems ? "Copernicus EMS mapped it from satellite pictures." : `GDACS ${p.alert ?? ""} alert.`].filter(Boolean),
       links: [{ label: "Before and after pictures", hint: "Satellite > Disasters and events", href: `/spotting?tab=events&event=${encodeURIComponent(String(p.id ?? ""))}&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}&day=${String(p.when ?? "").slice(0, 10)}` },
         ...(p.page ? [{ label: ems ? "On Copernicus EMS" : "On GDACS", hint: "Their own page", href: String(p.page) }] : [])] };
   }
@@ -1643,14 +1644,14 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
     const week = String(p.week ?? "").split(",");
     const start = new Date(`${p.day}T00:00:00Z`).getTime() - 6 * 86_400_000;
     return { title: `${p.pct}% of planes with poor GPS accuracy`,
-      lines: [`${p.poor} of ${p.planes} different planes on ${p.day} (UTC) reported poor position accuracy (NACp below 8, or NIC below 7).`,
+      lines: [`${p.poor} of ${p.planes} different planes on ${dayText(String(p.day))} (UTC day) reported poor position accuracy (NACp below 8, or NIC below 7).`,
         `Last 7 days: ${week.map((v, i) => `${new Date(start + i * 86_400_000).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" })} ${v === "" ? "–" : `${v}%`}`).join(" · ")}`,
         "Many planes at once usually means jamming or spoofing nearby; a few can be old equipment or planes far from a receiver. Counted from adsb.lol's volunteer receivers every half hour, the way gpsjam.org does it."],
       links: [{ label: "gpsjam.org for this area", hint: "The same method with every plane, a day behind", href: `https://gpsjam.org/?lat=${at.lat.toFixed(2)}&lon=${at.lng.toFixed(2)}&z=6` },
         ...lookCloser(at.lat, at.lng).slice(0, 1)] };
   }
   if (layer === "weather_warnings") {
-    const when = (v: unknown) => (typeof v === "number" ? new Date(v * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+    const when = (v: unknown) => (typeof v === "number" ? timeText(v * 1000, { year: false, weekday: true }) : "");
     return { title: String(p.headline || p.event || "Weather warning"),
       lines: [`${p.severity ?? "Unknown"} severity${p.colour_name ? ` (${p.colour_name})` : ""}${p.urgency ? `, ${String(p.urgency).toLowerCase()}` : ""}${p.certainty ? `, ${String(p.certainty).toLowerCase()}` : ""}`,
         p.area ? `Where: ${p.area}` : "", p.onset || p.expires ? `When: ${when(p.onset)}${p.expires ? ` to ${when(p.expires)}` : ""}` : "",

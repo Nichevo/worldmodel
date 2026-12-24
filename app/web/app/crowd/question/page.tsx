@@ -14,6 +14,8 @@ import { toast } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
 import { callText, CATEGORY_TEXT, chanceHidden, chanceOption, crowdApi, type CrowdComment, type CrowdDetail, METACULUS_HIDDEN, pct, pred } from "@/lib/predictions";
 import { useTabName } from "@/lib/tabname";
+import { dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // One crowd question: its chance over time (the site's own history and the app's saves), your
 // Metaculus forecasts, events in its countries, comments, the same question on other sites,
@@ -47,10 +49,10 @@ function QuestionView() {
       <div className="title-row"><h1 style={{ fontSize: "1.4rem" }}>{q.title}</h1></div>
       <div className="chips-row small">
         <span className="big-number" title={chanceHidden(q) ? METACULUS_HIDDEN : undefined}>{chanceHidden(q) ? "hidden" : binary ? pct(q.chance) : q.kind === "numeric" ? (q.chance == null ? "–" : Number(q.chance.toPrecision(4))) : ""}</span>
-        <span className="muted">{q.site_name} · {q.status}{q.resolution ? ` (${q.resolution})` : ""}{q.closes ? ` · closes ${q.closes.slice(0, 10)}` : ""}
+        <span className="muted">{q.site_name} · {q.status}{q.resolution ? ` (${q.resolution})` : ""}{q.closes ? ` · closes ${dayText(q.closes)}` : ""}
           {q.forecasters ? ` · ${q.forecasters.toLocaleString()} forecasters` : ""}{q.volume ? ` · $${Math.round(q.volume).toLocaleString()} traded` : ""}
           {q.category ? ` · ${CATEGORY_TEXT[q.category] ?? q.category}` : ""}</span>
-        {q.countries.map((c) => <Link key={c} href={`/entity/${c}#crowd`} className="chip"><Flag id={c} />{c}</Link>)}
+        {q.countries.map((c) => <Link key={c} href={`/entity/${c}#crowd`} className="chip"><Flag id={c} /><EntityName id={c} /></Link>)}
         {q.indicator_id && <Link href={`/indicator/${q.indicator_id}`} className="chip">{q.indicator_id}</Link>}
       </div>
       <div className="chips-row small">
@@ -63,8 +65,8 @@ function QuestionView() {
         {q.url && <a href={q.url} target="_blank" rel="noreferrer">Open on {q.site_name}</a>}
         <AskButton className="small" title={`Crowd question: ${q.title}`} parts={() => [
           { key: "description", kind: "description", label: "The question", text: `${q.title}\n\n${q.description ?? ""}`.slice(0, 4000) },
-          { key: "data", kind: "data", label: "Chance over time", text: q.points.map((p) => `${p.at.slice(0, 10)} ${pct(p.chance)} (${p.origin})`).join("\n") },
-          { key: "events", kind: "events", label: "Events in its countries", text: q.events.map((e) => `${e.start_date} ${e.entity_id}: ${e.title}`).join("\n") },
+          { key: "data", kind: "data", label: "Chance over time", text: q.points.map((p) => `${dayText(p.at)} ${pct(p.chance)} (${p.origin})`).join("\n") },
+          { key: "events", kind: "events", label: "Events in its countries", text: q.events.map((e) => `${dayText(e.start_date)} ${e.entity_id}: ${e.title}`).join("\n") },
           { key: "notes", kind: "notes", label: "Comments", text: q.comment_list.slice(0, 30).map((c) => `${c.author}${c.forecast != null ? ` (forecast ${pct(c.forecast)})` : ""}: ${c.text.slice(0, 400)}`).join("\n\n") },
         ]} />
       </div>
@@ -80,7 +82,7 @@ function QuestionView() {
           or once a week). {q.mine.length ? "Dots: your Metaculus forecasts. " : ""}{q.events.length ? "Triangles: events in its countries since the question opened." : ""}</p>
       </div>
       {q.predictions.length > 0 && (
-        <div className="card"><h3>In your log</h3><ul className="small">{q.predictions.map((p) => <li key={p.id}>{p.who}: {callText(p)}, made {p.made}
+        <div className="card"><h3>In your log</h3><ul className="small">{q.predictions.map((p) => <li key={p.id}>{p.who}: {callText(p)}, made {dayText(p.made)}
           {p.outcome ? `, ${p.score?.hit ? "right" : "wrong"}` : ""} <Link href="/predictions">log</Link></li>)}</ul></div>
       )}
       {q.description && <details className="card"><summary>What counts (the resolution rules)</summary><p className="small" style={{ whiteSpace: "pre-wrap" }}>{q.description}</p></details>}
@@ -89,8 +91,8 @@ function QuestionView() {
           <p className="caption">Other sites&apos; questions on the same countries with the most words in common; check the rules match before comparing.</p></div>
       )}
       {q.events.length > 0 && (
-        <div className="card"><h3>Events in {q.countries.join(", ")} since it opened</h3>
-          <ul className="small">{q.events.slice(0, 15).map((e) => <li key={e.event_id}>{e.start_date} <Flag id={e.entity_id} /> {e.title}</li>)}</ul></div>
+        <div className="card"><h3>Events in {q.countries.map((c, i) => <span key={c}>{i ? ", " : ""}<EntityName id={c} /></span>)} since it opened</h3>
+          <ul className="small">{q.events.slice(0, 15).map((e) => <li key={e.event_id}>{dayText(e.start_date)} <Flag id={e.entity_id} /> {e.title}</li>)}</ul></div>
       )}
       <div className="card">
         <div className="card-head"><h3>Comments {q.comment_list.length ? <span className="muted small">{q.comment_list.length}</span> : null}</h3>
@@ -117,7 +119,7 @@ function Comment({ c, kids }: { c: CrowdComment; kids: (id: string) => CrowdComm
   const replies = kids(c.comment_id);
   return (
     <div className={`comment${c.parent_id ? " reply" : ""}`}>
-      <div className="small"><b>{c.author}</b> <span className="muted">{c.created?.slice(0, 10)}{c.votes ? ` · ${c.votes} votes` : ""}</span>
+      <div className="small"><b>{c.author}</b> <span className="muted">{dayText(c.created)}{c.votes ? ` · ${c.votes} votes` : ""}</span>
         {c.forecast != null && <span className="chip small" title="The author's forecast when they wrote it"> forecast {pct(c.forecast)}</span>}</div>
       <div className="small" style={{ whiteSpace: "pre-wrap" }}>{c.text}</div>
       {replies.map((r) => <Comment key={r.comment_id} c={r} kids={kids} />)}

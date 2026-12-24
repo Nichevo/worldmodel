@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import ScoreHelp from "@/components/calls/ScoreHelp";
 import { calls, type HealthRow } from "@/lib/calls";
+import { dayText } from "@/lib/format";
 
 const BT: Record<HealthRow["backtest"], string> = { ready: "Ready", failed: "Failed", working: "Being worked out", none: "None yet" };
 
@@ -31,7 +32,7 @@ export default function Health() {
           <tbody>{d.families.map((f) => (
             <tr key={f.family} className={`health-row ${f.ok ? "ok" : "bad"}`}>
               <td>{f.who.replace("App · ", "")}</td>
-              <td className="small">{f.last_made ? `${f.last_made.slice(0, 10)}${f.age_days !== null ? ` (${f.age_days} d)` : ""}` : "Never"}</td>
+              <td className="small">{f.last_made ? `${dayText(f.last_made)}${f.age_days !== null ? ` (${f.age_days} d)` : ""}` : "Never"}</td>
               <td className="num">{f.open}</td><td className="num">{f.waiting}</td><td className="num">{f.settled}</td>
               <td className={f.backtest === "failed" ? "tone bad" : ""}>{BT[f.backtest]}</td>
               <td className="small">{Object.entries(f.grades).map(([k, v]) => `${k} ${v}`).join(", ") || "–"}</td>

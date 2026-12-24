@@ -113,25 +113,43 @@ def category(domain: str | None, text: str = "") -> str:
     return "Economy"
 
 
+def unit_words(unit: str) -> tuple[str, str]:
+    """A source's unit as a reader would say it: (before the number, after it). "includes gold, current US$" is ("US$ ", ""),
+    "modeled estimate, per 100,000 live births" is ("", " per 100,000 live births")."""
+    u = (unit or "").strip()
+    if u in ("percent", "%") or u.startswith("% ") or not u:
+        return "", ""
+    if u.endswith(("US$", "US $")) and " per " not in f" {u}":
+        return "US$ ", ""
+    if u.startswith("LCU per"):
+        return "", " " + u.split(",")[0].replace("LCU", "of its own money", 1)
+    if ", per " in u:
+        u = u[u.index(", per ") + 2:]
+    return "", " " + {"persons": "people"}.get(u, u)
+
+
 def num(v: float, unit: str = "", decimals: int = 1) -> str:
-    """A value for a headline: 1.2 million, 45.3%, 3,400."""
+    """A value for a headline: 1.2 million, 45.3%, 3,400. A whole number is written whole: 10, not 10.0."""
     if v is None or not math.isfinite(v):
         return ""
+    def short(x: float, d: int) -> str:
+        t = f"{x:,.{d}f}"
+        return t.rstrip("0").rstrip(".") if "." in t and not t.rstrip("0")[-1:].isdigit() else t
     a = abs(v)
     if unit in ("percent", "%") or unit.startswith("% "):
-        s = f"{v:.{min(decimals, 1)}f}%"
-    elif a >= 1e12:
-        s = f"{v / 1e12:.1f} trillion"
+        return f"{short(v, min(decimals, 1))}%"
+    if a >= 1e12:
+        s = f"{short(v / 1e12, 1)} trillion"
     elif a >= 1e9:
-        s = f"{v / 1e9:.1f} billion"
+        s = f"{short(v / 1e9, 1)} billion"
     elif a >= 1e6:
-        s = f"{v / 1e6:.1f} million"
+        s = f"{short(v / 1e6, 1)} million"
     elif a >= 1e4:
         s = f"{v:,.0f}"
     else:
-        s = f"{v:,.{max(0, min(decimals, 2))}f}"
-    tail = "" if unit in ("percent", "%") or unit.startswith("% ") or not unit else f" {unit}"
-    return s + tail
+        s = short(v, max(0, min(decimals, 2)))
+    before, after = unit_words(unit)
+    return f"{before}{s}{after}"
 
 
 def _lc(name: str) -> str:

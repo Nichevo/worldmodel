@@ -13,6 +13,7 @@ import {
 } from "@/lib/bigevents";
 import { useEntityNames } from "@/lib/flags";
 import { useSettings } from "@/lib/settings";
+import { dayText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const KINDS: Kind[] = ["EQ", "TC", "FL", "WF", "VO", "TS", "DR", "OT"];
@@ -107,7 +108,7 @@ export default function BigEventsTab() {
             {d.from_news.map((n) => (
               <li key={n.key} style={{ padding: "5px 0", borderBottom: "1px solid var(--line)", display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
                 <Dot kind={n.kind} /><span style={{ flex: "1 1 20rem" }}>{n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.headline}</a> : n.headline}
-                  <span className="muted"> · {n.outlet ?? ""} · {n.date} · {n.countries.map(names).join(", ")}</span></span>
+                  <span className="muted"> · {n.outlet ?? ""} · {dayText(n.date)} · {n.countries.map(names).join(", ")}</span></span>
                 <button disabled={busy === n.key} onClick={() => fromNews(n)}>{busy === n.key ? "Opening…" : `Open as ${n.kind_name.toLowerCase()} event`}</button>
               </li>))}
           </ul>
@@ -227,7 +228,7 @@ function OlderList({ names, countries, onOpen }: { names: (id: string) => string
           <thead><tr><th>Event</th><th>Day</th><th>Country</th><th>Size</th><th>Deaths</th><th /></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={`${r.title}-${r.day}`}>
-              <td>{r.title}</td><td>{r.day}</td><td>{r.country ? names(r.country) : ""}</td><td>{r.size != null ? (kind === "VO" ? `VEI ${r.size}` : `M${r.size}`) : ""}</td>
+              <td>{r.title}</td><td>{dayText(r.day)}</td><td>{r.country ? names(r.country) : ""}</td><td>{r.size != null ? (kind === "VO" ? `VEI ${r.size}` : `M${r.size}`) : ""}</td>
               <td className="n">{r.deaths != null ? Math.round(r.deaths).toLocaleString() : ""}</td>
               <td>{r.kept ? <span className="muted">kept</span> : (
                 <button disabled={busy === r.day + r.title} onClick={async () => {

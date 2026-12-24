@@ -29,6 +29,8 @@ import { useSettings } from "@/lib/settings";
 import { FORECAST_VIEWS, viewLabel } from "@/lib/views";
 import ForecastFrame from "@/components/ForecastFrame";
 import ResearchNote from "@/components/ResearchNote";
+import { dayText } from "@/lib/format";
+import EntityName from "@/components/EntityName";
 
 // Predictions: every call in one place. Coming up (open calls by when they are due, on one card with a
 // grade from the record), Look back (what we thought against what happened, with reasons and lessons),
@@ -61,7 +63,7 @@ function PredictionsView() {
         const l = await pred.list();
         return [{ key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] },
           { key: "data", kind: "data", label: "Your predictions", text: l.items.slice(0, 60).map((p) =>
-            `${p.question} | ${p.who} | ${callText(p)} | due ${p.due} | ${p.state}${p.outcome ? ` | outcome ${outcomeText(p)}` : ""}`).join("\n") }];
+            `${p.question} | ${p.who} | ${callText(p)} | due ${dayText(p.due)} | ${p.state}${p.outcome ? ` | outcome ${outcomeText(p)}` : ""}`).join("\n") }];
       }} />}>
       {tab === "coming" && <ComingUp />}
       {tab === "disagree" && <Disagree />}
@@ -142,8 +144,8 @@ function LogTab() {
                   {p.crowd_key && <> <Link className="small" href={`/crowd/question?key=${p.crowd_key}`}>question</Link></>}
                   {p.why && <div className="small muted">{p.why}</div>}</td>
                 <td className="small">{p.who}{p.who_kind !== "you" && <div className="muted">{WHO_TEXT[p.who_kind]}</div>}</td>
-                <td>{callText(p)}</td><td className="small">{p.made}</td>
-                <td className="small">{p.due}{p.state === "due" && <div className="error">due</div>}</td>
+                <td>{callText(p)}</td><td className="small">{dayText(p.made)}</td>
+                <td className="small">{dayText(p.due)}{p.state === "due" && <div className="error">due</div>}</td>
                 <td>{p.outcome ? <>{outcomeText(p)}<div className="small muted">{p.outcome.by === "auto" ? "filled in by the app" : "marked by you"}</div></> :
                   p.state === "due" ? <Outcome p={p} mark={mark} /> : <span className="muted">–</span>}</td>
                 <td className="small">{p.score?.hit == null ? "" : p.score.hit ? "Right" : "Wrong"}
@@ -275,7 +277,7 @@ function BaseResult({ r }: { r: BaseRate }) {
             ({r.countries} countries)</span></p>
           {(r.within ?? 1) > 1 && <p>About <b>{pct(r.chance_within, 1)}</b> within {r.within} years, if each year were like the average one.</p>}
           {r.by_decade && r.by_decade.length > 0 && <p className="small">By decade: {r.by_decade.map((d) => `${d.decade}s ${pct(d.rate, 2)}`).join(", ")}</p>}
-          {r.top && r.top.length > 0 && <p className="small">Most often: {r.top.slice(0, 8).map((t) => `${t.entity_id} ${t.cases}`).join(", ")}</p>}
+          {r.top && r.top.length > 0 && <p className="small">Most often: {r.top.slice(0, 8).map((t, i) => <span key={t.entity_id}>{i ? ", " : ""}<EntityName id={t.entity_id} /> {t.cases}</span>)}</p>}
         </>
       ) : (
         <p className="big-number">{r.rate == null ? "No cases" : pct(r.rate)} <span className="small muted">{r.happened} of {r.cases} times since {r.start}
@@ -283,7 +285,7 @@ function BaseResult({ r }: { r: BaseRate }) {
       )}
       {r.examples && r.examples.length > 0 && (
         <details><summary className="small">Examples</summary>
-          <ul className="small">{r.examples.map((e, i) => <li key={i}>{e.year} {e.entity_id}: {e.title ?? `${Number(e.value?.toFixed(2))}${e.then_year ? `, then ${Number(e.then_value?.toFixed(2))} in ${e.then_year}` : ", did not follow"}`}</li>)}</ul></details>
+          <ul className="small">{r.examples.map((e, i) => <li key={i}>{e.year} <EntityName id={e.entity_id} />: {e.title ?? `${Number(e.value?.toFixed(2))}${e.then_year ? `, then ${Number(e.then_value?.toFixed(2))} in ${e.then_year}` : ", did not follow"}`}</li>)}</ul></details>
       )}
       <p className="caption">Counted from the events and figures the app holds; events depend on each source&apos;s coverage, so treat rare kinds as rough.</p>
     </div>
@@ -350,8 +352,8 @@ function WatchTab() {
                 {x.kind === "crowd" ? <Link href={`/crowd/question?key=${x.question_key}`}>{x.title ?? x.question_key}</Link>
                   : x.kind === "place" ? (x.lat != null && x.lon != null
                     ? <Link href={`/?at=${x.lon},${x.lat},6`}>{x.title ?? x.name ?? `${x.km} km round ${x.lat.toFixed(2)}, ${x.lon.toFixed(2)}`}</Link>
-                    : <Link href={`/entity/${x.entity}`}>{x.title ?? x.name ?? x.entity}</Link>)
-                  : <Link href={`/indicator/${x.indicator}?entity=${x.entity}`}>{x.indicator} in {x.entity}</Link>}
+                    : <Link href={`/entity/${x.entity}`}>{x.title ?? x.name ?? <EntityName id={x.entity} />}</Link>)
+                  : <Link href={`/indicator/${x.indicator}?entity=${x.entity}`}>{x.indicator} in <EntityName id={x.entity} /></Link>}
                 <span className="small muted"> {x.kind === "indicator" ? (FIGURE_OPS.find(([k]) => k === x.op)?.[1] ?? x.op) + (x.threshold != null ? ` ${x.threshold}` : "")
                   : x.kind === "place" ? (x.checks ?? []).map((c) => (typeof c === "string" ? c : c.check)).join(", ") : x.kind === "forecast" ? `IMF revision of ${x.threshold} or more` : ""}</span>
                 {x.note && <div className="small muted">{x.note}</div>}</td>

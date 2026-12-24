@@ -13,7 +13,7 @@ import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import CurrentWars from "@/components/wars/CurrentWars";
 import Pressures from "@/components/wars/Pressures";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
 import { areaOption, lossesOption, osintApi, SIDE_COLOR, STATUS_LABEL, type FrontLine, type WarDetail, type WarSummary } from "@/lib/osint";
 import { WAR_VIEWS } from "@/lib/views";
 import { mapLayersHref } from "@/lib/workspace";
@@ -60,7 +60,7 @@ function WarsPage() {
   const area = useCallback(() => (w ? areaOption(w.areas, `Land held by ${names[w.front?.holder ?? ""] ?? "the occupier"}`) : {}), [w, names]);
   const areas = useMemo(() => (front?.features.length ? { key: `front:${front.features[0].properties?.day}`, data: { type: "FeatureCollection" as const,
     features: front.features.map((f) => ({ ...f, properties: { ...f.properties, color: "#c92a2a", opacity: 0.3,
-      label: `<b>Held by ${names[String(f.properties?.holder)] ?? f.properties?.holder}</b> on ${f.properties?.day}<br/>${Math.round(Number(f.properties?.area_km2 ?? 0)).toLocaleString()} km² (DeepStateMap)` } })) } } : null),
+      label: `<b>Held by ${names[String(f.properties?.holder)] ?? f.properties?.holder}</b> on ${dayText(f.properties?.day)}<br/>${Math.round(Number(f.properties?.area_km2 ?? 0)).toLocaleString()} km² (DeepStateMap)` } })) } } : null),
   [front, names]);
   const fit = useCallback((m: maplibregl.Map | null) => {
     mapRef.current = m;
@@ -97,10 +97,10 @@ function WarsPage() {
           <select value={id} onChange={(e) => pick(e.target.value)} aria-label="War">{wars.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         )}
         <AskButton title={`War trackers: ${w.name}`} parts={() => [{ key: "data", kind: "data", label: "Latest losses, seen and claimed, and land held",
-          text: [`War: ${w.name} (since ${w.began})`, ...w.latest.map((l) => `${l.label}: ${w.sides.map((s) => `${names[s] ?? s} seen ${l[`${s}_seen`] ?? "-"}${l[`${s}_claimed`] != null ? `, claimed ${l[`${s}_claimed`]}` : ""}`).join("; ")}`),
+          text: [`War: ${w.name} (since ${dayText(w.began)})`, ...w.latest.map((l) => `${l.label}: ${w.sides.map((s) => `${names[s] ?? s} seen ${l[`${s}_seen`] ?? "-"}${l[`${s}_claimed`] != null ? `, claimed ${l[`${s}_claimed`]}` : ""}`).join("; ")}`),
             lastArea ? `Land held on ${lastArea[0]}: ${Math.round(lastArea[1])} km²` : ""].join("\n") }]} />
       </div>
-      <p className="ink-2">{w.began ? `Since ${w.began}. ` : ""}{w.note}</p>
+      <p className="ink-2">{w.began ? `Since ${dayText(w.began)}. ` : ""}{w.note}</p>
       {nothing && <p className="card">Nothing loaded yet for this war. Run <code>.\refresh.bat</code> (Settings &gt; Fighting, wars…: War trackers on).
         Oryx is read from its two pages once a day; the claimed losses and front line come from GitHub.</p>}
 

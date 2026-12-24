@@ -101,7 +101,7 @@ def test_records_on_sample(home):
     shutil.copy(SAMPLE, db)  # its own copy: other tests hold the sample open with other settings
     q = _q(db)
     last = q("SELECT max(period_start) AS d FROM series WHERE status = 'E' AND freq = 'A'")[0]["d"]
-    today = (last if isinstance(last, date) else date.fromisoformat(str(last)[:10])) + timedelta(days=60)
+    today = (last if isinstance(last, date) else date.fromisoformat(str(last)[:10])) + timedelta(days=366)
     rs = whatsnew.records(q, None, today)
     assert rs, "the sample holds some yearly series with a latest-year record"
     for r in rs:
@@ -109,6 +109,17 @@ def test_records_on_sample(home):
     seen = whatsnew.records_seen(rs, "all")
     assert all(x["seen_at"].startswith("2000") for x in seen)  # first look: nothing new
     assert not whatsnew.records(q, ["NOWHERE"], today)
+    # while the last year is still going on, it is not counted
+    assert all(r["date"][:4] < str(today.year - 1) for r in whatsnew.records(q, None, today - timedelta(days=300)) if r["freq"] == "A")
+
+
+def test_records_that_say_the_same_thing_are_one_row():
+    def r(ind, name, entity="NZL", kind="high"):
+        return {"indicator_id": ind, "indicator_name": name, "entity_id": entity, "kind": kind, "freq": "A"}
+    got = whatsnew.fold_same([r("pop_total", "Population"), r("pop_male", "Population, men"), r("tfr", "Fertility rate"),
+                              r("pop_male", "Population, men", "AUS"), r("urban_population", "Urban population", kind="low")])
+    assert [(x["indicator_id"], x["entity_id"], x["also"]) for x in got] == [
+        ("pop_total", "NZL", ["Population, men"]), ("tfr", "NZL", []), ("pop_male", "AUS", []), ("urban_population", "NZL", [])]
 
 
 def test_records_daily_once_a_month(home):

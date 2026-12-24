@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { api, type Forecast } from "@/lib/api";
 import { calls, type Call, type Grade } from "@/lib/calls";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { get } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 
@@ -94,7 +94,7 @@ export default function PopupExtras({ entity, indicator, unit, decimals, lastYea
         );
       })()}
       {open.length > 0 && (
-        <p className="small popup-coming"><b>Coming up:</b> {open.slice(0, 2).map((c) => `${c.question}${c.due ? ` (due ${c.due})` : ""}`).join("; ")}
+        <p className="small popup-coming"><b>Coming up:</b> {open.slice(0, 2).map((c) => `${c.question}${c.due ? ` (due ${dayText(c.due)})` : ""}`).join("; ")}
           {open.length > 2 ? ` and ${open.length - 2} more` : ""} · <a href={`/entity/${entity}#coming-up`}>All</a></p>
       )}
     </>

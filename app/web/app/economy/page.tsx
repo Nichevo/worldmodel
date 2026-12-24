@@ -12,7 +12,7 @@ import { CentralBanksTab, CyclesTab, TradeTab } from "@/components/EconomyTracke
 import { changeText } from "@/components/EconomyNowCard";
 import { openHistory } from "@/components/HistoryPopup";
 import { api, type EconGrid, type EconWorld } from "@/lib/api";
-import { formatValue } from "@/lib/format";
+import { formatValue, dayText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { periodWords } from "@/lib/period";
 import { useTab } from "@/lib/tab";
@@ -28,7 +28,7 @@ const RELATED: [string, string][] = [
   ["Financial crises", "/crises"], ["Episodes", "/episodes"], ["Statistical forecast", "/forecasts?tab=stat"],
 ];
 
-const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const DAY = (d: string) => dayText(d, { year: false, weekday: true });
 
 function WorldNow() {
   const [d, setD] = useState<EconWorld | null>(null);

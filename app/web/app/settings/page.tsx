@@ -16,6 +16,7 @@ import type { Indicator } from "@/lib/api";
 import SettingsLayout, { Sec, SettingRow } from "@/components/SettingsLayout";
 import { baseMapStatus, type BaseMapEstimate, type BaseMapStatus } from "@/lib/basemap";
 import { resetCountryShapes } from "@/lib/geo";
+import { dayText } from "@/lib/format";
 
 // Switches for how the app behaves, and the limits the data side keeps to.
 // Saved in the user folder beside the data, so they survive updates.
@@ -2059,7 +2060,7 @@ function MapPictures({ s, save }: { s: Settings; save: (patch: Partial<Settings>
                 <td>{a.name}</td>
                 <td>{a.minzoom}-{a.maxzoom}</td>
                 <td className="num">{a.bytes >= 1e9 ? `${(a.bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(a.bytes / 1e6))} MB`}</td>
-                <td className="small">{a.saved.slice(0, 10)}{a.missing ? ` (${a.missing} tiles missing)` : ""}</td>
+                <td className="small">{dayText(a.saved)}{a.missing ? ` (${a.missing} tiles missing)` : ""}</td>
                 <td><button className="link" onClick={() => drop(a)}>Delete</button></td>
               </tr>
             ))}
@@ -2207,7 +2208,7 @@ function MapDetail({ s, save }: { s: Settings; save: (patch: Partial<Settings>) 
                 <td>{f.region === "world" ? "World" : names[f.region] ?? f.region}</td>
                 <td className="num">{size(f.bytes)}</td>
                 <td>{f.maxzoom ?? "–"}</td>
-                <td className="small">{f.made ? f.made.slice(0, 10) : "–"}{f.build ? ` (build ${f.build.slice(0, 8)})` : ""}</td>
+                <td className="small">{f.made ? dayText(f.made) : "–"}{f.build ? ` (build ${f.build.slice(0, 8)})` : ""}</td>
                 <td><button className="link" onClick={() => drop(f.name)}>Delete</button></td>
               </tr>
             ))}

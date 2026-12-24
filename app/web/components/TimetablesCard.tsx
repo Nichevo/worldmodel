@@ -8,9 +8,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { Settings } from "@/lib/api";
 import { moveSource, runTimetable, setTimetable, type Timetables as TT, timetables } from "@/lib/zones";
+import { timeText } from "@/lib/format";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
-const when = (iso: string | null) => (iso ? iso.slice(0, 16).replace("T", " ") : "–");
+const when = (iso: string | null) => (iso ? timeText(iso) : "–");
 const DAYS: [string, string][] = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
 const TIMES = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, "0")}:00`);
 const FIXED = new Set(["everything", "zones"]); // follow the scheduled refresh / each zone's own timetable

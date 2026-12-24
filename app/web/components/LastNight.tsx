@@ -6,13 +6,14 @@ import { useEffect, useState } from "react";
 import { ProblemReportButton } from "@/components/ProblemReport";
 import { api, type LastNight } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
+import { clock } from "@/lib/format";
 
 // The Briefing's note on the last scheduled refresh (Settings: refresh_note): what came in, what
 // failed, and when the new build went live. Shown until closed; closing is kept in this browser.
 const CLOSED = "worldmodel-last-night-closed";
 
-const clock = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+const time = (iso: string | null | undefined) =>
+  iso ? clock(iso) : "";
 
 export function LastNightNote() {
   const s = useSettings();

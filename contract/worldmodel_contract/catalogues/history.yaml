@@ -143,8 +143,8 @@ reserve_currencies:
   - {entity: USA, from: 1945, to: 2030, rank: 1, note: US dollar (Bretton Woods)}
   - {entity: GBR, from: 1945, to: 1970, rank: 2, note: Pound sterling}
   - {entity: DEU, from: 1971, to: 1998, rank: 2, note: Deutsche Mark}
-  - {entity: FRA, from: 1999, to: 2030, rank: 2, weight: 0.5, note: The euro (shown under France and Germany, half each)}
-  - {entity: DEU, from: 1999, to: 2030, rank: 2, weight: 0.5, note: The euro (shown under France and Germany, half each)}
+  - {entity: FRA, from: 1999, to: 2030, rank: 2, weight: 0.5, note: "The euro (shown under France and Germany, half each)"}
+  - {entity: DEU, from: 1999, to: 2030, rank: 2, weight: 0.5, note: "The euro (shown under France and Germany, half each)"}
 
 # The big cycle: where a country might be in the six stages of its internal order, by
 # simple rules on today's figures. A rough reading to argue with, not a forecast.

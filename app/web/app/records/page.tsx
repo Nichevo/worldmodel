@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Grid from "@/components/Grid";
 import { openHistory } from "@/components/HistoryPopup";
+import { dayText } from "@/lib/format";
 import { fig, news, type RecordRow } from "@/lib/whatsnew";
 import { useSettings } from "@/lib/settings";
 
@@ -63,11 +64,12 @@ function RecordsView() {
             <thead><tr><th>Figure</th><th>Where</th><th className="num">Latest</th><th>Record</th><th>Last time</th><th>Ten years</th></tr></thead>
             <tbody>{rows.slice(0, most).map((r) => (
               <tr key={`${r.indicator_id}:${r.entity_id}`}>
-                <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button></td>
+                <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button>
+                  {!!r.also?.length && <div className="small muted" title={r.also.join("\n")}>and {r.also.slice(0, 2).join(", ")}{r.also.length > 2 ? ` and ${r.also.length - 2} more like it` : ""}</div>}</td>
                 <td>{r.name}</td>
                 <td className="num"><b>{fig(r.value, r.unit, r.decimals)}</b> <span className="muted small">{r.period}</span></td>
                 <td><span className={`pill ${r.kind.startsWith("high") ? "state-failing" : "state-due"}`}>{r.kind_name}</span></td>
-                <td className="small">{r.last_time ? r.last_time.slice(0, r.freq === "A" ? 4 : 7) : `never (since ${r.since})`}</td>
+                <td className="small">{r.last_time ? (r.freq === "A" ? r.last_time.slice(0, 4) : dayText(r.last_time.slice(0, 7))) : `never (since ${r.since})`}</td>
                 <td><Spark v={r.spark} hi={r.kind.startsWith("high")} /></td>
               </tr>))}</tbody>
           </table>
@@ -75,7 +77,7 @@ function RecordsView() {
         )}
         <p className="caption">A record counts only for figures with ten years or more before the latest one, and only while that figure is recent
           (10 days for daily figures, 3 weeks for weekly, 2½ months for monthly, 5 months for quarterly, 2 years for yearly), so a market
-          setting a new high every day still makes one row. Each row opens the figure&apos;s history. Charts keep their record marks.</p>
+          setting a new high every day still makes one row. A year, quarter or month that is not over is not counted. Each row opens the figure&apos;s history. Charts keep their record marks.</p>
       </section>
     </Grid>
   );

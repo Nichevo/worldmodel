@@ -10,6 +10,7 @@ import { Spark } from "@/components/EconomyNowCard";
 import { openHistory } from "@/components/HistoryPopup";
 import { api, type CurrencyRow, type Currencies } from "@/lib/api";
 import { logHistory } from "@/lib/history";
+import { dayText } from "@/lib/format";
 
 // The Currencies page: every currency priced in the one picked (New Zealand dollar by default),
 // with day, month and year changes, the BIS real trade-weighted index, cheap or dear against its
@@ -101,7 +102,7 @@ function CurrenciesPage() {
               <tbody>{rows.map((r) => (
                 <tr key={r.currency}>
                   <td><Link href={`/entity/${r.entity_id}#currency`}><b>{r.currency}</b> {r.name}</Link></td>
-                  <td className="c" title={`On ${r.date}`}><b>{rateText(r.value)}</b></td>
+                  <td className="c" title={`On ${dayText(r.date)}`}><b>{rateText(r.value)}</b></td>
                   <td className="c" style={tone(r.day)}>{sign(r.day, 2)}</td>
                   <td className="c" style={tone(r.month)}>{sign(r.month)}</td>
                   <td className="c" style={tone(r.year)}>{sign(r.year)}</td>

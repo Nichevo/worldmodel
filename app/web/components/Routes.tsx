@@ -9,6 +9,7 @@ import {
   airportRoutes, planeFlights, ROUTE_DOMESTIC, ROUTE_INTL, routePair, routeTable, routesStatus, SCOPE_WORDS, setRoutesOpts, useRoutesOpts,
   type AirportRoutes, type PlaneFlights, type RoutePair, type RouteScope, type RouteTable, type RoutesStatus,
 } from "@/lib/routes";
+import { timeText, dayText } from "@/lib/format";
 
 const n1 = (v: number) => (v >= 10 ? Math.round(v).toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 1 }));
 const change = (p: number | null | undefined) => (p == null ? "" : `${p > 0 ? "+" : ""}${p.toFixed(0)}%`);
@@ -16,10 +17,10 @@ const changeColour = (p: number | null | undefined) => (p == null ? undefined : 
 
 function statusText(s: RoutesStatus | null): string {
   if (!s) return "";
-  const have = s.days ? `${s.days} day${s.days === 1 ? "" : "s"} saved (${s.first} to ${s.last})` : "No days saved yet";
+  const have = s.days ? `${s.days} day${s.days === 1 ? "" : "s"} saved (${dayText(s.first)} to ${dayText(s.last)})` : "No days saved yet";
   const busy = s.busy ? ", fetching a day now" : "";
   const left = s.credits_left != null ? `, ${s.credits_left.toLocaleString()} OpenSky flight credits left today` : "";
-  const now = s.long_now ? ` Asking airports for ${s.long_now.day}'s long flights: ${s.long_now.asked} of ${s.long_now.of} asks done.` : "";
+  const now = s.long_now ? ` Asking airports for ${dayText(s.long_now.day)}'s long flights: ${s.long_now.asked} of ${s.long_now.of} asks done.` : "";
   const long = s.long_of && (s.long_days ?? 0) < s.long_of
     ? ` Long flights (over two hours, most international ones) added for ${s.long_days ?? 0} of the last ${s.long_of} days${now ? "." : "; the rest are filled in day by day."}${now}` : "";
   return `${have}${busy}${left}.${long}${s.error ? ` ${s.error}` : ""}`;
@@ -261,7 +262,7 @@ export function RoutesTable() {
               })}</tbody>
             </table>
           </div>
-          <p className="caption">Flights a day both ways, {d.from} to {d.to} (UTC days), from OpenSky&apos;s list of every flight its receivers heard.
+          <p className="caption">Flights a day both ways, {d.from} to {dayText(d.to)} (UTC days), from OpenSky&apos;s list of every flight its receivers heard.
             {d.compare_days ? ` Compared with ${d.compare === "1y" ? "the same days a year before" : `the ${d.compare_days} days before`}.` : " Nothing older saved to compare with yet."}
             {" "}Blue dot: domestic (both airports in one country); purple: international.
             {d.long != null && d.long < d.days ? ` Long flights (over two hours, most international ones) are in ${d.long} of these ${d.days} days so far; the rest are being filled in.` : ""}
@@ -281,7 +282,7 @@ export function PlaneRecentFlights({ icao }: { icao: string }) {
     planeFlights(icao, 14).then((x) => live && setD(x)).catch(() => live && setD({ icao24: icao, days: 0, flights: [], note: "Could not read the daily lists." }));
     return () => { live = false; };
   }, [icao]);
-  const t = (s: number) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const t = (s: number) => timeText(s * 1000, { year: false, weekday: true });
   return (
     <>
       <h3 className="small" style={{ margin: "8px 0 2px" }}>Recent flights <span className="muted" style={{ fontWeight: 400 }}>(OpenSky&apos;s daily list, last 14 days)</span></h3>

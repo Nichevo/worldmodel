@@ -9,6 +9,7 @@ import { get } from "@/lib/api";
 import { CAMERA_KIND, CAMERA_SOURCE } from "@/lib/layers";
 import { toggleWall, useCameraWall, WALL_MAX } from "@/lib/cameraWall";
 import Expandable from "@/components/Expandable";
+import { timeText } from "@/lib/format";
 
 export type CameraProps = {
   id: string; name?: string; kind?: string; source?: string; about?: string; direction?: string; offline?: boolean;
@@ -106,7 +107,7 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
       )}
       <p className="small muted" style={{ margin: "4px 0 0", fontSize: compact ? 11 : undefined }}>
         {!windy && mode === "picture" ? `${compact ? "" : "Checked "}${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${compact ? "" : ", again every minute"}. ` : ""}
-        {windy && fresh?.updated ? `Picture from ${new Date(fresh.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. ` : ""}
+        {windy && fresh?.updated ? `Picture from ${timeText(fresh.updated)}. ` : ""}
         {src0 && (src0.page ? <a href={windy ? (fresh?.page ?? cam.page ?? src0.page) : src0.page} target="_blank" rel="noreferrer">{src0.name}</a> : src0.name)}
       </p>
     </div>

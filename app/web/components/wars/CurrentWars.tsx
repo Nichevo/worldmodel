@@ -12,7 +12,7 @@ import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import type { MapMark, MapOutline } from "@/components/WorldMap";
 import { chrome } from "@/lib/charts";
-import { compact } from "@/lib/format";
+import { compact, dayText } from "@/lib/format";
 import { big, geo, HEADING_COLOR, SIDE_COLORS, type Heading, type WarProfile, type WarSummary } from "@/lib/geopol";
 import { cssVar } from "@/lib/colors";
 import { api, type NewsdeskUpdate } from "@/lib/api";
@@ -48,7 +48,7 @@ function HeadingBar({ h }: { h: Heading }) {
       </div>
       <p className="caption" style={{ marginTop: 4 }}>
         {h.now && h.prior ? <>Last four weeks to {h.to}: {h.now.deaths.toLocaleString()} deaths in {h.now.events.toLocaleString()} events, against {h.prior.deaths.toLocaleString()} in {h.prior.events.toLocaleString()} the four weeks before ({h.source === "acled" ? "ACLED" : "UCDP"}). Dashed: the same reading four weeks earlier ({h.before}).</> : h.why}
-        {h.crisiswatch?.length ? <> CrisisWatch: {h.crisiswatch.map((c) => `${c.entity_id} ${c.word} (${c.month})`).join(", ")}.</> : null}
+        {h.crisiswatch?.length ? <> CrisisWatch: {h.crisiswatch.map((c) => `${c.entity_id} ${c.word} (${dayText(c.month)})`).join(", ")}.</> : null}
       </p>
     </div>
   );
@@ -112,12 +112,12 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
         <button className="link" onClick={onBack}>← All current wars</button>
         <h2 style={{ margin: 0 }}>{w.name}</h2>
         <AskButton title={`Current war: ${w.name}`} parts={() => [{ key: "data", kind: "data", label: "What the app holds on this war",
-          text: [`${w.name} (${w.kind_label}, since ${w.began}): ${w.note ?? ""}`,
+          text: [`${w.name} (${w.kind_label}, since ${dayText(w.began)}): ${w.note ?? ""}`,
             ...w.sides.map((s) => `Side: ${s.name}; backers: ${s.backers.map((b) => `${b.name} (${b.how.join(", ")}${b.alleged ? ", alleged" : ""})`).join("; ") || "none listed"}`),
             u ? `UCDP deaths since it began: ${u.deaths} (low ${u.low}, high ${u.high})` : "", a ? `ACLED deaths since it began: ${a.deaths}` : "",
             `Heading: ${w.heading.word ?? "unknown"} (four weeks before: ${w.heading.before ?? "unknown"})`].join("\n") }]} />
       </div>
-      <p className="ink-2">{w.kind_label} · {w.region} · since {w.began}. {w.note}</p>
+      <p className="ink-2">{w.kind_label} · {w.region} · since {dayText(w.began)}. {w.note}</p>
       <div className="tiles">
         <Tile label="Days since it began" value={w.days.toLocaleString()} note={w.began} />
         {u && <Tile label="Deaths recorded (UCDP)" value={big(u.deaths)} note={`range ${big(u.low)}–${big(u.high)}; ${big(u.last12)} in the last 12 months`} />}

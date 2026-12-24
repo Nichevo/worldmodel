@@ -1,5 +1,8 @@
 // Number formatting for values with units from the indicator catalogue.
 
+// -$1.2 billion, not $-1.2 billion.
+const signed = (sign: string, text: string): string => (sign && text.startsWith("-") ? `-${sign}${text.slice(1)}` : `${sign}${text}`);
+
 export function formatValue(value: number | null | undefined, unit: string, decimals = 1): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "no data";
   if (unit === "yes/no") return value >= 0.5 ? "Yes" : "No";
@@ -14,10 +17,15 @@ export function formatValue(value: number | null | undefined, unit: string, deci
     else if (abs >= 1e9) text = `${(value / 1e9).toFixed(2)} billion`;
     else if (abs >= 1e6) text = `${(value / 1e6).toFixed(2)} million`;
     else text = Math.round(value).toLocaleString("en");
-    return money && !prefix ? `${text} intl $` : `${prefix}${text}`;
+    return money && !prefix ? `${text} intl $` : signed(prefix, text);
   }
-  const n = value.toLocaleString("en", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  return unit === "percent" ? `${n}%` : n;
+  // The World Bank's own units for money: "current US$", "BoP, current US$", "includes gold, current US$".
+  const dollars = /US\$$/.test(unit) && !/\bper\b/.test(unit) ? "$" : "";
+  if (abs >= 1e6) return signed(dollars, countText(value));
+  // A count of things has no decimals.
+  const places = /^(number|count|events?|deaths|people|countries|places|ships|days|airports)$/.test(unit) && Number.isInteger(value) ? 0 : decimals;
+  const n = value.toLocaleString("en", { minimumFractionDigits: places, maximumFractionDigits: places });
+  return unit === "percent" ? `${n}%` : signed(dollars, n);
 }
 
 // Credit ratings are stored as a score, AAA = 22 down to D = 1 (same scale for all three agencies,
@@ -76,7 +84,8 @@ type DayWords = { year?: boolean | "auto"; weekday?: boolean };
 export function dayText(d: string | number | Date | null | undefined, { year = true, weekday = false }: DayWords = {}): string {
   if (d === null || d === undefined || d === "") return "";
   const text = String(d);
-  if (/^-?\d{1,4}$/.test(text)) return text;
+  // Anything that is not a date or a time (a year, "2026-Q3", "last week") comes back as it is.
+  if (typeof d === "string" ? !/^\d{4}-\d\d(-\d\d([T ].*)?)?$/.test(d) : typeof d === "number" && Math.abs(d) < 1e6) return text;
   const only = typeof d === "string" && /^\d{4}-\d\d(-\d\d)?$/.test(d);
   const at = d instanceof Date ? d : new Date(only ? `${d}${d.length === 7 ? "-01" : ""}T12:00:00Z` : typeof d === "string" ? d.replace(/^(\d{4}-\d\d-\d\d) /, "$1T") : d);
   if (Number.isNaN(at.getTime())) return text;
