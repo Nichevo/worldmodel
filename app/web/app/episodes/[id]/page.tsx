@@ -28,7 +28,7 @@ export default function EpisodePage() {
     let live = true;
     setD(null);
     cyclesApi.episode(id).then((x) => { if (!live) return; setD(x); logHistory({ kind: "page", title: x.episode.title, url: `/episodes/${id}`, detail: "episode" }); })
-      .catch((e) => live && setError(String(e)));
+      .catch((e) => live && setError(String(e.message || e)));
     return () => { live = false; };
   }, [id]);
   if (error) return <DeadEnd what="episode" id={id} error={error} list={{ href: "/episodes", label: "All episodes" }} />;

@@ -11,5 +11,9 @@ export const tabName = {
 };
 
 export function useTabName(about: string | null | undefined) {
-  useEffect(() => { set(about ?? ""); return () => set(""); }, [about]);
+  useEffect(() => {
+    if (!about) return; // not known yet
+    set(about);
+    return () => set("");
+  }, [about]);
 }
