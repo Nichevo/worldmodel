@@ -2444,9 +2444,6 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .check-differs { color: #c2410c; font-weight: 600; }
 .check-unclear { color: var(--ink-2); }
 .region-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.region-tile { border: 1px solid var(--line, #e5e3dc); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
-.region-tile.on { outline: 2px solid var(--accent, #2563eb); }
-.region-tile h4 { margin: 0 0 2px; }
 @media (prefers-color-scheme: dark) { .check-agrees { color: #69db7c; } .check-differs { color: #ffa94d; } }
 
 /* Predictions: one card everywhere (components/calls), lanes for Coming up, Look back rows */
@@ -2901,6 +2898,10 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 .beside-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .beside-map { aspect-ratio: auto; height: 400px; margin: 8px 0 0; }
 .beside-wait { min-height: 380px; }
+.beside-scroll .group-row th { background: var(--grid); text-align: left; }
+/* A chart with its key figures at its right-hand side (farming regions) */
+.chart-keys { display: flex; gap: 10px; align-items: center; }
+.chart-keys > :first-child { flex: 1; min-width: 0; }
 /* Port pressure: the hits beside what usually happens (components/PortHits.tsx) */
 .hits { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 16px; }
 .hits > * { min-width: 0; }
