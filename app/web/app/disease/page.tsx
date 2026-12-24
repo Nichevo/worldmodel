@@ -8,6 +8,7 @@ import AskButton from "@/components/AskButton";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
+import Fold from "@/components/Fold";
 import Flag from "@/components/Flag";
 import Grid, { Guarded } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
@@ -16,10 +17,12 @@ import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import {
   type Causes, causesOption, FORECAST_MEASURES, type ForecastMap, type ForecastView, type Compare, compareOption, diseaseApi, type Notifiable, notifiableOption, sparkPoints, fmt, heatOption, KEY, KEY_NAMES, LEVEL_TONE, type Long, longOption, type Measure, type Measures,
-  type Now, type Outbreak, type Seasons, seasonOption, trendWord, weekLabel,
+  type Now, type OutbreakGroup, type Seasons, seasonOption, trendWord, weekLabel,
 } from "@/lib/disease";
 import { entityColors } from "@/lib/look";
+import { dayText, plainText } from "@/lib/format";
 import { logHistory } from "@/lib/history";
+import { useRows } from "@/lib/rows";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/tab";
 import { DISEASE_VIEWS, viewLabel } from "@/lib/views";
@@ -34,7 +37,7 @@ const INTRO: Record<Tab, string> = {
   compare: "New Zealand, Australia, the United Kingdom and the United States on one scale over the same years.",
   long: "Yearly cases reported to WHO, per million people, back as far as the records go. Pandemic years are shaded. Below, every notifiable disease in New Zealand since 2006.",
   causes: "What people die of: deaths per 100,000 people from each broad group of causes, age-standardised so countries with older people can be compared, from death certificates reported to the WHO Mortality Database.",
-  outbreaks: "WHO Disease Outbreak News: each report of an unusual outbreak, newest first.",
+  outbreaks: "Unusual outbreaks WHO has reported, the one reported last first. Press one for its latest news and every report.",
 };
 
 function DiseaseView() {
@@ -325,7 +328,7 @@ function ForecastCard({ f, country }: { f: ForecastView; country: string }) {
       <p className="caption">Built from {x.from_seasons.length} earlier seasons ({x.from_seasons[0]} to {x.from_seasons[x.from_seasons.length - 1]}), each scaled to the usual peak
         and the other hemisphere&apos;s signal, and slid and fitted to the weeks seen; the dashed line is their weighted middle, the shading the middle 80%.
         A new strain can make any season break the pattern.{" "}
-        <Link href={`/predictions?tab=record&e=${country}`}>Week-by-week scores over the last few years, against plain guesses</Link>.</p>
+        <Link href={`/predictions?tab=record&model=disease&e=${country}`}>Week-by-week scores over the last few years, against plain guesses</Link>.</p>
     </div>
   );
 }
@@ -498,37 +501,31 @@ function CausesTab({ country, onCountry }: { country: string; onCountry: (c: str
 }
 
 function OutbreaksTab() {
-  const [items, setItems] = useState<Outbreak[] | null>(null);
+  const [items, setItems] = useState<OutbreakGroup[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [keyOnly, setKeyOnly] = useState(false);
-  const [disease, setDisease] = useState("");
-  useEffect(() => {
-    let live = true;
-    diseaseApi.outbreaks(keyOnly ? KEY : undefined, 300).then((x) => live && setItems(x)).catch((e) => live && setErr(String(e.message || e)));
-    return () => { live = false; };
-  }, [keyOnly]);
+  const [find, setFind] = useState("");
+  useEffect(() => { diseaseApi.outbreakList().then(setItems).catch((e) => setErr(String(e.message || e))); }, []);
+  const shown = useMemo(() => (items ?? []).filter((o) => (!keyOnly || o.places.some((p) => KEY.includes(p.entity)))
+    && (!find || plainText(`${o.name} ${o.places.map((p) => p.name).join(" ")}`).includes(plainText(find)))), [items, keyOnly, find]);
+  const { rows, more } = useRows(shown, { step: 40, what: "outbreaks", again: `${keyOnly}|${find}` });
   if (err) return <p className="error">{err}</p>;
   if (!items) return <p className="muted">Loading…</p>;
-  const kinds = [...new Set(items.map((i) => i.disease))].sort();
-  const shown = items.filter((i) => !disease || i.disease === disease);
   return (
     <div className="card">
       <div className="chips-row small">
-        <label><input type="checkbox" checked={keyOnly} onChange={(e) => setKeyOnly(e.target.checked)} /> Only New Zealand, Australia, UK and US</label>
-        <label>Disease <select value={disease} onChange={(e) => setDisease(e.target.value)}>
-          <option value="">All</option>{kinds.map((k) => <option key={k} value={k}>{k.replace(/_/g, " ")}</option>)}
-        </select></label>
+        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a disease or a country" aria-label="Find a disease or a country" style={{ width: 260 }} />
+        <button className={`chip${keyOnly ? " on" : ""}`} aria-pressed={keyOnly} onClick={() => setKeyOnly(!keyOnly)}>Only New Zealand, Australia, the UK and the US</button>
       </div>
-      {shown.length ? (
-        <table className="small"><tbody>{shown.map((o, i) => (
-          <tr key={`${o.entity}-${o.day}-${i}`}>
-            <td style={{ whiteSpace: "nowrap" }}>{o.day}</td>
-            <td style={{ whiteSpace: "nowrap" }}><Link href={`/entity/${o.entity}#disease`}><Flag id={o.entity} />{o.name}</Link></td>
-            <td>{o.url ? <a href={o.url} target="_blank" rel="noreferrer">{o.title}</a> : o.title}</td>
-          </tr>
-        ))}</tbody></table>
-      ) : <p className="muted">No outbreak reports loaded yet.</p>}
-      <p className="caption">Outbreak reports are kept as events but carry no death counts, so they stay off country charts&apos; event bands and don&apos;t crowd them.</p>
+      {!shown.length ? <p className="muted">{items.length ? "No outbreak matches." : "No outbreak reports loaded yet."}</p> : rows.map((o) => (
+        <Fold key={o.key} head={<span><b>{o.name}</b> <span className="ink-2">{o.places.slice(0, 3).map((p) => <span key={p.entity}><Flag id={p.entity} />{p.name} </span>)}{o.places.length > 3 ? `and ${o.places.length - 3} more ` : ""}</span>
+          <span className="muted small">{dayText(o.last)}{o.reports.length > 1 ? `, ${o.reports.length} reports since ${dayText(o.first)}` : ""}</span></span>}>
+          {o.detail && <p style={{ marginTop: 0 }}>{o.detail}{o.detail.length >= 500 ? "…" : ""}</p>}
+          <p className="small">Countries: {o.places.map((p, i) => <span key={p.entity}>{i ? ", " : ""}<Link href={`/entity/${p.entity}#disease`}>{p.name}</Link></span>)}</p>
+          <p className="small">WHO&apos;s reports: {o.reports.map((r, i) => <span key={`${r.day}${r.url}`}>{i ? ", " : ""}{r.url ? <a href={r.url} target="_blank" rel="noreferrer" title={r.places.join(", ")}>{dayText(r.day)}</a> : dayText(r.day)}</span>)}</p>
+        </Fold>))}
+      {more}
+      <p className="caption">WHO Disease Outbreak News. Reports on the same disease in the same country within a year are one outbreak. They carry no death counts, so they stay off country charts.</p>
     </div>
   );
 }

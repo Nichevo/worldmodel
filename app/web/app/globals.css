@@ -726,6 +726,7 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 .fold-body { padding: 0 0 12px 15px; }
 .fold-body > p, .fold-body > ul { margin: 4px 0; }
 .fold-head .status, .fold-head .pill { flex: none; }
+.two-lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-when { min-width: 11.5em; }
 .guide-subject { flex: none; min-width: 16.5em; }

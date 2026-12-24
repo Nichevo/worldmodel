@@ -114,7 +114,7 @@ def _recession(q: Q, build: str, key: str) -> dict | None:
                 f"was known then: a Brier score of {row['brier']:.3f} against {row['base_brier']:.3f} for the usual rate alone"
                 f" ({'better' if (skill or 0) > 0 else 'no better'}, a skill of {_pct(skill)}). Before the {row.get('events', 0)} recessions "
                 f"that came it gave on average {_pct(row.get('mean_p_events'))}; before months with none, {_pct(row.get('mean_p_none'))}.")
-        return {"text": text, "value": skill, "n": row["n"], "unit": "skill", "href": "/predictions?tab=record"}
+        return {"text": text, "value": skill, "n": row["n"], "unit": "skill", "href": "/predictions?tab=record&model=recession"}
     return _cached(key, build, make)
 
 
@@ -130,7 +130,7 @@ def _nowcast(q: Q, build: str, key: str) -> dict | None:
         text = (f"Over {row['n']} quarters it was off by {row['mae']:.2f} points on average"
                 + (f", against {prev['mae']:.2f} for simply repeating last quarter's growth" if prev.get("mae") is not None else "")
                 + (f"; the official figure fell inside its range {_pct(row.get('cover'))} of the time." if row.get("cover") is not None else "."))
-        return {"text": text, "value": row["mae"], "n": row["n"], "unit": "points", "href": "/predictions?tab=record"}
+        return {"text": text, "value": row["mae"], "n": row["n"], "unit": "points", "href": "/predictions?tab=record&model=nowcast"}
     return _cached(key, build, make)
 
 
@@ -221,12 +221,12 @@ PLACES: list[tuple[str, str, str | None, str]] = [
     ("forecast.crisis.", "Forecasts > Trouble ahead (CrisisWatch)", "/outlook?tab=trouble", "War and unrest"),
     ("forecast.downturn.", "Forecasts > Trouble ahead (downturns)", "/outlook?tab=trouble", "Forecasting"),
     ("forecast.quake.", "Forecasts > Trouble ahead (quakes)", "/outlook?tab=trouble", "Nature and climate"),
-    ("forecast.aftershock.", "Forecasts > Track record (aftershocks)", "/predictions?tab=record", "Nature and climate"),
+    ("forecast.aftershock.", "Forecasts > Track record (aftershocks)", "/predictions?tab=record&model=aftershock", "Nature and climate"),
     ("forecast.disease.", "Disease > forecasts", "/disease", "Forecasting"),
     ("forecast.whatif.", "Forecasts > Population what-if", "/forecasts?tab=whatif", "People"),
     ("forecast.projections.", "Forecasts > Official forecasters", "/forecasts?tab=track", "Forecasting"),
     ("forecast.stat.", "Forecasts > Statistical forecast", "/forecasts?tab=stat", "Forecasting"),
-    ("forecast.price.", "Forecasts > Track record (prices)", "/predictions?tab=record", "Forecasting"),
+    ("forecast.price.", "Forecasts > Track record (prices)", "/predictions?tab=record&model=price", "Forecasting"),
     ("forecast.crowd.", "Forecasts > Questions by topic", "/crowd?tab=topics", "Forecasting"),
     ("forecast.", "Forecasts > Track record", "/predictions?tab=record", "Forecasting"),
     ("pressure.", "Wars > What comes before fighting ({})", "/wars?tab=pressures", "War and unrest"),

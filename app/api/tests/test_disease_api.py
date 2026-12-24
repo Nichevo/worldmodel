@@ -162,3 +162,16 @@ def test_hemisphere_signal_and_view(q):
                 "B": [(date.fromisocalendar(y, w, 1), v) for y in range(2015, 2026) for w, v in enumerate(season(3, 10), start=1)]}
     s = F.hemisphere_signal(everyone, False, date(2025, 12, 1))
     assert s["ratio"] == pytest.approx((12 * 2 / 12 + 1) / 2, rel=0.05) and len(s["countries"]) == 2
+
+
+def test_outbreak_reports_are_gathered():
+    def r(entity, disease_, day, url, name=None):
+        return {"entity": entity, "name": name or entity, "disease": disease_, "title": f"{disease_.title()} (WHO outbreak news)", "day": day, "url": url, "detail": f"on {day}"}
+    got = [r("COD", "ebola", "2018-05-10", "a"), r("COD", "ebola", "2026-08-01", "b"), r("KEN", "ebola", "2026-09-01", "c"),
+           r("COD", "ebola", "2026-10-01", "d", "DR Congo"), r("KEN", "ebola", "2026-10-01", "d", "Kenya"),  # one report on both ties the two together
+           r("CHE", "mers", "2026-09-02", "e")]
+    out = disease.outbreak_list(lambda sql, params: got)
+    assert [(o["name"], o["first"], o["last"], len(o["reports"])) for o in out] == [
+        ("Ebola", "2026-08-01", "2026-10-01", 3), ("Mers", "2026-09-02", "2026-09-02", 1), ("Ebola", "2018-05-10", "2018-05-10", 1)]
+    assert [p["name"] for p in out[0]["places"]] == ["DR Congo", "Kenya"] and out[0]["detail"] == "on 2026-10-01"
+    assert out[0]["reports"][0] == {"day": "2026-10-01", "url": "d", "places": ["DR Congo", "Kenya"]} and len({o["key"] for o in out}) == 3

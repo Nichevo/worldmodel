@@ -196,6 +196,22 @@ def test_worker_queues_asks_first_and_keeps_results(q, monkeypatch):
     assert again.ask("nowcast")["status"] == "ready"  # read back from disk, not worked out again
 
 
+def test_league_puts_each_kind_on_one_line(monkeypatch):
+    sc = S.Scores()
+    sc.configure(lambda *a: [], lambda: "b2", lambda: "v", lambda: {})
+    row = lambda n, skill, cover: {"h": 1, "group": "all", "n": n, "skill": skill, "cover": cover}  # noqa: E731
+    monkeypatch.setattr(sc, "_load", lambda b: setattr(sc, "done", {
+        "disease": {"result": {"flu": {"label": "Flu", "pooled": [row(300, 0.2, 0.8), row(5, 0.9, 0.1)]}, "rsv": {"label": "RSV", "pooled": [row(100, -0.2, 0.4)]}}},
+        "stat:inflation": {"result": {"label": "Inflation", "pooled": [row(10, 0.3, 0.7)]}},
+        "policy": {"result": {"cut": {"label": "Cuts", "pooled": [{"h": 3, "group": "all", "n": 50, "skill": None, "events": 5}]}, "calibration": {"use": False}}},
+        "crop": {"result": None}, "live": {"result": {"families": {}}}}))
+    by = {r["family"]: r for r in sc.league()}
+    assert by["disease"] | {"measures": 2, "better": 1, "worse": 1, "n": 400, "skill": 0.1, "cover": 0.7, "state": "ready"} == by["disease"]
+    assert by["policy"]["measures"] == 1 and by["policy"]["skill"] is None and by["policy"]["odds"]
+    assert by["crop"]["state"] == "none" and by["price"]["state"] == "working" and "live" not in by
+    assert [r["family"] for r in sc.league()][:2] == ["stat", "disease"]
+
+
 def test_flu_blend_with_the_latest_week_is_learned_and_scored_fairly():
     end = date(2026, 11, 2)
     every = {e: flu(27 if i % 2 else 3, i, end) for i, e in enumerate(["NZL", "GBR", "AUS", "USA", "CHL", "FRA"])}

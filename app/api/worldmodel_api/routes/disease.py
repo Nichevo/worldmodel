@@ -105,6 +105,12 @@ def disease_outbreaks(entities: str | None = None, limit: int = 60):
     return disease.outbreaks(rows, split(entities) or None, max(1, min(limit, 500)))
 
 
+@api.get("/disease/outbreak-list")
+def disease_outbreak_list():
+    """WHO Disease Outbreak News gathered into outbreaks (the same disease in the same country within a year), newest first."""
+    return disease.outbreak_list(rows)
+
+
 @api.get("/hazards/{entity_id}")
 def hazards_country(entity_id: str):
     """A country card's line on fires, heatwaves and reefs: only what the map layers already read (no waiting)."""

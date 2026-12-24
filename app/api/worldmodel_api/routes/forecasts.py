@@ -440,6 +440,13 @@ def forecast_signals():
     return signals.summary()
 
 
+@api.get("/forecast-scores/league")
+def forecast_scores_league():
+    """Every kind of forecast on one line, best first: checks, skill against the better plain guess, how often what came
+    fell inside the 80% range, and how many of its measures beat that guess."""
+    return {"rows": _scores().SCORES.league()}
+
+
 @api.get("/forecast-scores/state")
 def forecast_scores_state():
     """Which parts of the scores are ready for this build, which is being worked out and which wait."""

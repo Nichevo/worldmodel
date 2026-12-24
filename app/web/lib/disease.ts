@@ -37,6 +37,9 @@ export type Long = {
 };
 export type Outbreak = { entity: string; name: string; disease: string; title: string; day: string; place: string; url: string | null; detail: string | null };
 
+export type OutbreakGroup = { key: string; disease: string; name: string; places: { entity: string; name: string }[]; first: string; last: string; detail: string | null;
+  reports: { day: string; url: string | null; places: string[] }[] };
+
 export type Notifiable = { year: number | null; diseases: { key: string; name: string; cases: [number, number][]; rate: [number, number][];
   year: number; latest: number; latest_rate: number | null; usual: number | null; ratio: number | null }[] };
 export type Causes = { causes: { id: string; name: string }[]; source: string;
@@ -73,6 +76,7 @@ export const diseaseApi = {
   compare: (measure: string, entities: string[], years: number) => get<Compare>("/disease/compare", { measure, entities: entities.join(","), years }),
   card: (entity: string) => get<Card>(`/disease/card/${encodeURIComponent(entity)}`),
   long: (indicator: string, entities: string[]) => get<Long>("/disease/long", { indicator, entities: entities.join(",") }),
+  outbreakList: () => get<OutbreakGroup[]>("/disease/outbreak-list"),
   outbreaks: (entities?: string[], limit = 60) => get<Outbreak[]>("/disease/outbreaks", { entities: entities?.join(","), limit }),
 };
 

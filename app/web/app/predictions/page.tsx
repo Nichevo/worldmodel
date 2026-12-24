@@ -93,7 +93,7 @@ function RecordTab({ who: first }: { who: "app" | "people" | "calibration" }) {
           <button className={who === "people" ? "on" : ""} aria-pressed={who === "people"} onClick={() => setWho("people")}>Forecasters</button>
           <button className={who === "calibration" ? "on" : ""} aria-pressed={who === "calibration"} onClick={() => setWho("calibration")}>When it said X%</button>
         </div>
-        {who === "app" && <CountryChoice value={entity} onChange={setEntity} />}
+        {who === "app" && params.get("model") && <CountryChoice value={entity} onChange={setEntity} />}
       </div>
       {who === "app" ? <><ForecastScores entity={entity} name={name} /><ScoreHelp /></>
         : who === "calibration" ? <Calibration />

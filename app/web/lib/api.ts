@@ -2239,6 +2239,8 @@ export type SignalsSummary = {
     rising?: { entity: string; now: number; usual: number | null; ratio: number | null }[] }[];
 };
 
+export type LeagueRow = { family: string; odds: boolean; measures: number; better: number; worse: number; judged: number; n: number; h: number | null; unit: string | null;
+  skill: number | null; cover: number | null; state: "ready" | "working" | "failed" | "none" };
 export type ScoresPart = {
   status: "ready" | "working" | "failed"; error?: string; working_on?: string | null; queued?: number;
   part?: string; seconds?: number; computed_at?: string;
@@ -2720,6 +2722,7 @@ export const api = {
     get<Forecast>("/forecast", { indicator, entity, horizon, official: official ? "true" : "false" }),
   forecastScores: (part: string) => get<ScoresPart>("/forecast-scores", { part }),
   forecastScoresState: () => get<ScoresState>("/forecast-scores/state"),
+  forecastLeague: () => get<{ rows: LeagueRow[] }>("/forecast-scores/league"),
   forecastSignals: () => get<SignalsSummary>("/forecast-scores/signals"),
   topics: () => get<Topic[]>("/topics"),
   topic: (id: string) => get<Topic>(`/topics/${id}`),
