@@ -102,7 +102,7 @@ pages:
   - {href: /events, name: Events, areas: [politics, conflict, hazards, laws]}
   - {href: /stress, name: Stress now, areas: [conflict, internet, politics]}
   - {href: /crisiswatch, name: CrisisWatch, areas: [conflict, politics]}
-  - {href: /wars, name: War trackers, areas: [conflict, military], indicators: [fighting_deaths]}
+  - {href: /wars, name: Wars, areas: [conflict, military], indicators: [fighting_deaths]}
   - {href: /live, name: Ships and planes, areas: [transport, infrastructure, trade]}
   - {href: /sanctions, name: Sanctions now, areas: [trade, politics, laws]}
   - {href: /, name: Map, areas: [geography, hazards, infrastructure, energy, transport]}
@@ -116,29 +116,29 @@ pages:
   - {href: /religion, name: Religion, areas: [culture, values, society]}
   - {href: /languages, name: Languages, areas: [culture, society]}
   - {href: /disease, name: Disease, areas: [health]}
-  - {href: /crises, name: Financial crises, areas: [finance, debt, economy], indicators: [crisis_banking, crisis_default_external]}
+  - {href: /crises, name: "Shocks and crises: Financial crises", areas: [finance, debt, economy], indicators: [crisis_banking, crisis_default_external]}
   - {href: /long, name: Long history, areas: [population, economy, debt, world]}
   - {href: /inventions, name: Inventions, areas: [technology, science, health, energy, agriculture]}
-  - {href: /episodes, name: Episodes, areas: [economy, finance, prices, energy, debt]}
+  - {href: /episodes, name: "Shocks and crises: Episodes", areas: [economy, finance, prices, energy, debt]}
   - {href: /indicators, name: Indicators, areas: [other]}
   - {href: /sectors, name: Sectors, areas: [trade, resources, prices, energy, agriculture]}
-  - {href: /storage, name: Storage, areas: [energy]}
+  - {href: /storage, name: Oil and gas stocks, areas: [energy]}
   - {href: /climate, name: Climate, areas: [climate, polar, hazards, nature]}
   - {href: /pollution, name: Pollution, areas: [pollution, environment]}
   - {href: /transport, name: Transport, areas: [transport, infrastructure]}
   - {href: /tourism, name: Tourism, areas: [culture, transport, economy]}
   - {href: /land, name: Land, areas: [land, agriculture, environment]}
-  - {href: /spotting, name: Spotting, areas: [land, environment, climate]}
+  - {href: /spotting, name: Satellite, areas: [land, environment, climate]}
   - {href: /cities, name: Cities, areas: [cities, population, living, pollution]}
   - {href: /laws, name: Laws, areas: [laws, justice, gender]}
   - {href: /zones, name: Beyond borders, areas: [geography, polar, nature]}
   - {href: /space, name: Solar system, areas: [space]}
   - {href: /military, name: Military strength, areas: [military]}
   - {href: /relationships, name: Relationships, areas: [economy, trade, energy, health, population]}
-  - {href: /outlook, name: Outlook, areas: [economy, finance, prices], indicators: [gdp_growth_q, oecd_cli]}
-  - {href: /predictions, name: Predictions, areas: [economy, conflict, health, prices]}
-  - {href: /crowd, name: Crowd forecasts, areas: [politics, economy, conflict]}
-  - {href: /forecasts, name: Forecasts, areas: [population, economy], indicators: [tfr, life_expectancy, pop_total]}
+  - {href: /outlook, name: "Forecasts: Outlook", areas: [economy, finance, prices], indicators: [gdp_growth_q, oecd_cli]}
+  - {href: /predictions, name: "Forecasts: What's coming", areas: [economy, conflict, health, prices]}
+  - {href: /crowd, name: "Forecasts: The crowd", areas: [politics, economy, conflict]}
+  - {href: /forecasts, name: "Forecasts: Make a forecast", areas: [population, economy], indicators: [tfr, life_expectancy, pop_total]}
   - {href: /alike, name: Countries like this one, areas: [economy, population, development]}
   - {href: /query, name: Query, areas: [energy, economy, population, infrastructure]}
   - {href: /guide, name: Source guide, areas: [other]}

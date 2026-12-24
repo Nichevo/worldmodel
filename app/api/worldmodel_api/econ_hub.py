@@ -38,14 +38,14 @@ KEY = ["NZL", "AUS", "USA", "GBR", "eu", "euro-area", "JPN", "CHN", "CAN"]
 # Related pages for each group of the country page ({e} = the country's id). Links only: those pages
 # stay where they are.
 LINKS: dict[str, list[tuple[str, str]]] = {
-    "GDP": [("Outlook: nowcasts and recession odds", "/outlook?entity={e}"), ("Forecasts", "/forecasts?entities={e}")],
-    "Output by industry": [("Sectors", "/sectors?country={e}")],
+    "GDP": [("Recession odds", "/outlook?tab=recession&country={e}"), ("Statistical forecast", "/forecasts?tab=stat&e={e}&ind=gdp_growth")],
+    "Output by industry": [("Sectors", "/sectors?tab=country&country={e}")],
     "Labour": [("Country page: people", "/entity/{e}#people")],
     "Prices": [("Commodity prices", "/sectors?tab=prices")],
-    "Money and credit": [("Debt cycles", "/entity/{e}#debt-cycles"), ("Financial crises", "/crises?entity={e}")],
-    "Trade": [("Trade and partners", "/entity/{e}#trade"), ("Commodity links", "/entity/{e}#commodity-links")],
+    "Money and credit": [("Debt cycles", "/entity/{e}#debtcycle"), ("Financial crises", "/crises")],
+    "Trade": [("Flows in and out", "/entity/{e}#flows"), ("Commodity links", "/entity/{e}#commodity-links")],
     "Currency": [("Currencies", "/currencies"), ("Currency card", "/entity/{e}#currency")],
-    "Government": [("Episodes", "/episodes"), ("Long history: debt cycles", "/long?tab=cycles")],
+    "Government": [("Episodes", "/episodes"), ("Long history: debt cycles", "/long?tab=bigcycles")],
     "Housing": [("Regions inside the country", "/regions?country={e}")],
     "Markets": [("Markets", "/sectors?tab=markets")],
 }

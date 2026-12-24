@@ -5,7 +5,7 @@ Three kinds of timing land in one book, a day at a time:
 - "api": every call to the API, timed by `Stopwatch` (an ASGI middleware in main.py) under its route
   (/api/v1/entities/{entity_id}, so NZL and AUS count as one), with the size of the answer, the
   warehouse queries it ran (core.rows tells `note_query`), their time, and how often the same query
-  came again in one call: the thing that made Predictions > Coming up take 146 s (286 reads of the
+  came again in one call: the thing that made Forecasts > Coming up take 146 s (286 reads of the
   port table).
 - "page" and "layer": sent by the web app (lib/speed.ts) through POST /speed/report: time from
   opening a page (or tab) to the last of its data arriving, and from ticking a map layer to it drawn.

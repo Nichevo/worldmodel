@@ -68,6 +68,7 @@ SETTINGS: dict[str, object] = {
     "money_unit": "usd",             # money figures in usd (as stored), nzd (each year's NZ$ per US$) or ppp (fair-price dollars)
     "money_per_person": False,       # money totals (GDP, trade, debt...) divided by population
     "favourites": [],                # pages you starred: [{"name", "href"}] in your order, at most 60 (Mine menu)
+    "nav_favourites": True,          # favourites on the menu bar too, beside Map and Briefing, as many as fit
     "colour_safe": False,            # chart colours and red-to-green scales that work for red-green colour blindness
     "text_size": "normal",           # every page's text: normal, large or larger
     "page_width": "wide",            # how wide pages may spread: narrow (1,280 px as before), wide (up to 1,800 px) or whole (the whole window)
@@ -96,12 +97,12 @@ SETTINGS: dict[str, object] = {
     "forecast_horizon": 10,          # years the Forecast button on charts looks ahead
     "forecast_ranges": "80+95",      # ranges drawn around a forecast: "80+95", "80" or "none"
     "forecast_official": True,       # with Forecast on, also draw each forecaster's own projections (IMF, OECD, World Bank)
-    "forecast_scores_keep": True,    # after each refresh, save the app's forecasts of the moment and score them as figures come in (Predictions > Track record)
-    "calls_hide_weak": True,         # Predictions > Coming up and the Briefing leave out calls graded no better than a simple guess
+    "forecast_scores_keep": True,    # after each refresh, save the app's forecasts of the moment and score them as figures come in (Forecasts > Track record)
+    "calls_hide_weak": True,         # Forecasts > Coming up and the Briefing leave out calls graded no better than a simple guess
     "event_forecasts_live": True,    # once a day while the app runs, read NASA's fires and USGS's quakes for the fire and aftershock forecasts (off: those two stop)
     "warning_signals_save": True,    # while the app runs, save GPS jamming, military planes, internet outages (IODA) and news counts per country and day, for early-warning forecasts later
     "calls_briefing": True,          # the Briefing shows what the app expects this month and what came due this week
-    "forecast_backtest_years": 3,    # Forecasts > Scores: years of weekly flu and RSV forecasts made again from the past and scored
+    "forecast_backtest_years": 3,    # Forecasts > Track record: years of weekly flu and RSV forecasts made again from the past and scored
     "forecast_yearly_max": 200,      # yearly figures whose forecasts are kept and scored for every country: the headline 8, then those covering the most countries
     "forecast_backtest_wide": True,  # after the main back-tests, back-test those other yearly figures too in the background (a minute or so each)
     "forecast_guards": True,         # check each forecast before it is kept (units slips, stale figures, chances out of 0-100%) and hold back any that fail

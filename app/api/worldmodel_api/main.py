@@ -121,7 +121,7 @@ def _start_background() -> wiki.Background:
         forecast_skill.start(userdata.settings)
     except Exception:  # noqa: BLE001 - shown on the Forecast accuracy page
         pass
-    try:  # forecast scores: back-tests and the running record, worked out after each new build (Forecasts > Scores)
+    try:  # forecast scores: back-tests and the running record, worked out after each new build (Forecasts > Track record)
         from worldmodel_api import forecast_scores, userdata
         from worldmodel_api.routes.forecasts import _wh_version
 

@@ -62,7 +62,7 @@
   needs_key: true
   signup: https://agsi.gie.eu/
   how: Register on the site; the key is on your account page.
-  unlocks: European gas storage and LNG stocks day by day, on the Storage page's clock charts.
+  unlocks: European gas storage and LNG stocks day by day, for the clock charts on Oil and gas stocks.
   limits: Free; about 60 requests a minute. The first refresh reads every year since 2011 (about 10 minutes); later ones only the current year.
   status: active
 
@@ -72,7 +72,7 @@
   needs_key: true
   signup: https://www.eia.gov/opendata/register.php
   how: Fill in the form; the key arrives by email.
-  unlocks: US gas storage, crude oil, Strategic Petroleum Reserve and fuel stocks week by week, on the Storage page.
+  unlocks: US gas storage, crude oil, Strategic Petroleum Reserve and fuel stocks week by week, on Oil and gas stocks.
   limits: Free key; about 5,000 rows per request. Six series, read every three days.
   status: active
 
@@ -267,7 +267,7 @@
   needs_key: true
   signup: https://globalfishingwatch.org/our-apis/tokens
   how: Make a free Global Fishing Watch account, open API access tokens, and request a token for non-commercial use.
-  unlocks: "Owner and builder in a ship's details (Ships and planes page): registered owners, flag history, registry details and authorisations, mostly for fishing boats and the carriers that serve them. The same key gives the Radar ship spots map layer and Spotting > Dark ships: ships seen by radar satellites with no AIS signal."
+  unlocks: "Owner and builder in a ship's details (Ships and planes page): registered owners, flag history, registry details and authorisations, mostly for fishing boats and the carriers that serve them. The same key gives the Radar ship spots map layer and Satellite > Dark ships: ships seen by radar satellites with no AIS signal."
   limits: Free for non-commercial use. Asked once per ship when its details are opened, and kept for 30 days. Radar spots are asked for once per map area every 6 hours, one report at a time.
   status: active
 
@@ -407,8 +407,8 @@
   signup: https://www.metaculus.com/accounts/settings/
   how: Sign in to Metaculus (free), open your account settings, and copy the API token. For a bot account, its own
     token can go in METACULUS_BOT_TOKEN as well (optional).
-  unlocks: Metaculus questions, the community forecast over time and comments on the Crowd page, and your own Metaculus
-    forecasts scored on the Predictions page.
+  unlocks: Metaculus questions, the community forecast over time and comments, and your own Metaculus forecasts scored,
+    all in Forecasts.
   limits: Read one request at a time, a second apart; about 50 to 150 requests a refresh.
   status: active
 
@@ -460,7 +460,7 @@
   signup: https://data.linz.govt.nz/my/api/
   how: Sign up at data.linz.govt.nz (free), then My account > API keys > Generate API key, with "Query layer data"
     ticked. This is not the same key as LINZ Basemaps.
-  unlocks: Spotting > Buildings and land, the New Zealand table of buildings per district from LINZ's NZ Building Outlines.
+  unlocks: Satellite > New buildings and bare ground, the New Zealand table of buildings per district from LINZ's NZ Building Outlines.
   limits: Free; CC BY 4.0. About 140 small counting requests a second apart when you press Count now; nothing is downloaded.
   status: active
 
@@ -485,7 +485,7 @@
   how: Follow LINZ's "How to use LINZ Basemaps APIs" page to get a free API key (a minute or two), then paste it
     here. If the pictures stop later, the key may have run out; get a new one the same way.
   unlocks: The "Satellite (sharp)" background in New Zealand (down to 7.5 cm in cities), every LINZ survey back to the
-    1930s on the Spotting page's Then and now tab, and the New Zealand aerial photo scans.
+    1930s in Satellite > Then and now, and the New Zealand aerial photo scans.
   limits: Free; CC BY 4.0 pictures. Read only while you look, scan or save an area.
   status: active
 

@@ -141,7 +141,7 @@ def blend(last: float, m: float, cal: dict) -> tuple[float, float, float]:
 
 
 def calib_for(measure: str) -> dict:
-    """The blend and ranges learned for a measure (Forecasts > Scores), else the defaults."""
+    """The blend and ranges learned for a measure (Forecasts > Track record), else the defaults."""
     try:
         got = json.loads((local.home() / "forecasts" / CALIB_FILE).read_text(encoding="utf-8")).get(measure)
         return {int(h): v for h, v in got.items()} if got else DEFAULT_CALIB

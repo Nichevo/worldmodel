@@ -326,7 +326,7 @@ def actuals(q: Q, measure: str) -> dict:
 
 
 def overview(q: Q, months: int = 36, today: date | None = None) -> dict:
-    """For Outlook > NZ nowcasts: each measure's last months, the nowcasts, and how the method did in its back-test."""
+    """For Forecasts > NZ visitors and trade: each measure's last months, the nowcasts, and how the method did in its back-test."""
     from worldmodel_api import forecast_scores as FS
 
     today = today or date.today()
