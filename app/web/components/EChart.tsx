@@ -21,6 +21,16 @@ type Props = {
   update?: "replace" | "merge";
 };
 
+// Axis names and the page number of a long legend in the theme's own ink; the library's greys are lost on a dark page.
+function inTheme(o: echarts.EChartsOption): echarts.EChartsOption {
+  const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink-2").trim() || "#52514e";
+  type Axis = { nameTextStyle?: object }; type Legend = { pageTextStyle?: object };
+  const each = <T extends object>(x: T | T[] | undefined, fn: (y: T) => T) => (Array.isArray(x) ? x.map(fn) : x && fn(x));
+  const axis = (a: Axis) => ({ ...a, nameTextStyle: { color: ink, ...a.nameTextStyle } });
+  return { ...o, ...(o.xAxis ? { xAxis: each(o.xAxis as Axis, axis) } : {}), ...(o.yAxis ? { yAxis: each(o.yAxis as Axis, axis) } : {}),
+    ...(o.legend ? { legend: each(o.legend as Legend, (l) => ({ ...l, pageTextStyle: { color: ink, ...l.pageTextStyle } })) } : {}) } as echarts.EChartsOption;
+}
+
 // Names of the lines go above the chart unless it says otherwise (the library's own place for them is the bottom, on top of the
 // axis), and in one row with arrows when they need more rows than the chart leaves free above its lines.
 function legendOnTop(o: echarts.EChartsOption, width: number): echarts.EChartsOption {
@@ -56,7 +66,7 @@ export default function EChart({ option, height = 300, label, onReady, update = 
   }, []);
 
   useEffect(() => {
-    const draw = () => chart.current?.setOption(legendOnTop(option(), el.current?.clientWidth || 600), update === "merge" ? { replaceMerge: ["series"] } : { notMerge: true });
+    const draw = () => chart.current?.setOption(inTheme(legendOnTop(option(), el.current?.clientWidth || 600)), update === "merge" ? { replaceMerge: ["series"] } : { notMerge: true });
     draw();
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     mq.addEventListener("change", draw);

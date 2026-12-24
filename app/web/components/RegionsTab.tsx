@@ -26,6 +26,7 @@ import {
   type AheadPoint, type GuessCheck, type LayeredYear, type RegionPace, type RegionPct, type RegionSeason, type RegionSignal, type RegionSummary, runRegions, type UsdaForecast, type WeatherAhead,
   setWatchRule, watchRules, type WatchRule,
 } from "@/lib/watches";
+import { textIn } from "@/lib/look";
 
 type Detail = Awaited<ReturnType<typeof regionDetail>>;
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
@@ -358,12 +359,12 @@ function OverTheYear({ sm, onOpen, ahead = true }: { sm: RegionSummary; onOpen: 
               <td><Link href={`/sectors/${cr.crop}`}>{cr.name}</Link></td><td className="num">{cr.n}</td>{cell(cr.browner, VERDICT_COLOUR.browner)}{cell(cr.greener, VERDICT_COLOUR.greener)}
               <td className="num hide-narrow">{cr.usual || "–"}</td>
               {hasUsda && <td className="num" title={cr.usda ? `${cr.usda.commodity}, ${cr.usda.year}/${String(cr.usda.year + 1).slice(2)}: ${cr.usda.production?.toLocaleString()} ${cr.usda.unit}; ${cr.usda.vs_5yr_pct ?? "–"}% on the 5-year average` : undefined}
-                style={{ color: (cr.usda?.vs_last_pct ?? 0) <= -3 ? VERDICT_COLOUR.browner : (cr.usda?.vs_last_pct ?? 0) >= 3 ? VERDICT_COLOUR.greener : undefined }}>
+                style={{ color: (cr.usda?.vs_last_pct ?? 0) <= -3 ? textIn(VERDICT_COLOUR.browner) : (cr.usda?.vs_last_pct ?? 0) >= 3 ? textIn(VERDICT_COLOUR.greener) : undefined }}>
                 {cr.usda?.vs_last_pct != null ? `${cr.usda.vs_last_pct > 0 ? "+" : ""}${cr.usda.vs_last_pct}% on last year` : "–"}</td>}
               {ahead && <td title={cr.outlook?.note}>{cr.outlook ? <span style={{ color: LEAN[cr.outlook.lean][1], fontWeight: cr.outlook.lean === "above" || cr.outlook.lean === "below" ? 600 : undefined }}>
                 {LEAN[cr.outlook.lean][0]}</span> : "–"}</td>}
               <td className="hide-narrow">{cr.regions.filter((r) => r.verdict === "browner" || r.verdict === "greener").map((r, i) => <span key={r.id}>{i ? ", " : ""}
-                <button className="link" style={{ color: VERDICT_COLOUR[r.verdict ?? ""] }} onClick={() => onOpen(r.id)}>{r.name}</button></span>)}</td></tr>))}</tbody>
+                <button className="link" style={{ color: textIn(VERDICT_COLOUR[r.verdict ?? ""]) }} onClick={() => onOpen(r.id)}>{r.name}</button></span>)}</td></tr>))}</tbody>
         </table></div>
         {withOutlook.length > 0 && <Fold head="Against long-term price forecasts">
           {withOutlook.map((cr) => <p key={cr.crop} className="small" style={{ margin: "3px 0" }}>
@@ -440,12 +441,12 @@ function aheadSeries(ahead: AheadPoint[], line: { day: string; ndvi: number | nu
 function KeyPct({ p, ahead = true }: { p?: RegionPct; ahead?: boolean }) {
   const sign = (v: number) => `${v > 0 ? "+" : ""}${v}%`;
   const rows: [string, string, string, string][] = [];
-  if (p?.vs_usual != null) rows.push([sign(p.vs_usual), "greenness vs usual", p.vs_usual <= -10 ? VERDICT_COLOUR.browner : p.vs_usual >= 10 ? VERDICT_COLOUR.greener : "#343a40",
+  if (p?.vs_usual != null) rows.push([sign(p.vs_usual), "greenness vs usual", p.vs_usual <= -10 ? textIn(VERDICT_COLOUR.browner) : p.vs_usual >= 10 ? textIn(VERDICT_COLOUR.greener) : "#343a40",
     "The typical sample field's greenness over the last 45 days against its own usual for those dates"]);
-  if (p?.below != null) rows.push([`${p.below}%`, "fields well below", p.below >= 50 ? VERDICT_COLOUR.browner : "#343a40", "Share of sample fields 0.15 or more below their usual greenness"]);
-  if (p?.above != null) rows.push([`${p.above}%`, "fields well above", p.above >= 50 ? VERDICT_COLOUR.greener : "#343a40", "Share of sample fields 0.15 or more above their usual greenness"]);
-  if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? VERDICT_COLOUR.browner : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against the 1991-2020 normal"]);
-  if (ahead && p?.rain_next != null) rows.push([`${p.rain_next}%`, "rain, next 16 days", p.rain_next < 60 ? VERDICT_COLOUR.browner : p.rain_next > 140 ? "#1c7ed6" : "#343a40",
+  if (p?.below != null) rows.push([`${p.below}%`, "fields well below", p.below >= 50 ? textIn(VERDICT_COLOUR.browner) : "#343a40", "Share of sample fields 0.15 or more below their usual greenness"]);
+  if (p?.above != null) rows.push([`${p.above}%`, "fields well above", p.above >= 50 ? textIn(VERDICT_COLOUR.greener) : "#343a40", "Share of sample fields 0.15 or more above their usual greenness"]);
+  if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? textIn(VERDICT_COLOUR.browner) : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against the 1991-2020 normal"]);
+  if (ahead && p?.rain_next != null) rows.push([`${p.rain_next}%`, "rain, next 16 days", p.rain_next < 60 ? textIn(VERDICT_COLOUR.browner) : p.rain_next > 140 ? "#1c7ed6" : "#343a40",
     "Forecast rain for the next 16 days (Open-Meteo) against the 1991-2020 normal for those days"]);
   if (!rows.length) return null;
   return (
@@ -459,7 +460,7 @@ function KeyPct({ p, ahead = true }: { p?: RegionPct; ahead?: boolean }) {
 const HEMI: Record<RegionSeason["hemisphere"], string> = { north: "Northern half", south: "Southern half", tropics: "Tropics" };
 function SeasonLine({ s }: { s?: RegionSeason }) {
   if (!s) return null;
-  return <p className="small" style={{ margin: "0 0 2px", color: "#5c5f66" }} title="Seasons are the other way round south of the equator: December is summer in NZ and winter in the US.">
+  return <p className="small" style={{ margin: "0 0 2px", color: "var(--ink-2)" }} title="Seasons are the other way round south of the equator: December is summer in NZ and winter in the US.">
     <span style={{ border: "1px solid #ced4da", borderRadius: 6, padding: "0 5px", fontSize: 11.5, marginRight: 4 }}>{HEMI[s.hemisphere]}</span>
     {s.now} now{s.greenest ? <>, usually greenest {s.greenest}</> : null}</p>;
 }
@@ -549,7 +550,7 @@ function RegionForecasts({ w, usda, name, country }: { w?: WeatherAhead | null; 
         {w.months.length > 0 && <div className="scroll"><table className="summary-table small">
           <thead><tr><th>Month</th><th className="num">Rain</th><th className="num">Usual</th><th className="num">% of usual</th><th className="num">Temperature against normal</th></tr></thead>
           <tbody>{w.months.map((m) => <tr key={m.month}><td>{monthName(m.month)}</td><td className="num">{m.rain_mm ?? "–"} mm</td><td className="num">{m.usual_mm ?? "–"} mm</td>
-            <td className="num" style={{ color: m.rain_pct != null && m.rain_pct < 80 ? VERDICT_COLOUR.browner : m.rain_pct != null && m.rain_pct > 125 ? "#1c7ed6" : undefined }}>{m.rain_pct != null ? `${m.rain_pct}%` : "–"}</td>
+            <td className="num" style={{ color: m.rain_pct != null && m.rain_pct < 80 ? textIn(VERDICT_COLOUR.browner) : m.rain_pct != null && m.rain_pct > 125 ? "#1c7ed6" : undefined }}>{m.rain_pct != null ? `${m.rain_pct}%` : "–"}</td>
             <td className="num">{sign(m.temp_diff, " °C")}</td></tr>)}</tbody></table></div>}
         <p className="caption">Next 16 days: Open-Meteo&apos;s forecast. Months: ECMWF&apos;s seasonal forecast (SEAS5, average of its runs) through Open-Meteo, against
           {w.months.some((m) => m.own_normal) ? " the model's own normal for the month" : " the 1991-2020 normal at this point"}. Seasonal forecasts are a lean, not a promise: they are right
@@ -562,7 +563,7 @@ function RegionForecasts({ w, usda, name, country }: { w?: WeatherAhead | null; 
           <tbody>{usda.map((u) => <tr key={u.commodity} title={u.history.map((h) => `${h.year}: ${fmt(h.production)}`).join(" · ")}>
             <td>{u.commodity}</td><td>{u.where === "EU" ? "European Union" : u.where === country ? "Whole country" : u.where}</td><td className="num">{u.year}/{String(u.year + 1).slice(2)}</td>
             <td className="num">{fmt(u.production)} <span className="muted">{u.unit}</span></td>
-            <td className="num" style={{ color: (u.vs_last_pct ?? 0) <= -5 ? VERDICT_COLOUR.browner : (u.vs_last_pct ?? 0) >= 5 ? VERDICT_COLOUR.greener : undefined }}>{sign(u.vs_last_pct)}</td>
+            <td className="num" style={{ color: (u.vs_last_pct ?? 0) <= -5 ? textIn(VERDICT_COLOUR.browner) : (u.vs_last_pct ?? 0) >= 5 ? textIn(VERDICT_COLOUR.greener) : undefined }}>{sign(u.vs_last_pct)}</td>
             <td className="num">{sign(u.vs_5yr_pct)}</td>
             <td className="num">{u.yield != null ? <>{fmt(u.yield)} <span className="muted">{u.yield_unit}</span>{u.yield_vs_last_pct != null ? ` (${sign(u.yield_vs_last_pct)})` : ""}</> : "–"}</td></tr>)}</tbody>
         </table></div>
@@ -681,8 +682,8 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
   const line = (r: RegionSignal) => (
     <tr key={r.id} className={r.id === open ? "on" : ""} onClick={() => setPicked(r.id)}>
       <td><button className="link" aria-pressed={r.id === open}>{r.name}</button>{r.country_name && r.country_name !== r.group ? <span className="muted"> {r.country_name}</span> : null}</td>
-      <td className="num" style={{ color: VERDICT_COLOUR[r.verdict ?? ""] }}>{r.pct?.vs_usual != null ? `${r.pct.vs_usual > 0 ? "+" : ""}${r.pct.vs_usual}%` : "–"}</td>
-      <td style={{ color: VERDICT_COLOUR[r.verdict ?? ""] ?? "var(--muted)" }}>{LOOKS.find(([k]) => k === lookOf(r))?.[1]}</td>
+      <td className="num" style={{ color: textIn(VERDICT_COLOUR[r.verdict ?? ""]) }}>{r.pct?.vs_usual != null ? `${r.pct.vs_usual > 0 ? "+" : ""}${r.pct.vs_usual}%` : "–"}</td>
+      <td style={{ color: textIn(VERDICT_COLOUR[r.verdict ?? ""]) ?? "var(--muted)" }}>{LOOKS.find(([k]) => k === lookOf(r))?.[1]}</td>
     </tr>);
   const shown = here ?? now;
   return (
@@ -734,7 +735,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
         <RegionsMap regions={regions} fit={filtered} open={open} onOpen={setPicked} />
         {shown && <div className="card" id="region-detail">
           <h3>{shown.name}{shown.country_name && shown.country_name !== shown.name ? <span className="muted small"> {shown.country_name}</span> : null}</h3>
-          <p style={{ margin: "2px 0" }}><b style={{ color: VERDICT_COLOUR[shown.verdict ?? ""] }}>{shown.label ?? "Still being read"}</b>
+          <p style={{ margin: "2px 0" }}><b style={{ color: textIn(VERDICT_COLOUR[shown.verdict ?? ""]) }}>{shown.label ?? "Still being read"}</b>
             {shown.confidence && <> <span className={`chip-conf ${confClass(shown.confidence)}`}>{CONF_LABEL[shown.confidence]}</span></>}
             {shown.check_words ? <> <span className={`small ${CHECK_CLASS[shown.check ?? ""] ?? ""}`}>{shown.check_words}</span></> : null}</p>
           {shown.grows && <p className="small muted" style={{ margin: "0 0 2px" }}>Mostly {shown.grows.charAt(0).toLowerCase() + shown.grows.slice(1)}.{shown.irrigated ? " Most fields are watered, so greenness here says more about water supply than rain." : ""}{shown.tree_crop ? " Mostly tree crops, which stay green through the harvest: greenness here is a weak sign of how the crop is doing." : ""}</p>}

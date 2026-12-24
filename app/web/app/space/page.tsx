@@ -212,7 +212,7 @@ function SpacePage() {
         <label className="small">Tilt <input type="range" min={0} max={80} value={tilt} onChange={(e) => setTilt(Number(e.target.value))} /></label>
       </div>
       <div className="chips-row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-        <label className="small" style={{ flex: "1 1 320px" }}>Date <b>{date}</b>
+        <label className="small" style={{ flex: "1 1 320px" }}>Date <b>{dayText(date)}</b>
           <input type="range" min={START} max={END} value={day} onChange={(e) => setDay(Number(e.target.value))} style={{ width: "100%" }} />
         </label>
         <button onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Play"}</button>

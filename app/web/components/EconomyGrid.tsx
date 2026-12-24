@@ -187,7 +187,7 @@ export default function EconomyGrid() {
                         aria-label={`${c.label}, ${r.name}: history`}>
                         <b>{show === "latest" ? latest : v == null ? "–" : changeText({ ...c, change: v, change_kind: c.change_kind })}</b>
                       </button>
-                      <div className="small muted">{show === "latest" ? periodWords(x.period) : `${latest}, ${periodWords(x.period)}`}</div>
+                      <div className="small" style={{ opacity: 0.8 }}>{show === "latest" ? periodWords(x.period) : `${latest}, ${periodWords(x.period)}`}</div>
                       {lines && x.spark && <Spark points={x.spark} width={96} height={22} />}
                     </td>
                   );

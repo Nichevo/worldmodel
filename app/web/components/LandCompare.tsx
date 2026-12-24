@@ -112,7 +112,7 @@ export default function LandCompare({ initial, onChange }: { initial: string[]; 
       <div className="lc-grid">
         {ids.map((id, i) => (
           <div key={id} className="card lc-panel">
-            <div className="lc-name" style={{ background: entityVar(id, i) }}>{name(id)}</div>
+            <div className="lc-name" style={{ borderLeftColor: entityVar(id, i) }}>{name(id)}</div>
             <div className="lc-body">
               <CoverMap geometry={shapes[id]} colour={colours[i]} show={show} rivers={rivers} zoom={zooms?.[id] ?? null}
                 onFit={(f) => setFits((o) => (o[id]?.zoom === f.zoom ? o : { ...o, [id]: f }))} />

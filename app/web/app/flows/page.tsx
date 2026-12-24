@@ -55,7 +55,7 @@ function FlowsView() {
           {[...d.years].reverse().map((y) => <option key={y} value={y}>{kind === "arms" ? `${y - 4}–${y}` : y}</option>)}</select></label>}
       </div>
       {err && <p className="error">{err}</p>}
-      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "minmax(0, 2.2fr) minmax(260px, 1fr)", gap: 12 }}>
+      <div className="map-beside">
         <CardGuard><FlowMap data={d} onPick={(id) => set({ e: id, year: null })} /></CardGuard>
         <div className="card" style={{ marginTop: 0 }}>
           {!d ? <p className="muted">Loading…</p> : <>

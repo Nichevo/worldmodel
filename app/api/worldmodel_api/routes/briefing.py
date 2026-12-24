@@ -204,6 +204,7 @@ def discover_entity(entity_id: str, limit: int = Query(5, ge=1, le=50)):
     mine = [f for f in _finds() if entity_id in f.get("entities", [])]
     ranked = [f for f in discover.ranked(mine, st, keys, float(s.get("discover_key_boost", 1.5)), bool(s.get("discover_tune", True)))
               if f["rating"] >= 0 and not f["never"] and entity_id in f.get("entities", [])]
+    ranked.sort(key=lambda f: len(f.get("entities") or []) > 20)  # what a hundred countries share says least about this one
     # One find per kind of change on one measure: a record in population, male population
     # and female population is one find on the card, not three.
     seen: set[tuple] = set()
@@ -214,7 +215,7 @@ def discover_entity(entity_id: str, limit: int = Query(5, ge=1, le=50)):
             continue
         seen.add(fam)
         items.append(f)
-    return {"items": items[:limit], "total": len(items)}
+    return {"items": [discover.for_country(f, entity_id) for f in items[:limit]], "total": len(items)}
 
 
 @api.post("/news/fetch")

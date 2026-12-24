@@ -95,12 +95,12 @@ export default function PictureStrip({ list, pick, onPick }: { list: Source[]; p
       <div ref={box} style={{ flex: 1, minWidth: 0 }}>
         <svg viewBox={`0 0 ${W} ${h}`} width={W} height={h} role="img" aria-label="Pictures of this place over time" style={{ display: "block", maxWidth: "100%" }}>
           {ticks.map((t) => (
-            <g key={t}><line x1={x(t)} x2={x(t)} y1={TOP - 3} y2={h - 14} stroke="#e9ecef" />
-              <text x={x(t)} y={h - 3} fontSize={12} textAnchor="middle" fill="#868e96">{t}</text></g>))}
+            <g key={t}><line x1={x(t)} x2={x(t)} y1={TOP - 3} y2={h - 14} stroke="var(--grid)" />
+              <text x={x(t)} y={h - 3} fontSize={12} textAnchor="middle" fill="var(--muted)">{t}</text></g>))}
           {rows.map((r, i) => (
             <g key={r.kind}>
-              <text x={LEFT - 6} y={TOP + i * ROW + ROW / 2 + 4} fontSize={13} textAnchor="end" fill="#495057">{r.label}</text>
-              <line x1={LEFT} x2={W - RIGHT} y1={TOP + i * ROW + ROW / 2} y2={TOP + i * ROW + ROW / 2} stroke="#f1f3f5" />
+              <text x={LEFT - 6} y={TOP + i * ROW + ROW / 2 + 4} fontSize={13} textAnchor="end" fill="var(--ink-2)">{r.label}</text>
+              <line x1={LEFT} x2={W - RIGHT} y1={TOP + i * ROW + ROW / 2} y2={TOP + i * ROW + ROW / 2} stroke="var(--grid)" />
               {shown.filter((o) => o.kind === r.kind).map((o) => {
                 const isA = pick?.[0] === o.s.id, isB = pick?.[1] === o.s.id;
                 const cx = x(o.t), cy = TOP + i * ROW + ROW / 2;
@@ -112,7 +112,7 @@ export default function PictureStrip({ list, pick, onPick }: { list: Source[]; p
                     <circle cx={cx} cy={cy} r={isA || isB ? 7 : 5.5} fill={detailColour(o.s.metres)} fillOpacity={0.9}
                       stroke={isA || isB ? "#000" : o.s.kind === "esri" ? "#000" : "#fff"} strokeWidth={isA || isB ? 2 : o.s.kind === "esri" ? 1.2 : 0.8}
                       strokeDasharray={o.s.kind === "esri" && !isA && !isB ? "2 1.5" : undefined} />
-                    {(isA || isB) && <text x={cx} y={cy - 7.5} fontSize={9} textAnchor="middle" fontWeight={700}>{isA ? "B" : "A"}</text>}
+                    {(isA || isB) && <text x={cx} y={cy - 7.5} fontSize={9} textAnchor="middle" fontWeight={700} fill="var(--ink)">{isA ? "B" : "A"}</text>}
                   </g>);
               })}
             </g>))}

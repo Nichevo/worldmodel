@@ -5,10 +5,16 @@
   --surface-2: #f2f1ed;
   --ink: #0b0b0b;
   --ink-2: #52514e;
-  --muted: #898781;
+  --muted: #73716a;
   --grid: #e1e0d9;
   --axis: #c3c2b7;
   --border: rgba(11, 11, 11, 0.1);
+  --line: var(--grid);
+  --ink-3: var(--muted);
+  --pos: #174a9c; /* a figure that moved the good way, and the other way */
+  --neg: #a8460a;
+  --warn: #96610f;
+  --episode: #a94442;
   --accent: #2a78d6;
   --no-data: #e6e5e0;
   --map-water: #b9d3ea;
@@ -99,6 +105,10 @@
     --grid: #2c2c2a;
     --axis: #383835;
     --border: rgba(255, 255, 255, 0.1);
+    --pos: #86b6ef;
+    --neg: #f0a06a;
+    --warn: #e0a33e;
+    --episode: #e08e88;
     --accent: #3987e5;
     --no-data: #2c2c2a;
     --map-water: #1d3550;
@@ -737,6 +747,11 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 /* a table of a few short columns, as wide as it needs to be */
 td button.link { text-align: left; }
 table.fits td.num { white-space: nowrap; }
+/* a map or chart with its list at the side; under it in a narrow window */
+.map-beside { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr); gap: 12px; }
+@media (max-width: 900px) { .map-beside { grid-template-columns: minmax(0, 1fr); } }
+.only-narrow { display: none; }
+@media (max-width: 700px) { .only-narrow { display: inline; } }
 table.tight { width: auto; }
 table.tight th + th, table.tight td + td { padding-left: 28px; }
 table.board button.link { padding: 0; min-height: 0; line-height: inherit; }
@@ -899,7 +914,7 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 .nav-ask { width: 150px; }
 .warn-text { color: var(--series-2); }
 .section-head { font-size: 1.15rem; margin: 18px 0 4px; padding-top: 8px; border-top: 1px solid var(--border); }
-.profile-section { display: grid; gap: 16px; }
+.profile-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .profile-section > div:empty { display: none; } /* a card with nothing to show */
 .profile-picker { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 50; overflow-y: auto;
   background: var(--surface); border-left: 1px solid var(--border); box-shadow: -6px 0 24px rgba(0,0,0,0.12); padding: 12px 16px; }
@@ -1032,8 +1047,8 @@ tr.selected td { background: color-mix(in srgb, var(--accent) 10%, transparent);
 .tone.bad { color: var(--div-neg-3); }
 .tone.neutral { color: var(--muted); }
 .new-mark { color: var(--div-pos-3); }
-.find-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
-.find-actions > button:not(.link) { padding: 2px 8px; }
+.find-actions { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 8px; }
+.find-actions > button:not(.link) { padding: 2px 6px; }
 .find-chart { cursor: zoom-in; }
 .find-big-back { position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .45); display: flex; align-items: center; justify-content: center; padding: 16px; }
 .find-big { width: min(1100px, 100%); max-height: calc(100vh - 32px); overflow: auto; margin: 0; }
@@ -1856,7 +1871,7 @@ td.num { font-family: var(--mono); font-size: 0.85rem; }
 /* Land: countries' land cover side by side */
 .lc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 12px; }
 .lc-panel { position: relative; padding: 10px; }
-.lc-name { display: inline-block; color: #fff; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; padding: 4px 12px; border-radius: 8px; margin-bottom: 8px; }
+.lc-name { display: inline-block; font-weight: 700; padding: 2px 10px; border-left: 10px solid; margin-bottom: 8px; }
 .lc-body { display: flex; gap: 10px; align-items: flex-start; }
 .lc-map { flex: 1 1 auto; min-width: 0; border-radius: 10px; overflow: hidden; }
 .lc-bar-col { flex: 0 0 170px; padding-top: 18px; }
@@ -2083,7 +2098,7 @@ a.news-chip { color: var(--accent); }
 .sc-table .sc-label .muted { font-size: 11.5px; }
 .sc-cell { text-align: center; background: rgba(var(--sc), 0.42); border-radius: 3px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 70px; }
 .sc-cell.best { box-shadow: inset 0 0 0 2px rgba(var(--sc), 1); font-weight: 700; }
-.sc-cell .sc-sub { display: block; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.sc-cell .sc-sub { display: block; font-size: 11.5px; color: var(--ink); opacity: 0.8; font-weight: 400; }
 .sc-cell.none { background: transparent; color: var(--muted); font-style: italic; font-size: 11.5px; }
 .sc-key { display: inline-flex; gap: 2px; vertical-align: middle; margin: 0 6px; }
 .sc-key i { width: 18px; height: 10px; display: inline-block; background: rgba(var(--sc), 0.75); border-radius: 2px; }
@@ -2299,7 +2314,7 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 /* History mode (Then) on a map: the Now/Then switch, the year bar under the map and the History here card. */
 .then-seg button.on { background: #8a5a2b; color: #fff; }
 .then-chip { background: color-mix(in srgb, #8a5a2b 14%, var(--surface)); color: #8a5a2b; border-radius: 999px; padding: 2px 10px; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
-:root[data-theme="dark"] .then-chip, :root[data-theme="dark"] .hist-y { color: #d9a774; }
+@media (prefers-color-scheme: dark) { .then-chip, .hist-y { color: #d9a774; } }
 .hist-bar { border-top: 1px solid var(--border); padding: 6px 8px 6px; display: grid; gap: 4px; background: var(--surface); }
 .hist-strip { display: block; width: 100%; height: 40px; cursor: pointer; }
 .hist-era-text { font-size: 11px; fill: #3a372f; pointer-events: none; }
@@ -2432,8 +2447,8 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 
 /* Satellite watches: confidence chips */
 .chip-conf { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #fff; white-space: nowrap; }
-.chip-conf.conf-high { background: #e8590c; }
-.chip-conf.conf-medium { background: #f08c00; }
+.chip-conf.conf-high { background: #c2410c; }
+.chip-conf.conf-medium { background: #f08c00; color: #2b1800; }
 .chip-conf.conf-low { background: #fcc419; color: #3b2f00; }
 
 /* Worth a look (Briefing) and Regions and checks (Spotting) */
@@ -2564,7 +2579,7 @@ button.close-x:focus-visible { outline: 2px solid var(--accent, #2563eb); outlin
 .popup-peers .peer4 span { background: var(--surface-2); border-radius: 4px; padding: 2px 4px; font-size: 11.5px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
 .popup-peers .peer4 b { display: block; font-size: 12.5px; white-space: nowrap; }
 .popup-peers .me { outline: 1.5px solid var(--ink-2); }
-@media (max-width: 700px) { .hide-narrow { display: none; } }
+@media (max-width: 700px) { .hide-narrow { display: none !important; } }
 
 /* Sector page: Ways of making it (components/SectorRoutes.tsx) */
 .route-tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 0.72rem; font-weight: 600; vertical-align: 1px; }
@@ -3131,6 +3146,8 @@ html[data-text="larger"] body { zoom: 1.25; }
   .grid.two, .grid.three, .grid.four { grid-template-columns: minmax(0, 1fr) !important; }
   .card { overflow-x: auto; }
   .card table { display: block; overflow-x: auto; white-space: nowrap; }
+  main :is(.card table, .summary-table, table.small) tr > td:first-child:not(.num, .mono, [colspan], :has(> input)), main :is(.card table, .summary-table, table.small) tr > td:is(.num, :has(> input)):first-child + td:not(.num) { white-space: normal !important; min-width: 11em; } /* the name wraps, so a figure shows beside it */
+  .card table td.words { white-space: normal; min-width: 16em; }
   .card table.fits { display: table; white-space: normal; } /* few columns: names wrap instead of figures scrolling out of sight */
   .card table.fits td, .card table.fits th { padding: 6px 4px; }
   .map-wrap { height: calc(100dvh - 140px); }

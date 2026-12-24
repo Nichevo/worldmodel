@@ -10,7 +10,7 @@ import ChartCard from "@/components/ChartCard";
 import Grid from "@/components/Grid";
 import HeadlineTile from "@/components/HeadlineTile";
 import { api, askStream, type EntityDetail, type Indicator, type ProfileRow } from "@/lib/api";
-import { formatValue, localDay } from "@/lib/format";
+import { formatValue, localDay, SOURCE_LABEL } from "@/lib/format";
 import { useSettings } from "@/lib/settings";
 import { useTabName } from "@/lib/tabname";
 
@@ -76,7 +76,7 @@ function Brief() {
         {charts.map((i) => <ChartCard key={i.indicator_id} indicator={i} entities={[{ id, name }]} start={1990} height={200} hideEmpty />)}
       </div>
       <p className="caption">
-        Sources: {sources.length ? sources.join(", ") : "see each chart"}. Figures as stored on {localDay()}; projections dashed.
+        Sources: {sources.length ? sources.map((x) => SOURCE_LABEL[x] ?? x).join(", ") : "see each chart"}. Figures as stored on {localDay()}; projections dashed.
         Made with the world model app.
       </p>
     </Grid>

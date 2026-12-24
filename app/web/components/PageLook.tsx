@@ -54,7 +54,7 @@ export function ChokeBars({ rows, finding, picked, onPick }: { rows: Chokepoint[
           </button>
         ))}
       </div>
-      {rows[0] && <p className="caption">Last 30 days to {rows[0].as_of} against the same days a year before (IMF PortWatch). Click one for its chart.</p>}
+      {rows[0] && <p className="caption">Last 30 days to {dayText(rows[0].as_of)} against the same days a year before (IMF PortWatch). Click one for its chart.</p>}
     </div>
   );
 }

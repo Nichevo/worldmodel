@@ -9,8 +9,9 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import { openAsk } from "@/lib/ai";
 import { useSavePicture } from "@/lib/cards";
+import { cssVar } from "@/lib/colors";
 import { type Arcs, type Clock, type DebtCycle, type ShortCycle, type Stages, STAGE_COLOR, arcsOption, cyclesApi, debtOption, shortOption } from "@/lib/cycles";
-import { entityVar } from "@/lib/look";
+import { entityVar, inkOn } from "@/lib/look";
 import ResearchNote from "@/components/ResearchNote";
 
 // Long history > Big cycles: rise and decline, stage over time, the long-term debt cycle and
@@ -94,7 +95,7 @@ function StageOverTime() {
           <span key={c.entity} className="small stage-name"><Flag id={c.entity} />{c.name}</span>,
           ...c.cells.map((x) => (
             <button key={`${c.entity}${x.year}`} className="stage-cell" aria-label={`${c.name} ${x.year}: stage ${x.stage ?? "none"}`}
-              style={{ background: x.stage ? `var(${STAGE_COLOR[x.stage - 1]})` : "var(--surface-2)", color: x.stage === 2 || x.stage === 3 ? "var(--ink)" : "#fff" }}
+              style={{ background: x.stage ? `var(${STAGE_COLOR[x.stage - 1]})` : "var(--surface-2)", color: x.stage ? inkOn(cssVar(STAGE_COLOR[x.stage - 1])) : "var(--ink)" }}
               onMouseEnter={() => setHover({ name: c.name, ...x })} onFocus={() => setHover({ name: c.name, ...x })} onClick={() => setHover({ name: c.name, ...x })}>
               {x.stage ?? ""}</button>)),
         ])}

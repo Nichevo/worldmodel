@@ -7,7 +7,7 @@ import IndicatorSelect from "@/components/IndicatorSelect";
 import Tabs from "@/components/Tabs";
 import GuessDraw from "@/components/learn/GuessDraw";
 import { api, type Entity, type Indicator, type LearnPage, type Quiz } from "@/lib/api";
-import { formatValue, timeText } from "@/lib/format";
+import { formatValue, timeText, SOURCE_LABEL } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
 import { useView } from "@/lib/tab";
@@ -155,7 +155,7 @@ function QuizTab({ page, onDone }: { page: LearnPage; onDone: () => void }) {
               {q.kind === "risefall" && q.values ? `It went from ${fmt(q.values[0][1])} in ${q.values[0][0]} to ${fmt(q.values[1][1])} in ${q.values[1][0]}.`
                 : `${q.choices.find((c) => c.id === q.answer)?.label} had ${fmt(q.choices.find((c) => c.id === q.answer)?.value ?? null)} in ${q.year}.`}
               {" "}<a href={`/indicator/${q.indicator_id}`} className="muted">{q.indicator}</a>
-              <span className="muted"> · source {q.source_id}</span>
+              <span className="muted"> · source {SOURCE_LABEL[q.source_id ?? ""] ?? q.source_id}</span>
             </p>
             <button className="primary" onClick={() => { setAt(at + 1); setPicked(null); }}>
               {at + 1 < quiz!.questions.length ? "Next question" : "See my score"}</button>

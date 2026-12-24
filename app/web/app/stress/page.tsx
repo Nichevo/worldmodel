@@ -156,7 +156,7 @@ function StressPage() {
             {([["fig", "Figures"], ["s10", "0-10"], ["pts", "Points"]] as [Show, string][]).map(([v, l]) =>
               <button key={v} className={show === v ? "on" : ""} onClick={() => { setShow(v); setCols("parts"); }}>{l}</button>)}</span>
           <GroupKey groups={d.groups} />
-          <span className="small muted">Fighting and protests to {d.fighting_to}{d.crisiswatch_month ? `; CrisisWatch ${d.crisiswatch_month}` : ""}{d.pressures_month ? `; pressures ${d.pressures_month}` : ""}</span>
+          <span className="small muted">Fighting and protests to {dayText(d.fighting_to)}{d.crisiswatch_month ? `; CrisisWatch ${dayText(d.crisiswatch_month)}` : ""}{d.pressures_month ? `; pressures ${dayText(d.pressures_month)}` : ""}</span>
         </div>
         <div style={{ overflowX: "auto" }}>
           <table className="small">
@@ -177,10 +177,10 @@ function StressPage() {
                     {r.known < r.of ? <span className="muted" title={`${r.of - r.known} parts have no figure for ${r.name} and are left out`}> ({r.known}/{r.of})</span> : null}</td>
                   <td className="num"><b style={{ color: stressColour(r.score) }}>{r.score.toFixed(1)}</b></td>
                   <td><GroupBar r={r} groups={d.groups} /></td>
-                  <td className="num" title={d.week_ends.map((w, i) => `${w}: ${r.weeks[i]?.toFixed(1)}`).slice(-8).join("\n")}
+                  <td className="num" title={d.week_ends.map((w, i) => `${dayText(w)}: ${r.weeks[i]?.toFixed(1)}`).slice(-8).join("\n")}
                     style={{ color: r.week_change > 0 ? "var(--bad, #c92a2a)" : r.week_change < 0 ? "var(--good, #2e7d32)" : undefined }}>{r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)}</td>
                   {view === "building" && <><td className="num">{r.high}</td><td className="num">{r.deaths3 ?? "–"}</td></>}
-                  {cols === "groups" ? d.groups.map((g) => <td key={g.id} className="num">{(r.groups[g.id] ?? 0).toFixed(1)}</td>)
+                  {cols === "groups" ? d.groups.map((g) => <td key={g.id} className={r.groups[g.id] ? "num" : "num muted"}>{r.groups[g.id] ? r.groups[g.id].toFixed(1) : "0"}</td>)
                     : d.parts.map((p) => cell(r, p.id, p.group))}
                   {ahead && AHEAD.map(([k]) => { const v = r.ahead?.[k];
                     return <td key={k} className="num">{v == null ? <span className="muted">–</span> : k === "fighting" ? Math.round(v).toLocaleString() : `${Math.round(100 * v)}%`}</td>; })}

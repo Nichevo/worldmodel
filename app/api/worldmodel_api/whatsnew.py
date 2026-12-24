@@ -244,9 +244,14 @@ def fold_same(rs: list[dict]) -> list[dict]:
     return out
 
 
+# Two figures that move together but are not one figure told twice: a record in each is worth its own line.
+_NOT_A_COPY = ("a per-person figure and", "a share of GDP", "a ratio and", "length of life", "two measures of what a currency", "an index and")
+
+
 @functools.lru_cache(maxsize=200_000)
 def _same_thing(x: str, x_name: str, y: str, y_name: str) -> bool:
-    return relations.built_from(x, x_name, y, y_name) is not None
+    why = relations.built_from(x, x_name, y, y_name)
+    return why is not None and not why.startswith(_NOT_A_COPY)
 
 
 def records_seen(rs: list[dict], scope: str = "key", now: datetime | None = None) -> list[dict]:

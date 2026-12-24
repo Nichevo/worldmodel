@@ -267,3 +267,10 @@ def test_people_of_a_country(tmp_path, monkeypatch):
     got = newsdesk.people({**s, "newsdesk_url": "http://192.168.1.5:8020"}, "mli")
     assert [p["name"] for p in got["people"]] == ["Jane Example"] and got["people"][0]["link"] == "http://192.168.1.5:8020/who/person:Q2"
     assert newsdesk.people(s, "NZL")["people"] == [] and newsdesk.people({**s, "newsdesk_on": False}, "MLI")["off"]
+
+
+def test_a_jump_is_told_in_articles_not_in_times():
+    from worldmodel_api import newsdesk
+    assert newsdesk.alert_words("jumped to 110.0x its usual day (110 articles in 24 h)") == "110 articles in 24 hours, against 1 or none on a usual day"
+    assert newsdesk.alert_words("jumped to 4.0x its usual day (48 articles in 24 h)") == "48 articles in 24 hours, against 12 on a usual day"
+    assert newsdesk.alert_words("turned much worse: share of bad news 20% -> 45% this week") == "turned much worse: share of bad news 20% to 45% this week"

@@ -56,7 +56,7 @@ export default function CountryAbout({ entity }: { entity: string }) {
               {factFields.map((f) => (
                 <div key={f.field_key}>
                   <dt>{f.field}</dt>
-                  <dd>{f.field_key === "P856" ? <a href={f.content.split("; ")[0]} target="_blank" rel="noreferrer">{f.content.split("; ")[0]}</a> : f.content}</dd>
+                  <dd>{f.field_key === "P856" ? <a href={f.content.split("; ")[0]} target="_blank" rel="noreferrer">{f.content.split("; ")[0]}</a> : f.content.split("; ").map((x) => dayText(x)).join("; ")}</dd>
                 </div>
               ))}
             </dl>

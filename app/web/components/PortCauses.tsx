@@ -136,7 +136,7 @@ export function StrikeWatchView() {
       <div className="card" style={{ gridColumn: "1 / -1" }}>
         <div className="card-head"><span className="small ink-2">Port labour agreements, soonest ending first</span>
           <CardAsk onAsk={() => ask("Port labour agreements", "Agreement, country, ends, status, strike chance, reasons",
-            shown.map((a) => `${a.name}\t${name(a.country)}\t${a.end ?? "end not found"}\t${a.status_name}\t${Math.round(a.chance * 100)}%\t${a.why.join("; ")}`).join("\n"))} /></div>
+            shown.map((a) => `${a.name}\t${name(a.country)}\t${a.end ? dayText(a.end) : "end not found"}\t${a.status_name}\t${Math.round(a.chance * 100)}%\t${a.why.join("; ")}`).join("\n"))} /></div>
         <div className="chips-row small">
           <label>Country <select value={country} onChange={(e) => setCountry(e.target.value)}><option value="">All</option>
             {[...countries].sort((a, b) => name(a).localeCompare(name(b))).map((c) => <option key={c} value={c}>{name(c)}</option>)}</select></label>
@@ -148,7 +148,7 @@ export function StrikeWatchView() {
               <tr style={{ cursor: "pointer" }} onClick={() => setOpen(open === a.id ? null : a.id)} className={open === a.id ? "on" : ""}>
                 <td><b>{a.name}</b> <span className="muted"><EntityName id={a.country} /></span></td>
                 <td>{a.ports.slice(0, 4).join(", ")}{a.ports.length > 4 ? ` and ${a.ports.length - 4} more` : ""}</td>
-                <td className="mono">{a.end ? <>{a.end} <span className="muted">({daysOff(a.days_to_end)})</span></> : <span className="muted">not found</span>}</td>
+                <td className="mono">{a.end ? <>{dayText(a.end)} <span className="muted">({daysOff(a.days_to_end)})</span></> : <span className="muted">not found</span>}</td>
                 <td>{a.status_name}{a.signals.recent_strikes ? <span className="tone-bad"> · struck lately</span> : a.signals.protests ? <span> · {a.signals.protests} protest{a.signals.protests > 1 ? "s" : ""}</span> : null}</td>
                 <td><Chance a={a} /></td>
                 <td style={{ whiteSpace: "nowrap" }}><button className="link" onClick={(e) => { e.stopPropagation(); log(a); }} disabled={!!logged[a.id]}>{logged[a.id] ?? "Log this call"}</button></td>

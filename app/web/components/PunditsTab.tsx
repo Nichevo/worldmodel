@@ -27,7 +27,7 @@ function tone(p: Pundit): string {
 export function OutcomeBadge({ c }: { c: PunditCall }) {
   if (!c.outcome) return <span className="pundit-badge muted" title="Seen in search results, which do not show grades">Not graded yet</span>;
   const [label, cls] = OUTCOME[c.outcome] ?? [c.outcome, "muted"];
-  return <span className={`pundit-badge ${cls}`}>{c.outcome === "pending" && c.next_check ? `Open, next check ${c.next_check}` : label}</span>;
+  return <span className={`pundit-badge ${cls}`}>{c.outcome === "pending" && c.next_check ? `Open, next check ${dayText(c.next_check)}` : label}</span>;
 }
 
 export function CallRow({ c, showWho = true }: { c: PunditCall; showWho?: boolean }) {

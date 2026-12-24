@@ -1,6 +1,7 @@
 "use client";
 
 import DeadEnd from "@/components/DeadEnd";
+import EntityName from "@/components/EntityName";
 import Grid, { CardGuard } from "@/components/Grid";
 import Help from "@/components/Help";
 import Link from "next/link";
@@ -282,8 +283,8 @@ export default function EntityPage() {
             {entity.successions.map((s, i) => (
               <span key={i}>
                 {s.predecessor_id === entity.entity_id
-                  ? <>Succeeded by <Link href={`/entity/${s.successor_id}`}>{s.successor_id}</Link></>
-                  : <>Formed from <Link href={`/entity/${s.predecessor_id}`}>{s.predecessor_id}</Link></>}
+                  ? <>Succeeded by <Link href={`/entity/${s.successor_id}`}><EntityName id={s.successor_id} /></Link></>
+                  : <>Formed from <Link href={`/entity/${s.predecessor_id}`}><EntityName id={s.predecessor_id} /></Link></>}
                 {` (${s.kind}, ${dayText(s.date)})`}{i < entity.successions.length - 1 ? "; " : ""}
               </span>
             ))}
@@ -329,7 +330,7 @@ export default function EntityPage() {
                 <thead><tr><th>Member</th><th>Joined</th><th>Left</th></tr></thead>
                 <tbody>
                   {entity.membership_history.map((m, i) => (
-                    <tr key={i}><td>{m.short_name}</td><td>{m.valid_from ?? ""}</td><td>{m.valid_to ?? ""}</td></tr>
+                    <tr key={i}><td>{m.short_name}</td><td>{dayText(m.valid_from)}</td><td>{dayText(m.valid_to)}</td></tr>
                   ))}
                 </tbody>
               </table>

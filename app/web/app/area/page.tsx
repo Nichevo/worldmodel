@@ -43,7 +43,7 @@ function AreaView() {
   return (
     <Cards>
       <div className="title-row"><h1>Draw an area</h1><span className="muted small">and see what is inside it</span></div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(280px, 1fr)", gap: 12 }}>
+      <div className="map-beside">
         <CardGuard><AreaMap area={area} onArea={set} rows={[]} height={560} /></CardGuard>
         <div>
           {!area && <div className="card"><p>Pick <b>Circle</b>, <b>Box</b> or <b>Free shape</b> above the map and draw. The people, places, crops and animals inside show here.</p></div>}

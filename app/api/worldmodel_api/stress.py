@@ -413,21 +413,24 @@ def compute(rows: Rows, news_items: list[dict], advisories: dict | None, adv_cha
     for i, r in enumerate(rows_out):
         r["rank"] = i + 1
 
+    def words(d: str) -> str:  # 2026-12-24 -> 24 Dec 2026, 2025-02 -> Feb 2025
+        return f"{int(d[8:])} {date.fromisoformat(d):%b %Y}" if len(d) == 10 else f"{date.fromisoformat(d + '-01'):%b %Y}" if len(d) == 7 else d
+
     def upto(p: dict) -> str:
         pid = p["id"]
         if pid in ("fighting", "unrest"):
-            return f"{days} days to {fight_end.isoformat()}"
+            return f"{days} days to {words(fight_end.isoformat())}"
         if pid in ("outages", "advisories"):
-            return f"{days} days to {today.isoformat()}" if pid == "outages" else today.isoformat()
+            return f"{days} days to {words(today.isoformat())}" if pid == "outages" else words(today.isoformat())
         if pid == "news":
-            return f"7 days to {today.isoformat()}"
+            return f"7 days to {words(today.isoformat())}"
         if pid == "attention":
-            return f"7 days to {attention_day}" if attention_day else "not read yet"
+            return f"7 days to {words(str(attention_day))}" if attention_day else "not read yet"
         if pid == "crisiswatch":
-            return cw_month or "none held"
+            return words(cw_month) if cw_month else "none held"
         if p.get("scale") == "pressure" and pk is not None:
             yearly = PR.P.BY_ID.get(p["pressure"], {}).get("freq") == "A"
-            return f"{ym(pk)} (from yearly figures)" if yearly else ym(pk)
+            return f"{words(ym(pk))} (from yearly figures)" if yearly else words(ym(pk))
         return ""
 
     meta = [{"id": p["id"], "name": p["name"], "about": p.get("about", ""), "weight": float(p.get("weight", 1)), "scale": p.get("scale"),

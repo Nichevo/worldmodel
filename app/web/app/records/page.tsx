@@ -61,12 +61,12 @@ function RecordsView() {
         {err && <p className="error">{err}</p>}
         {!d ? <p className="muted">Looking through the figures{sc === "all" ? " of every country (this takes a while the first time after a build)" : ""}…</p> : !rows.length ? <p className="muted">No records match.</p> : (
           <div className="wide-table"><table className="summary-table">
-            <thead><tr><th>Figure</th><th>Where</th><th className="num">Latest</th><th>Record</th><th>Last time</th><th>Ten years</th></tr></thead>
+            <thead><tr><th>Figure</th><th className="hide-narrow">Where</th><th className="num">Latest</th><th>Record</th><th>Last time</th><th>Ten years</th></tr></thead>
             <tbody>{rows.slice(0, most).map((r) => (
               <tr key={`${r.indicator_id}:${r.entity_id}`}>
-                <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button>
+                <td><button className="link" onClick={() => openHistory({ indicator: r.indicator_id, entity: r.entity_id, name: r.name, label: r.indicator_name, unit: r.unit, decimals: r.decimals })}>{r.indicator_name}</button><span className="only-narrow small"> · {r.name}</span>
                   {!!r.also?.length && <div className="small muted" title={r.also.join("\n")}>and {r.also.slice(0, 2).join(", ")}{r.also.length > 2 ? ` and ${r.also.length - 2} more like it` : ""}</div>}</td>
-                <td>{r.name}</td>
+                <td className="hide-narrow">{r.name}</td>
                 <td className="num"><b>{fig(r.value, r.unit, r.decimals)}</b> <span className="muted small">{r.period}</span></td>
                 <td><span className={`pill ${r.kind.startsWith("high") ? "state-failing" : "state-due"}`}>{r.kind_name}</span></td>
                 <td className="small">{r.last_time ? (r.freq === "A" ? r.last_time.slice(0, 4) : dayText(r.last_time.slice(0, 7))) : `never (since ${r.since})`}</td>

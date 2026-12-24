@@ -322,3 +322,17 @@ def test_news_about_a_country(tmp_path, monkeypatch):
     ])
     got = news.about("FJI", "2026-11-01", "2026-11-30")
     assert [g["key"] for g in got] == ["2", "1"] and got[1]["image"] == "https://img/1.jpg"
+
+
+def test_a_shared_find_speaks_of_the_country_asked_about():
+    from worldmodel_contract import discover
+    line = {"entity_id": "AUS", "name": "Australia", "points": [[2024, 1.0], [2025, 2.0]]}
+    f = {"headline": "3 countries had their highest rents in years in 2025: Australia and 2 more", "detail": "Most notable: ...",
+         "entities": ["AUS", "NZL", "GBR"], "chart": {"series": [line], "mark": [2025]},
+         "members": [{"entity_id": e, "name": n, "headline": f"{n}: rents at their highest since 1990", "detail": "120 in 2025", "value": 120}
+                     for e, n in (("AUS", "Australia"), ("NZL", "New Zealand"), ("GBR", "United Kingdom"))]}
+    nz = discover.for_country(f, "NZL")
+    assert nz["headline"] == "New Zealand: rents at their highest since 1990"
+    assert nz["detail"] == "120 in 2025. The same in 2 other countries." and nz["chart"] is None
+    assert discover.for_country(f, "AUS")["chart"]["series"] == [line]
+    assert discover.for_country({"headline": "x", "entities": ["NZL"]}, "NZL") == {"headline": "x", "entities": ["NZL"]}

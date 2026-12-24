@@ -261,7 +261,7 @@ function LogCard({ log, onChanged }: { log: CollectionLog; onChanged: () => void
         {log.due_now ? `${log.due_now} due, checked two at a time each round. ` : "Nothing due. "}
         <QuietRoundWords r={log.round} what="Check rounds" />
         {log.next ? `Next check ${when(log.next)}. ` : ""}
-        {log.ramp_end && log.started ? `Started ${dayText(log.started)}; the slow start ends ${log.ramp_end}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
+        {log.ramp_end && log.started ? `Started ${dayText(log.started)}; the slow start ends ${dayText(log.ramp_end)}. ` : "Not started yet: the first 10 come on the first day, then a few a day. "}
         {log.may_add_now ? `${log.may_add_now} more may be added now (a few each 15 minutes). `
           : log.on && !log.paused && log.next_add && log.waiting_to_add ? `Next added ${when(log.next_add)} (a few a day under the slow start). ` : ""}
         {log.waiting_to_add != null ? `${log.waiting_to_add.toLocaleString()} listed projects wait their turn. ` : ""}

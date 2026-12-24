@@ -51,7 +51,7 @@ function YardCard({ id, onClose, onChanged }: { id: string; onClose: () => void;
       <p className="small ink-2" style={{ marginTop: 0 }}>
         {[y.country, y.owner, y.builds, y.ha ? `${Math.round(y.ha)} ha` : "", y.navy ? "builds for a navy" : ""].filter(Boolean).join(" · ")}
       </p>
-      <p className="small">Last check {when(d.last_check)}{d.next ? `, next about ${d.next}` : ""}.{d.error ? <span className="error"> {d.error}</span> : null}{note ? <span className="muted"> {note}</span> : null}</p>
+      <p className="small">Last check {when(d.last_check)}{d.next ? `, next about ${dayText(d.next)}` : ""}.{d.error ? <span className="error"> {d.error}</span> : null}{note ? <span className="muted"> {note}</span> : null}</p>
       {latest ? (
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
           {latest.files.map((f) => (
@@ -159,7 +159,7 @@ export default function ShipyardsTab() {
                   <td className="num">{y.hulls ?? "–"}{y.new ? <span title="possible new hulls"> +{y.new}</span> : null}{y.gone ? <span title="possible hulls gone"> −{y.gone}</span> : null}</td>
                   <td><Spark s={y.series} /></td>
                   <td>{y.error ? <span className="error" title={y.error}>failed</span> : when(y.last_check)}</td>
-                  <td className="muted">{y.next ?? "soon"}</td>
+                  <td className="muted">{y.next ? dayText(y.next) : "soon"}</td>
                 </tr>
               ))}
             </tbody>
