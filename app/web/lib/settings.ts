@@ -400,6 +400,7 @@ export const DEFAULT_SETTINGS: Settings = {
   money_unit: "usd",
   money_per_person: false,
   favourites: [],
+  nav_favourites: true,
   colour_safe: false,
   text_size: "normal",
   page_width: "wide",

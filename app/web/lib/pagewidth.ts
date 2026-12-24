@@ -15,12 +15,16 @@ export const WIDTHS: { id: PageWidth; label: string; hint: string }[] = [
 // Pages read like text: they stay narrow unless you pick a width for them with the button.
 export const READING = new Set(["glossary", "guide", "guide-item", "notes", "research", "learn", "stories-item", "episodes-item"]);
 
+// Addresses that read as one page keep one width: the forecast pages, and the three of Shocks and crises.
+const SAME_PAGE: Record<string, string> = { outlook: "predictions", crowd: "predictions", forecasts: "predictions", episodes: "shocks", crises: "shocks" };
+
 // One key per page: its first path part, with "-item" for pages about one thing, so one choice
 // covers every country page (entity-item), every sector page (sectors-item) and so on.
 export function pageKey(path: string): string {
   const parts = path.split("/").filter(Boolean);
   if (!parts.length) return "home";
-  return (parts[0] + (parts.length > 1 ? "-item" : "")).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40) || "home";
+  const key = (parts[0] + (parts.length > 1 ? "-item" : "")).toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40) || "home";
+  return SAME_PAGE[key] ?? key;
 }
 
 export function widthFor(s: Pick<Settings, "page_width" | "page_widths">, key: string): PageWidth {
@@ -34,4 +38,4 @@ export const nextWidth = (w: PageWidth): PageWidth => (w === "narrow" ? "wide" :
 // Kept in the browser too, so the first paint of the next page is already the right width.
 export const WIDTH_STORE = "worldmodel-width";
 // Runs before the page draws (app/layout.tsx): the same rules as widthFor, from the last copy kept.
-export const WIDTH_SCRIPT = `try{var w=JSON.parse(localStorage.getItem("${WIDTH_STORE}")||"{}");var p=location.pathname.split("/").filter(Boolean);var k=p.length?(p[0]+(p.length>1?"-item":"")).toLowerCase():"home";var r=${JSON.stringify([...READING])};document.documentElement.dataset.width=(w.p&&w.p[k])||(r.indexOf(k)>=0?"narrow":(w.d||"wide"));}catch(e){}`;
+export const WIDTH_SCRIPT = `try{var w=JSON.parse(localStorage.getItem("${WIDTH_STORE}")||"{}");var p=location.pathname.split("/").filter(Boolean);var k=p.length?(p[0]+(p.length>1?"-item":"")).toLowerCase():"home";k=${JSON.stringify(SAME_PAGE)}[k]||k;var r=${JSON.stringify([...READING])};document.documentElement.dataset.width=(w.p&&w.p[k])||(r.indexOf(k)>=0?"narrow":(w.d||"wide"));}catch(e){}`;

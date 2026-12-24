@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import Address from "@/components/Address";
 import { pageEntity } from "@/components/AIHost";
 import FindBox from "@/components/FindBox";
+import MineLists from "@/components/MineLists";
 import { WidthButton } from "@/components/PageWidth";
+import PhoneBar from "@/components/PhoneBar";
 import { openAsk, toast } from "@/lib/ai";
 import { api } from "@/lib/api";
 import { useDensity } from "@/lib/density";
@@ -13,32 +16,13 @@ import { freshProblems } from "@/components/Problems";
 import { saveSettings, useSettings, useViewOnly } from "@/lib/settings";
 import { useActivity } from "@/lib/activity";
 import { weekCount } from "@/lib/watches";
-import { GROUPS, isOffered, isOn, pageLabel, type NavLink } from "@/lib/menu";
+import { GROUPS, groupsOn, headings, isOffered, isOn, pageLabel, type NavLink } from "@/lib/menu";
+import { noteRecent } from "@/lib/recent";
 
-// The last pages opened, kept in this browser (Mine > Recent).
-const RECENT = "worldmodel-recent-pages";
-type Recent = { href: string; label: string; at: number };
-export function readRecent(): Recent[] {
-  try { return JSON.parse(localStorage.getItem(RECENT) || "[]"); } catch { return []; }
-}
-function noteRecent(href: string, label: string) {
-  const list = [{ href, label, at: Date.now() }, ...readRecent().filter((r) => r.href !== href)].slice(0, 8);
-  try { localStorage.setItem(RECENT, JSON.stringify(list)); } catch { /* private window */ }
-}
-export const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60000);
-  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 24 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
-};
-// ☆ on the menu bar: keep this page, with everything in its address, under a name (Mine > Favourites).
-function FavouriteStar({ path }: { path: string }) {
+// ☆ on the menu bar: keep this page, with everything in its address, under a name (Mine > Favourites, and the bar itself).
+function FavouriteStar({ here }: { here: string }) {
   const s = useSettings();
-  const [here, setHere] = useState("");
   const [name, setName] = useState<string | null>(null);
-  useEffect(() => setHere(path + window.location.search), [path]);
-  useEffect(() => {
-    const t = setInterval(() => setHere(window.location.pathname + window.location.search), 1500); // pages change their address as you pick
-    return () => clearInterval(t);
-  }, []);
   const favs = s.favourites ?? [];
   const on = favs.find((f) => f.href === here);
   const toggle = () => {
@@ -69,6 +53,27 @@ function FavouriteStar({ path }: { path: string }) {
   );
 }
 
+// Your favourites beside Map and Briefing, as many as fit on the one line; the Mine menu lists them all.
+function BarFavourites({ here }: { here: string }) {
+  const favs = useSettings().favourites ?? [];
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // The style cuts off what falls to a second line. Hidden as well, so the Tab key does not stop on a link you cannot see.
+    const watch = new ResizeObserver(() => {
+      for (const a of el.querySelectorAll<HTMLElement>("a")) a.style.visibility = el.clientWidth < 60 || a.offsetTop > el.offsetTop + el.clientHeight / 2 ? "hidden" : "";
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [favs]);
+  return (
+    <div className="nav-favs" ref={row}>
+      {favs.map((f) => <Link key={f.href} href={f.href} className={here === f.href ? "active" : ""} title={`${f.name} (your favourite)`}><span aria-hidden="true">★</span> {f.name}</Link>)}
+    </div>
+  );
+}
+
 const SEEN_TODO = "worldmodel-todo-seen";
 
 function readSeenTodo(): Set<string> {
@@ -85,18 +90,17 @@ export default function Nav() {
   const s = useSettings();
   const viewOnly = useViewOnly();
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  // The open menu, and where its name sits on the bar (the panel opens under it, moved left where it would not fit).
+  const [open, setOpen] = useState<{ label: string; at: number } | null>(null);
   const bar = useRef<HTMLElement>(null);
   useEffect(() => setOpen(null), [path]);
   const [search, setSearch] = useState("");
-  const [recent, setRecent] = useState<Recent[]>([]);
+  const here = path + search;
   useEffect(() => {
-    setSearch(window.location.search);
     // after the page has drawn its heading
     const t = setTimeout(() => noteRecent(window.location.pathname + window.location.search, pageLabel(window.location.pathname, window.location.search)), 1500);
     return () => clearTimeout(t);
   }, [path]);
-  useEffect(() => { if (open) setSearch(window.location.search); if (open === "Mine") setRecent(readRecent()); }, [open]); // pages change their own address as you pick
   // The number on the Data menu (Settings > todo_badge): by default only To do items that came up since you
   // last opened the To do page, so a long-standing list does not sit there on every page. The keys come from a
   // kept list (never makes a page wait), asked again on a page change at most once a minute, and always on To do,
@@ -133,6 +137,12 @@ export default function Nav() {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, []);
+  // The bar's height, for what opens or sticks right under it.
+  useEffect(() => {
+    const watch = new ResizeObserver(() => { if (bar.current) document.documentElement.style.setProperty("--nav-h", `${bar.current.offsetHeight}px`); });
+    if (bar.current) watch.observe(bar.current);
+    return () => watch.disconnect();
+  }, []);
   // A question not about any one chart: opens the Ask AI box and asks at once. On a country
   // page, the country goes with it so the answer can use what the app knows.
   const ask = () => {
@@ -141,16 +151,30 @@ export default function Nav() {
     openAsk({ title: document.querySelector("h1")?.textContent?.trim() || "a general question", parts: [], entity: pageEntity(), question, send: true });
     setQ("");
   };
+  const marked = groupsOn(path, search);
+  const item = (l: NavLink) => (
+    <div key={l.href}>
+      <Link href={l.href} className={isOn(path, l.href, search) && !l.subs?.some((x) => isOn(path, x.href, search)) ? "active" : ""} title={l.hint} onClick={() => setOpen(null)}>
+        {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
+        {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
+      </Link>
+      {l.subs && <div className="nav-subs">{l.subs.map((x) => (
+        <Link key={x.href} href={x.href} className={isOn(path, x.href, search) ? "active" : ""} title={`${l.label}: ${x.label}`} onClick={() => setOpen(null)}>{x.label}</Link>))}</div>}
+    </div>
+  );
   return (
     <>
+    <Address onChange={setSearch} />
     <nav className="nav" ref={bar}>
       <Link href={s.start_page === "map" ? "/" : "/briefing"} className="brand">Worldmodel</Link>
       {GROUPS.map((g) => {
-        const here = g.links.some((l) => isOn(path, l.href, search) || !!l.subs?.some((x) => isOn(path, x.href, search)));
+        const isOpen = open?.label === g.label;
+        const shown = g.links.filter((l) => isOffered(l.href, s, viewOnly));
+        const cols = headings(shown);
         return (
-          <div key={g.label} className={`nav-group${open === g.label ? " open" : ""}`}>
-            <button className={`nav-group-btn${here ? " active" : ""}`} aria-expanded={open === g.label} title={g.hint}
-              onClick={() => setOpen(open === g.label ? null : g.label)}>
+          <div key={g.label} className={`nav-group${isOpen ? " open" : ""}`}>
+            <button className={`nav-group-btn${marked.includes(g.label) ? " active" : ""}`} aria-expanded={isOpen} title={g.hint}
+              onClick={(e) => setOpen(isOpen ? null : { label: g.label, at: e.currentTarget.offsetLeft })}>
               {g.label}{g.label === "Data" && todo > 0 && <span className="badge" title={badge === "all" ? `${todo} things on the To do list` : `${todo} new on the To do list since you last opened it`}>{todo}</span>}
               {g.label === "Data" && problem && (
                 <span className="nav-alert" role="status"
@@ -159,39 +183,13 @@ export default function Nav() {
               )}
               {" "}<span aria-hidden="true" className="caret">▾</span>
             </button>
-            {open === g.label && (() => {
-              const shown = g.links.filter((l) => isOffered(l.href, s, viewOnly));
-              const item = (l: NavLink) => (
-                <Fragment key={l.href}>
-                  <Link href={l.href} role="menuitem" className={isOn(path, l.href, search) && !l.subs?.some((x) => isOn(path, x.href, search)) ? "active" : ""} title={l.hint} onClick={() => setOpen(null)}>
-                    {l.label}{l.href === "/todo" && todo > 0 && <span className="badge">{todo}</span>}
-                    {l.href === "/spotting" && finds > 0 && <span className="badge" title={`${finds} new satellite finds this week worth a look`}>{finds}</span>}
-                  </Link>
-                  {l.subs && <div className="nav-subs">{l.subs.map((x) => (
-                    <Link key={x.href} href={x.href} role="menuitem" className={isOn(path, x.href, search) ? "active" : ""} title={`${l.label}: ${x.label}`} onClick={() => setOpen(null)}>{x.label}</Link>))}</div>}
-                </Fragment>
-              );
-              const cols = [...new Set(shown.map((l) => l.col).filter(Boolean))] as string[];
-              const favs = s.favourites ?? [];
-              return (
-                <div className={`nav-menu${cols.length ? ` nav-panel cols-${cols.length}` : ""}`} role="menu">
-                  {cols.length ? cols.map((c) => (
-                    <div key={c} className="nav-col"><div className="nav-col-head">{c}</div>{shown.filter((l) => l.col === c).map(item)}</div>
-                  )) : <>
-                    {g.label === "Mine" && <>
-                      <div className="nav-col-head">Favourites</div>
-                      {favs.length ? favs.map((f) => <Link key={f.href} href={f.href} role="menuitem" className={path + search === f.href ? "active" : ""} title={f.href}>★ {f.name}</Link>)
-                        : <span className="nav-empty">Press ☆ on the menu bar to keep a page here</span>}
-                      {recent.length > 0 && <div className="nav-col-head">Recent</div>}
-                      {recent.map((r) => <Link key={r.href} href={r.href} role="menuitem" title={r.href}>{r.label} <span className="muted small">· {ago(r.at)}</span></Link>)}
-                      <div className="nav-col-head">Kept</div>
-                    </>}
-                    {shown.map(item)}
-                  </>}
-                  {g.label !== "Explore" && <Link href="/pages" role="menuitem" className="nav-all">All pages →</Link>}
-                </div>
-              );
-            })()}
+            {isOpen && (
+              <div className="nav-menu" role="group" aria-label={g.label} style={{ "--at": `${open.at}px`, "--n": cols.length } as CSSProperties}>
+                {g.label === "Mine" && <MineLists here={here} onOpen={() => setOpen(null)} />}
+                {cols.map((c) => <div key={c} className="nav-col"><div className="nav-col-head">{c}</div>{shown.filter((l) => (l.col ?? "") === c).map(item)}</div>)}
+                {g.label !== "Explore" && <Link href="/pages" className="nav-all" onClick={() => setOpen(null)}>All pages →</Link>}
+              </div>
+            )}
           </div>
         );
       })}
@@ -199,9 +197,9 @@ export default function Nav() {
       <Link href="/briefing" className={`nav-quick${path === "/briefing" ? " active" : ""}`} title="Everything new since the last refresh">Briefing</Link>
       {/* The map page's own bar goes here in its compact look on a wide window. */}
       <div id="nav-page-slot" className="nav-slot" />
-      <span className="spacer" />
+      {s.nav_favourites !== false && (s.favourites ?? []).length > 0 ? <BarFavourites here={here} /> : <span className="spacer" />}
       {viewOnly ? <span className="nav-viewonly" title="This app is shared read-only with other computers on the network. Changes can be made on the computer it runs on.">View only</span>
-        : <FavouriteStar path={path} />}
+        : <FavouriteStar key={path} here={here} />}
       <WidthButton path={path} />
       {s.ai_enabled && (
         <input className="nav-ask" type="search" value={q} placeholder="Ask AI…" aria-label="Ask the local AI"
@@ -214,52 +212,3 @@ export default function Nav() {
     </>
   );
 }
-
-// On a phone (narrow screens) the menu groups give way to a bar along the bottom:
-// Today, Map, Search, Mine and Menu, the last two opening a full-screen list.
-function PhoneBar({ path, search, viewOnly }: { path: string; search: string; viewOnly: boolean }) {
-  const s = useSettings();
-  const [sheet, setSheet] = useState<"mine" | "menu" | null>(null);
-  const [recent, setRecent] = useState<Recent[]>([]);
-  useEffect(() => setSheet(null), [path]);
-  useEffect(() => { if (sheet === "mine") setRecent(readRecent()); }, [sheet]);
-  const link = (l: NavLink) => (
-    <Fragment key={l.href}>
-      <Link href={l.href} className={isOn(path, l.href, search) ? "active" : ""}>{l.label}</Link>
-      {l.subs && <div className="nav-subs">{l.subs.map((x) => <Link key={x.href} href={x.href} className={isOn(path, x.href, search) ? "active" : ""}>{x.label}</Link>)}</div>}
-    </Fragment>
-  );
-  const mine = GROUPS.find((g) => g.label === "Mine")?.links ?? [];
-  return (
-    <>
-      {sheet && (
-        <div className="phone-sheet" role="dialog" aria-label={sheet === "mine" ? "Mine" : "Menu"}>
-          <div className="phone-sheet-head"><b>{sheet === "mine" ? "Mine" : "All pages"}</b>
-            <button className="link-btn" onClick={() => setSheet(null)} aria-label="Close">Close ✕</button></div>
-          {sheet === "mine" ? <>
-            <div className="nav-col-head">Favourites</div>
-            {(s.favourites ?? []).length ? (s.favourites ?? []).map((f) => <Link key={f.href} href={f.href}>★ {f.name}</Link>)
-              : <span className="nav-empty">Press ☆ on a page to keep it here (on a wider screen)</span>}
-            {recent.length > 0 && <div className="nav-col-head">Recent</div>}
-            {recent.map((r) => <Link key={r.href} href={r.href}>{r.label} <span className="muted small">· {ago(r.at)}</span></Link>)}
-            <div className="nav-col-head">Kept</div>
-            {mine.map(link)}
-          </> : GROUPS.map((g) => (
-            <div key={g.label}>
-              <div className="nav-col-head">{g.label}</div>
-              {g.links.filter((l) => isOffered(l.href, s, viewOnly)).map(link)}
-            </div>
-          ))}
-        </div>
-      )}
-      <nav className="phone-bar" aria-label="Phone menu">
-        <Link href="/briefing" className={path === "/briefing" ? "active" : ""}><span aria-hidden="true">☀</span>Today</Link>
-        <Link href="/" className={path === "/" ? "active" : ""}><span aria-hidden="true">◍</span>Map</Link>
-        <button onClick={() => window.dispatchEvent(new Event("worldmodel-search"))}><span aria-hidden="true">⌕</span>Search</button>
-        <button className={sheet === "mine" ? "active" : ""} onClick={() => setSheet(sheet === "mine" ? null : "mine")}><span aria-hidden="true">★</span>Mine</button>
-        <button className={sheet === "menu" ? "active" : ""} onClick={() => setSheet(sheet === "menu" ? null : "menu")}><span aria-hidden="true">☰</span>Menu</button>
-      </nav>
-    </>
-  );
-}
-

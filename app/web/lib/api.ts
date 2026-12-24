@@ -469,7 +469,7 @@ export type Settings = {
   forecast_ranges: "80+95" | "80" | "none";
   forecast_official: boolean; // also draw the IMF's, OECD's and World Bank's own projections
   forecast_scores_keep: boolean; // save each refresh's forecasts and score them as figures come in
-  forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Predictions > Track record
+  forecast_backtest_years: number; // years of weekly flu and RSV forecasts back-tested on Forecasts > Track record
   forecast_yearly_max: number; // yearly figures whose forecasts are kept and scored (headline 8, then the most covered)
   forecast_backtest_wide: boolean; // back-test those other yearly figures too, in the background
   forecast_guards: boolean; // check each forecast before keeping it; hold back units slips, stale figures, impossible chances
@@ -760,6 +760,7 @@ export type Settings = {
   money_unit: "usd" | "nzd" | "ppp"; // money figures as stored (US$), in NZ$ or in fair-price (PPP) dollars
   money_per_person: boolean; // money totals divided by population
   favourites: { name: string; href: string }[]; // pages you starred (Mine menu)
+  nav_favourites: boolean; // favourites on the menu bar too, as many as fit
   colour_safe: boolean; // colours that work for red-green colour blindness
   text_size: "normal" | "large" | "larger";
   page_width: "narrow" | "wide" | "whole"; // how wide pages may spread (Settings > Look and feel)
@@ -2202,7 +2203,7 @@ function batchedSeries(indicator: string, entities: string[], start?: number, en
   });
 }
 
-// Forecasts > Scores: back-tests and the running record of the app's own forecasts.
+// Forecasts > Track record: back-tests and the running record of the app's own forecasts.
 export type ScoreRow = {
   h: number; group?: "all" | "key"; e?: string; name?: string; n: number;
   mae?: number; rel?: number; bias?: number; cover?: number | null; cover95?: number | null;
