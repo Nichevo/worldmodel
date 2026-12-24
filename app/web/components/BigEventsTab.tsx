@@ -14,6 +14,7 @@ import {
 import { useEntityNames } from "@/lib/flags";
 import { useSettings } from "@/lib/settings";
 import { dayText } from "@/lib/format";
+import { inkOn } from "@/lib/look";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const KINDS: Kind[] = ["EQ", "TC", "FL", "WF", "VO", "TS", "DR", "OT"];
@@ -25,7 +26,7 @@ function Dot({ kind }: { kind: Kind }) {
 
 function Alert({ a }: { a: string | null | undefined }) {
   if (!a) return null;
-  return <span className="chip-conf" style={{ background: ALERT_COLOUR[a] ?? "#888", color: a === "yellow" ? "#222" : "#fff", marginLeft: 6 }}>{a}</span>;
+  return <span className="chip-conf" style={{ background: ALERT_COLOUR[a] ?? "#888", color: inkOn(ALERT_COLOUR[a] ?? "#888"), marginLeft: 6 }}>{a}</span>;
 }
 
 export default function BigEventsTab() {

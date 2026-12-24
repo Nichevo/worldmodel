@@ -5,6 +5,7 @@ import AskButton from "@/components/AskButton";
 import { get } from "@/lib/api";
 import ResearchNote from "@/components/ResearchNote";
 import { timeText } from "@/lib/format";
+import { textIn } from "@/lib/look";
 
 // Space > Earth orbit: how close orbit is to a debris chain reaction (Kessler syndrome).
 // Four plain signals, then objects by height, objects in orbit over time with the big breakups,
@@ -46,7 +47,7 @@ const Key = ({ items }: { items: [string, string][] }) => (
   </div>
 );
 const Tag = ({ level, children }: { level: Signal["level"]; children: React.ReactNode }) => (
-  <span className="small" style={{ padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap", fontWeight: 600, color: LEVEL[level][0], background: `color-mix(in srgb, ${LEVEL[level][0]} 15%, transparent)` }}>{children}</span>
+  <span className="small" style={{ padding: "1px 8px", borderRadius: 999, whiteSpace: "nowrap", fontWeight: 600, color: textIn(LEVEL[level][0]), background: `color-mix(in srgb, ${LEVEL[level][0]} 15%, transparent)` }}>{children}</span>
 );
 
 function Shelf({ cat }: { cat: Catalogue }) {
@@ -151,7 +152,7 @@ export default function OrbitView() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
           {d.signals.map((s) => (
             <div key={s.id} style={{ borderLeft: `6px solid ${LEVEL[s.level][0]}`, padding: "8px 12px", background: "color-mix(in srgb, var(--ink, #000) 4%, transparent)", borderRadius: 8 }}>
-              <div className="small" style={{ color: LEVEL[s.level][0], fontWeight: 600 }}>{LEVEL[s.level][1]}: {s.label}</div>
+              <div className="small" style={{ color: textIn(LEVEL[s.level][0]), fontWeight: 600 }}>{LEVEL[s.level][1]}: {s.label}</div>
               <div style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.15, whiteSpace: "nowrap" }}>{s.value}</div>
               <div className="small ink-2">{s.say}</div>
             </div>))}

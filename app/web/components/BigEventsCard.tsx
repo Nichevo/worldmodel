@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useSettings } from "@/lib/settings";
 import { ALERT_COLOUR, KIND_COLOUR, eventHref, newCount, rangeText, whenText } from "@/lib/bigevents";
 import { maxarList, type MaxarEvent } from "@/lib/watches";
+import { textIn } from "@/lib/look";
 
 type Got = Awaited<ReturnType<typeof newCount>>;
 const SEEN_KEY = "worldmodel.bigevents.notified";
@@ -50,7 +51,7 @@ export default function BigEventsCard() {
               <i style={{ width: 10, height: 10, borderRadius: 5, display: "inline-block", background: KIND_COLOUR[e.kind] ?? "#475569", flex: "none" }} />
               <Link href={eventHref(e.id)}><b>{e.name}</b></Link>
               <span className="muted small">{e.kind_name} · {whenText(e.time).ago}</span>
-              {e.alert && <span className="small" style={{ color: ALERT_COLOUR[e.alert] ?? undefined }}>{e.alert} alert</span>}
+              {e.alert && <span className="small" style={{ color: textIn(ALERT_COLOUR[e.alert]) }}>{e.alert} alert</span>}
               {e.deaths_likely && <span className="small">deaths likely {rangeText(e.deaths_likely)}</span>}
               <span className="spacer" />
               {e.new > 0 && <span className="news-chip" title="New since you last opened it">{e.new} new</span>}

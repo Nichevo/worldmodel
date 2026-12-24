@@ -10,6 +10,7 @@ import { openAsk } from "@/lib/ai";
 import { get } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { GROUP_COLOUR, partValue, stressApi, stressColour, type StressOne, type StressPastOne } from "@/lib/stress";
+import { textIn } from "@/lib/look";
 
 // "Trouble here": one country card with four views of the same thing, so the country page does not stack three
 // cards that overlap. Now = Stress now (what is happening, part by part); Building up = the pressures over time
@@ -109,7 +110,7 @@ export default function StressCard({ entity, name }: { entity: string; name: str
       {tab === "now" && (!d ? <p className="small muted">Working it out…</p> : !r ? <p className="small muted">Nothing recorded for {name} in the parts the score uses.</p> : (
         <>
           <div className="stress-head">
-            <span className="stress-score" style={{ color: stressColour(r.score) }}>{r.score.toFixed(1)}</span>
+            <span className="stress-score" style={{ color: textIn(stressColour(r.score)) }}>{r.score.toFixed(1)}</span>
             <span className="small">out of 10 · #{r.rank} of {d.of} countries · {r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)} on a week before · {r.known} of {r.of} parts
               {r.together && <span className="stress-flag" title={`${r.jumping.length} parts jumped this week`}>{r.jumping.length} jumping together</span>}</span>
           </div>

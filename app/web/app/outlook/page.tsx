@@ -22,6 +22,7 @@ import ResearchNote from "@/components/ResearchNote";
 import { stressColour } from "@/lib/stress";
 import { type Past, StripBar, TroubleStoryBody, fmt as fmtTrouble, fmtChange } from "@/components/outlook/TroubleStory";
 import { dayText } from "@/lib/format";
+import { textIn } from "@/lib/look";
 
 type Tab = "trouble" | "recession" | "nowcasts" | "nzcast" | "calendar" | "attention";
 const KEY = ["NZL", "AUS", "GBR", "USA"];
@@ -323,7 +324,7 @@ function TroubleTab() {
                 {cols.map(([k]) => <td key={k} style={view === "past" ? { verticalAlign: "top" } : undefined}>
                   {view === "now" ? cell((r as TroubleRow)[k], k) : pastCell((r as PastRow)[k])}</td>)}
                 {view === "now" && <><td>{(r as TroubleRow).stress != null ? <Link href={`/stress?pick=${r.entity}`} onClick={(e) => e.stopPropagation()}
-                  style={{ fontWeight: 600, color: stressColour((r as TroubleRow).stress!) }}>{(r as TroubleRow).stress!.toFixed(1)}</Link> : <span className="muted">–</span>}</td>
+                  style={{ fontWeight: 600, color: textIn(stressColour((r as TroubleRow).stress!)) }}>{(r as TroubleRow).stress!.toFixed(1)}</Link> : <span className="muted">–</span>}</td>
                   <td className="small muted" style={{ whiteSpace: "normal", minWidth: 180 }}>{mainReasons(r as TroubleRow).map((x) => x.label.replace(/ \((score|log|log ratio)\)$/, "").toLowerCase()).join("; ") || "–"}</td></>}
               </tr>
               {view === "now" && cols.map(([k, label]) => { const c = (r as TroubleRow)[k] as TroubleCell | undefined;

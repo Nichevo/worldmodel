@@ -912,7 +912,7 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 .events-map { height: 480px; display: flex; flex-direction: column; }
 .events-filters select { max-width: 180px; }
 .nav-ask { width: 150px; }
-.warn-text { color: var(--series-2); }
+.warn-text { color: color-mix(in srgb, var(--series-2) 75%, var(--ink)); }
 .section-head { font-size: 1.15rem; margin: 18px 0 4px; padding-top: 8px; border-top: 1px solid var(--border); }
 .profile-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .profile-section > div:empty { display: none; } /* a card with nothing to show */

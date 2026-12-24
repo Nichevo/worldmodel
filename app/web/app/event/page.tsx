@@ -21,6 +21,7 @@ import { useEntityNames } from "@/lib/flags";
 import { useTabName } from "@/lib/tabname";
 import { askEventChange, pictureSources } from "@/lib/watches";
 import { timeText, utc, dayText } from "@/lib/format";
+import { inkOn } from "@/lib/look";
 
 const errText = (e: unknown) => String((e as Error).message || e).replace(/^\d+: /, "");
 const pct = (p: number) => (p >= 0.995 ? ">99%" : p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`);
@@ -89,7 +90,7 @@ function EventScreen() {
             <div className="small muted">{ev.kind_name}{ev.country ? ` · ${names(ev.country)}` : ""} · {w.local} your time{w.ago ? ` · ${w.ago}` : ""}
               {off.depth_km != null ? ` · ${Math.round(off.depth_km)} km deep` : ""}{off.felt ? ` · ${off.felt.toLocaleString()} felt reports` : ""}</div>
           </div>
-          {alert && <span className="chip-conf" style={{ background: ALERT_COLOUR[alert] ?? "#888", color: alert === "yellow" ? "#222" : "#fff" }}>
+          {alert && <span className="chip-conf" style={{ background: ALERT_COLOUR[alert] ?? "#888", color: inkOn(ALERT_COLOUR[alert] ?? "#888") }}>
             {off.pager?.deaths_likely ? `PAGER ${alert}: ${rangeText(off.pager.deaths_likely)} deaths most likely` : `${off.source === "gdacs" || ev.size?.gdacs ? "GDACS" : "Alert"} ${alert}`}</span>}
           {!!newAtOpen && !at && <span className="chip-conf" style={{ background: "var(--accent)" }}>{newAtOpen} new since you looked</span>}
         </div>

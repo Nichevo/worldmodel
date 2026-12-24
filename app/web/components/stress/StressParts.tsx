@@ -8,6 +8,7 @@ import CardAsk from "@/components/CardAsk";
 import ResearchNote from "@/components/ResearchNote";
 import { openAsk } from "@/lib/ai";
 import { GROUP_COLOUR, partValue, stressColour, type StressPart, type StressRow, type StressWorld } from "@/lib/stress";
+import { textIn } from "@/lib/look";
 
 type Meta = Pick<StressWorld, "parts" | "groups" | "total_weight" | "together">;
 
@@ -57,7 +58,7 @@ export function Breakdown({ r, w, name }: { r: StressRow; w: Meta & Partial<Stre
   return (
     <div className="small" style={{ padding: "6px 0" }}>
       <div className="row" style={{ gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-        <b style={{ fontSize: 26, color: stressColour(r.score) }}>{r.score.toFixed(1)}</b>
+        <b style={{ fontSize: 26, color: textIn(stressColour(r.score)) }}>{r.score.toFixed(1)}</b>
         <span className="muted">out of 10 · #{r.rank} · {r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)} on a week before · {r.known} of {r.of} parts have a figure</span>
         <span className="spacer" />
         <CardAsk onAsk={ask} />

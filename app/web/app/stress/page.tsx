@@ -18,6 +18,7 @@ import { GROUP_COLOUR, partValue, stressApi, stressColour, stressWorld, type Str
   type StressWorld } from "@/lib/stress";
 import { mapLayersHref } from "@/lib/workspace";
 import { dayText } from "@/lib/format";
+import { textIn } from "@/lib/look";
 
 // Every country's stress now: sortable on any column, each row opens to show where its score comes from, a
 // "building up" view (pressures piling up with little fighting yet) and a Past view (monthly scores from 2018).
@@ -175,7 +176,7 @@ function StressPage() {
                   <td className="num">{r.rank}</td>
                   <td style={{ whiteSpace: "nowrap" }}><span className="muted">{open === r.entity_id ? "▾ " : "▸ "}</span><Flag id={r.entity_id} /> <Link href={`/entity/${r.entity_id}#stress`} onClick={(e) => e.stopPropagation()}>{r.name}</Link>
                     {r.known < r.of ? <span className="muted" title={`${r.of - r.known} parts have no figure for ${r.name} and are left out`}> ({r.known}/{r.of})</span> : null}</td>
-                  <td className="num"><b style={{ color: stressColour(r.score) }}>{r.score.toFixed(1)}</b></td>
+                  <td className="num"><b style={{ color: textIn(stressColour(r.score)) }}>{r.score.toFixed(1)}</b></td>
                   <td><GroupBar r={r} groups={d.groups} /></td>
                   <td className="num" title={d.week_ends.map((w, i) => `${dayText(w)}: ${r.weeks[i]?.toFixed(1)}`).slice(-8).join("\n")}
                     style={{ color: r.week_change > 0 ? "var(--bad, #c92a2a)" : r.week_change < 0 ? "var(--good, #2e7d32)" : undefined }}>{r.week_change > 0 ? "+" : ""}{r.week_change.toFixed(1)}</td>
@@ -264,7 +265,7 @@ function PastView({ d, groups }: { d: StressWorld; groups: Map<string, Set<strin
                 <td style={{ whiteSpace: "nowrap" }}><span className="muted">{open === r.entity_id ? "▾ " : "▸ "}</span><Flag id={r.entity_id} /> {r.name}</td>
                 <td className="num">{r.months_high}</td>
                 <td>{r.last_high ? (r.last_high === p.months[p.months.length - 1] ? "now" : r.last_high) : <span className="muted">never</span>}</td>
-                <td>{dayText(r.worst.month)}: <b style={{ color: stressColour(r.worst.score) }}>{r.worst.score.toFixed(1)}</b>{r.worst.groups.length ? <span className="muted"> ({r.worst.groups.join(", ")})</span> : null}</td>
+                <td>{dayText(r.worst.month)}: <b style={{ color: textIn(stressColour(r.worst.score)) }}>{r.worst.score.toFixed(1)}</b>{r.worst.groups.length ? <span className="muted"> ({r.worst.groups.join(", ")})</span> : null}</td>
                 <td className="num">{r.mean.toFixed(1)}</td>
                 <td><ScoreStrip v={r.strip} labels={p.months} height={18} /></td>
               </tr>
