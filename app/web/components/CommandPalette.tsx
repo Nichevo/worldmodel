@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FIND_HINT } from "@/components/FindBox";
 import FindList, { useFindKeys } from "@/components/FindList";
-import { readRecent } from "@/components/Nav";
 import { useFind, type Found } from "@/lib/find";
+import { readRecent } from "@/lib/recent";
 
 // Ctrl+K (Cmd+K on a Mac), or Search on the phone bar: the menu bar's search from anywhere. Before you type it lists the pages you opened last.
 export default function CommandPalette() {

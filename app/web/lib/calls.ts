@@ -1,5 +1,5 @@
 // Every prediction in one list (API /calls): the app's own forecasts, your log and crowd questions,
-// in one shape, for Predictions > Coming up and Look back, the Briefing, the country page and charts.
+// in one shape, for Forecasts > Coming up and Look back, the Briefing, the country page and charts.
 
 import { get, send } from "@/lib/api";
 

@@ -121,7 +121,7 @@ export function ServicesTab({ openShip, initial = "" }: { openShip: (id: string)
   const learn = () => { setBusy(true); send("POST", "/live/services/learn").then(load).catch((e) => setErr(String(e.message ?? e))).finally(() => setBusy(false)); };
   return (
     <section className="card">
-      <div className="row" style={{ alignItems: "baseline", gap: 8 }}><h2 style={{ margin: 0 }}>Shipping services</h2><span className="spacer" />
+      <div className="row" style={{ alignItems: "baseline", gap: 8 }}><h2 style={{ margin: 0 }}>{t ? `${t.services.length} loops learned` : "Loops learned"}</h2><span className="spacer" />
         <button className="small" onClick={learn} disabled={busy}>{busy ? "Learning…" : "Learn again now"}</button></div>
       <p className="caption">Container lines sail fixed loops: the same ports in the same order, a ship every week or so. These loops are learned from the port calls we saw,
         once a ship has sailed every leg twice, and they firm up slowly as more calls are kept. Ships on the same loop make one service. The typical stay and the days between ports

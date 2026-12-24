@@ -28,7 +28,7 @@ function GroupsPage() {
   const kinds = Object.entries(d.kinds).filter(([k]) => d.groups.some((g) => g.kind === k));
   return (
     <Grid>
-      <h1 style={{ margin: 0 }}>Alliances, unions and blocs</h1>
+      <h1 style={{ margin: 0 }}>Alliances and blocs</h1>
       <p className="muted small">What each group is, who is in it today, who watches, partners, waits to join, is suspended or leaving,
         and how much of the world's people and economy its members hold. Open one for whether an attack on one binds the others,
         how it decides and who leads it.</p>

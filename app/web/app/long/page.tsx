@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import BigCycles from "@/components/cycles/BigCycles";
 import Grid from "@/components/Grid";
@@ -10,31 +10,17 @@ import LongCharts, { useLongOverview } from "@/components/long/LongCharts";
 import { Cycle, Factors, ThenAndNow } from "@/components/long/Order";
 import Weapons from "@/components/long/Weapons";
 import WorldYearMap from "@/components/long/WorldYearMap";
+import SideTabs from "@/components/SideTabs";
 import type { LongOverview } from "@/lib/api";
 import { yl } from "@/lib/long";
+import { LONG_VIEWS, viewIds } from "@/lib/views";
 
 // The Long history page: figures over centuries, empires' size and borders, who ruled
 // where, then and now, the eight factors and the big cycle. Explore > Long history.
-const TABS = [
-  { id: "charts", label: "Long charts" },
-  { id: "map", label: "World map by year" },
-  { id: "empires", label: "Age of empires" },
-  { id: "ruled", label: "Who ruled where" },
-  { id: "thennow", label: "Then and now" },
-  { id: "factors", label: "Eight factors" },
-  { id: "cycle", label: "The cycle" },
-  { id: "bigcycles", label: "Big cycles" },
-  { id: "voyages", label: "Voyages" },
-  { id: "weapons", label: "Weapons" },
-] as const;
-type Tab = (typeof TABS)[number]["id"];
-
 function LongPage() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "charts") as Tab;
+  const asked = useSearchParams().get("tab");
+  const tab = asked === "cycle" ? "bigcycles" : viewIds(LONG_VIEWS).find((t) => t === asked) ?? "charts"; // The cycle is part of Big cycles now
   const { o, error } = useLongOverview();
-  const go = (t: Tab) => router.replace(t === "charts" ? "/long" : `/long?tab=${t}`, { scroll: false });
   if (error) return <p className="error">{error}</p>;
   if (!o) return <p className="muted">Loading…</p>;
   const c = o.counts;
@@ -48,17 +34,14 @@ function LongPage() {
           {c.history_events ? `${c.history_events.toLocaleString("en")} events far back` : "no events yet"}
         </span>
       </div>
-      <div className="seg" role="tablist" aria-label="Views">
-        {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => go(t.id)}>{t.label}</button>)}
-      </div>
+      <SideTabs page={LONG_VIEWS} tab={tab}>
       {tab === "charts" && <LongCharts o={o} />}
       {tab === "map" && <WorldYearMap o={o} />}
       {tab === "empires" && <AgeOfEmpires o={o} />}
       {tab === "ruled" && <WhoRuled o={o} />}
       {tab === "thennow" && <ThenAndNow o={o} />}
       {tab === "factors" && <Factors o={o} />}
-      {tab === "cycle" && <Cycle o={o} />}
-      {tab === "bigcycles" && <BigCycles />}
+      {tab === "bigcycles" && <><Cycle o={o} /><BigCycles /></>}
       {tab === "voyages" && <Voyages o={o} />}
       {tab === "weapons" && <Weapons />}
       <p className="caption">
@@ -67,6 +50,7 @@ function LongPage() {
         there is no year 0. The main <Link href="/">Map</Link> has a &quot;World in year…&quot; layer, and each country page a
         Long view card. Switches and limits: <Link href="/settings#long-history">Settings &gt; Long history</Link>.
       </p>
+      </SideTabs>
     </Grid>
   );
 }

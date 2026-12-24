@@ -9,12 +9,15 @@ import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import { openAsk } from "@/lib/ai";
 import { logHistory } from "@/lib/history";
+import { useView } from "@/lib/tab";
+import { INVENTION_VIEWS } from "@/lib/views";
 import {
   type Along, type CrowdMatch, type Dot, type FutureCard as FutureCardData, type FutureList, type InventionCard, type InventionChart,
   type InventionList, catVar, futureChartOption, futureOption, inventionChartOption, inventionsApi, startFor, timelineOption, yearText,
 } from "@/lib/inventions";
 import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
+import Tabs from "@/components/Tabs";
 
 // Inventions over time: a timeline in ten categories, a card for each invention with how it
 // spread and the changes seen around it, any measure with the inventions along it, and a list.
@@ -28,7 +31,7 @@ const NOW = new Date().getFullYear();
 function InventionsView() {
   const router = useRouter();
   const params = useSearchParams();
-  const tab = (["next", "along", "list"].includes(params.get("tab") ?? "") ? params.get("tab") : "timeline") as Tab;
+  const [tab] = useView<Tab>(INVENTION_VIEWS);
   const id = params.get("id");
   const [d, setD] = useState<InventionList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,11 +57,7 @@ function InventionsView() {
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{d ? d.inventions.length : "Over a hundred"} inventions from stone tools to large language models, in
         ten categories. Pick one to see how it spread and the changes in health, food, work and growth seen around the same time.
         {" "}{d?.caution} Coming next has the ones still expected, with the years people expect them.</p>
-      <div className="seg" role="tablist">
-        {([["timeline", "Timeline"], ["next", "Coming next"], ["along", "Changes over time"], ["list", "List"]] as [Tab, string][]).map(([t, label]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""}
-            onClick={() => set({ tab: t === "timeline" ? null : t })}>{label}</button>))}
-      </div>
+      <Tabs page={INVENTION_VIEWS} tab={tab} />
       {tab === "timeline" && d && <Timeline d={d} id={id} fut={fut} onFuture={() => setWantFut(true)}
         onPick={(iid) => (iid.startsWith("future:") ? set({ tab: "next", id: iid.slice(7) }) : set({ id: iid }))} />}
       {tab === "next" && (fut ? <ComingNext f={fut} id={id} onPick={(fid) => set({ id: fid })} /> : <p className="muted">Loading the expected inventions…</p>)}

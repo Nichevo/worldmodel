@@ -1,6 +1,6 @@
 "use client";
 
-// Predictions > Where they disagree: open questions that several voices answer (the app, the IMF, OECD and
+// Forecasts > Where they disagree: open questions that several voices answer (the app, the IMF, OECD and
 // World Bank, ViEWS, the New York Fed), furthest apart first, with the team's one best guess.
 import { useEffect, useState } from "react";
 import CallCard from "@/components/calls/CallCard";

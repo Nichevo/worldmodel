@@ -5,12 +5,16 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import DeadEnd from "@/components/DeadEnd";
 import Grid, { Guarded } from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import { api, type GuideExplain, type GuideFile, type GuideSource, type GuideTable } from "@/lib/api";
 import { HOW_CLASS, ago, bytes, seconds } from "@/lib/guide";
+import { useHash } from "@/lib/follow";
+import { useTab } from "@/lib/tab";
 import { useTabName } from "@/lib/tabname";
 
 type Tab = "about" | "how" | "sends" | "keep" | "history";
-const TABS: [Tab, string][] = [["about", "About and API"], ["how", "How it works"], ["sends", "What it sends"], ["keep", "What we keep"], ["history", "Refresh history"]];
+const TABS: { id: Tab; label: string }[] = [{ id: "about", label: "About and API" }, { id: "how", label: "How it works" }, { id: "sends", label: "What it sends" },
+  { id: "keep", label: "What we keep" }, { id: "history", label: "Refresh history" }];
 
 // One source in the Source guide: what it is and how its API works, what its files hold,
 // what the warehouse keeps from it (columns with meanings, units and example rows) and its vintages.
@@ -19,21 +23,17 @@ export default function GuideSourcePage() {
   const [g, setG] = useState<GuideSource | null>(null);
   const [error, setError] = useState<string | null>(null);
   useTabName(g?.source.name);
-  const [tab, setTab] = useState<Tab>("about");
-  useEffect(() => {
-    const h = window.location.hash.slice(1) as Tab;
-    if (TABS.some(([t]) => t === h)) setTab(h);
-    api.guideSource(id).then(setG).catch((e) => setError(String(e.message || e)));
-  }, [id]);
-  const pick = (t: Tab) => { setTab(t); window.history.replaceState(null, "", `#${t}`); };
+  const hash = useHash(); // older links name the tab after a #
+  const [tab] = useTab(TABS.map((t) => t.id), TABS.find((t) => t.id === hash)?.id ?? "about");
+  useEffect(() => { api.guideSource(id).then(setG).catch((e) => setError(String(e.message || e))); }, [id]);
 
   if (error) return <DeadEnd what="data source" id={id} error={error} list={{ href: "/guide", label: "All data sources" }} />;
   if (!g) return <p className="muted">Loading…</p>;
   const s = g.source;
   // A live feed keeps nothing, so it has only About and How it works; a tab with nothing to show is left out.
-  const shown = TABS.filter(([t]) => (t !== "how" || g.explain) && (t !== "sends" || g.profile.files)
+  const shown = TABS.filter(({ id: t }) => (t !== "how" || g.explain) && (t !== "sends" || g.profile.files)
     && (g.how !== "live" || t === "about" || t === "how"));
-  const now: Tab = shown.some(([t]) => t === tab) ? tab : "about";
+  const now: Tab = shown.some((t) => t.id === tab) ? tab : "about";
   return (
     <Grid>
       <div>
@@ -43,10 +43,8 @@ export default function GuideSourcePage() {
           {s.publisher} · <code>{s.id}</code> · <span className={`status ${HOW_CLASS[g.how]}`}>{g.how_label}</span>
           {g.fetch.last_error && <> <span className="status warn" title={g.fetch.last_error}>last refresh failed</span></>}
         </p>
-        {shown.length > 1 && <div className="tabs" role="tablist">
-          {shown.map(([t, label]) => <button key={t} role="tab" aria-pressed={now === t} onClick={() => pick(t)}>{label}</button>)}
-        </div>}
       </div>
+      {shown.length > 1 && <Tabs tabs={shown} tab={now} />}
       {now === "about" && <About g={g} />}
       {now === "how" && g.explain && <HowItWorks e={g.explain} />}
       {now === "sends" && <Sends g={g} />}

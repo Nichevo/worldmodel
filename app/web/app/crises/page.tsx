@@ -12,7 +12,7 @@ import { cssVar, seriesColor } from "@/lib/colors";
 import { useEntityNames } from "@/lib/flags";
 import CardAsk from "@/components/CardAsk";
 import { openAsk } from "@/lib/ai";
-import Grid from "@/components/Grid";
+import ShockFrame from "@/components/ShockFrame";
 import { useKeys } from "@/components/PageLook";
 import ResearchNote from "@/components/ResearchNote";
 
@@ -75,15 +75,14 @@ function CrisesPage() {
       })),
     } as EChartsOption;
   }, [d, names, kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (error) return <p className="error">{error}</p>;
-  if (!d) return <p className="muted">Loading…</p>;
+  if (error) return <ShockFrame view="crises"><p className="error">{error}</p></ShockFrame>;
+  if (!d) return <ShockFrame view="crises"><p className="muted">Loading…</p></ShockFrame>;
   if (!d.years) {
     return (
-      <div>
-        <h1>Financial crises</h1>
+      <ShockFrame view="crises">
         <p>No crisis years loaded yet. Download Reinhart and Rogoff&apos;s <i>Global Crises Data by Country</i> workbook
           (Data status has the link), save it in <code>var\manual\crisis_history</code> and run <code>.\load.bat</code>.</p>
-      </div>
+      </ShockFrame>
     );
   }
   const [y0, y1] = d.years;
@@ -97,11 +96,9 @@ function CrisesPage() {
   const kTicks = Array.from({ length: Math.floor((y1 - k0) / 10) + 1 }, (_, i) => Math.ceil(k0 / 10) * 10 + i * 10).filter((t) => t <= y1);
   const ticks = Array.from({ length: Math.floor((y1 - y0) / 25) + 1 }, (_, i) => Math.ceil(y0 / 25) * 25 + i * 25).filter((t) => t <= y1);
   return (
-    <Grid>
-      <div className="title-row">
-        <h1>Financial crises</h1>
-        <span className="muted small">Banking crises, defaults, currency crashes and runaway inflation since {y0} <ResearchNote at="page.crises.main" /></span>
-      </div>
+    <ShockFrame view="crises">
+      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>Banking crises, defaults, currency crashes and runaway inflation since {y0}: the waves across the
+        world, and each country&apos;s own. <ResearchNote at="page.crises.main" /></p>
       <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div className="seg" style={{ flexWrap: "wrap" }}>
           <button className={!kind ? "on" : ""} onClick={() => setKind("")}>All kinds</button>
@@ -201,7 +198,7 @@ function CrisesPage() {
           so a year with a banking crisis and a default counts twice. Hover a bar for its years. Source: Reinhart and Rogoff,
           Global Crises Data by Country.</p>
       </div>
-    </Grid>
+    </ShockFrame>
   );
 }
 

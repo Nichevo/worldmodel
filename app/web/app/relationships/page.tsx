@@ -11,7 +11,10 @@ import Help from "@/components/Help";
 import { api, type BuiltFilter, type EventLink, type RelationDetail, type RelationLabel, type RelationList, type RelationPair, type RelationScan } from "@/lib/api";
 import { openAsk } from "@/lib/ai";
 import { eventPathOption, lagOption, relationScatterOption } from "@/lib/charts";
+import { useView } from "@/lib/tab";
+import { RELATIONSHIP_VIEWS } from "@/lib/views";
 import ResearchNote from "@/components/ResearchNote";
+import Tabs from "@/components/Tabs";
 
 // Which figures move together, which tends to come first, and which links hold after
 // allowing for income and time; plus how figures changed after events. Never cause and effect.
@@ -44,7 +47,7 @@ function firstText(p: RelationPair): string {
 function RelationshipsPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<"pairs" | "events">(params.get("tab") === "events" ? "events" : "pairs");
+  const [tab] = useView<"pairs" | "events">(RELATIONSHIP_VIEWS);
   const [label, setLabel] = useState(params.get("label") ?? "");
   const [domain, setDomain] = useState(params.get("domain") ?? "");
   const [group, setGroup] = useState(params.get("group") ?? "");
@@ -77,10 +80,6 @@ function RelationshipsPage() {
     if (p) { u.set("x", p.x); u.set("y", p.y); } else { u.delete("x"); u.delete("y"); }
     router.replace(`/relationships?${u}`, { scroll: false });
   };
-  const switchTab = (t: "pairs" | "events") => {
-    setTab(t);
-    router.replace(`/relationships?${t === "events" ? "tab=events" : ""}`, { scroll: false });
-  };
 
   if (error) return <p className="error">{error}</p>;
   if (!list) return <p className="muted">Loading…</p>;
@@ -97,10 +96,7 @@ function RelationshipsPage() {
       ) : (
         <>
           <ScanLine scan={scan} />
-          <div className="seg" role="tablist">
-            <button role="tab" aria-selected={tab === "pairs"} className={tab === "pairs" ? "on" : ""} onClick={() => switchTab("pairs")}>Pairs of figures</button>
-            <button role="tab" aria-selected={tab === "events"} className={tab === "events" ? "on" : ""} onClick={() => switchTab("events")}>Before and after events</button>
-          </div>
+          <Tabs page={RELATIONSHIP_VIEWS} tab={tab} />
           {tab === "pairs" ? (
             <>
               <div className="chips-row small">

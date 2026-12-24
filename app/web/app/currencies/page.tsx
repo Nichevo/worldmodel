@@ -82,9 +82,9 @@ function CurrenciesPage() {
             {d.bases.map((b) => (
               <button key={b.code} className={`chip${d.base === b.code ? " on" : ""}`} aria-pressed={d.base === b.code} title={b.name}
                 onClick={() => go({ base: b.code })}>{b.code}</button>))}</div>
-          <div className="seg small" role="tablist">
+          <div className="seg small" role="group" aria-label="Which currencies">
             {([["all", "All"], ["majors", "Majors"], ["tied", "Tied to a commodity"]] as [Kind, string][]).map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => go({ kind: k })}>{label}</button>))}
+              <button key={k} aria-pressed={kind === k} className={kind === k ? "on" : ""} onClick={() => go({ kind: k })}>{label}</button>))}
           </div>
         </div>
         {!rows.length ? <p className="muted">No exchange rates stored yet. They come from the ECB and the Fed&apos;s H.10 during <code>.\refresh.bat</code>.</p> : (

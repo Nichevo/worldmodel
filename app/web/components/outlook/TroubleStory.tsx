@@ -10,7 +10,7 @@ import { get } from "@/lib/api";
 // Trouble, then and now: for one country, each kind of trouble's own past (how often, last time, worst, a strip),
 // the forecast's line over time (a dotted back-cast from today's model, then the real calls) and each change with
 // what moved it (inputs split exactly, the refitted model) and what else happened between the two calls.
-// Used under a row of Outlook > Trouble ahead and as a card on the country page.
+// Used under a row of Forecasts > Trouble ahead and as a card on the country page.
 
 export type Strip = { from: string; step: "year" | "month"; v: (number | null)[] };
 export type Past = { head: string; sub: string; strip?: Strip; list?: (string | number)[][] } & Record<string, unknown>;
@@ -198,7 +198,7 @@ export default function TroubleStory({ entity, name }: { entity: string; name: s
           text: "For each kind of trouble (economy shrinks, recession, currency crash, CrisisWatch worse, coup attempt, protest wave, deaths in fighting, fighting starts, big quake): the country's own past, the app's forecast over time and why each forecast moved." }] })} /></div>
       <TroubleStoryBody entity={entity} name={name} />
       <p className="caption">Past records come from the same figures the models learn from. The dotted line is today&apos;s model run on past months
-        (a back-cast, never scored); the solid line is what the app said at the time. <Link href="/outlook?tab=trouble">All countries on Outlook &gt; Trouble ahead</Link>.</p>
+        (a back-cast, never scored); the solid line is what the app said at the time. <Link href="/outlook?tab=trouble">All countries on Forecasts &gt; Trouble ahead</Link>.</p>
     </div>
   );
 }

@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Grid from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import { type CxArea, type CxAreas, type CxItem, type CxSearch, type CxThing, KIND_COLOUR, cxApi } from "@/lib/connections";
+import { CONNECTION_VIEWS } from "@/lib/views";
 
 // Connections (Explore > Connections): how the app's figures, pages and models hang together.
 //   The whole web   every data area, joined where the relationship scan found figures moving together
@@ -14,6 +16,7 @@ import { type CxArea, type CxAreas, type CxItem, type CxSearch, type CxThing, KI
 //   Search          one word, every kind of thing that matches, grouped
 // Nothing here says one thing causes another: links are things the data or the catalogues record.
 type Tab = "web" | "thing" | "search";
+const START = "indicator:tfr"; // what One thing opens on: births per woman
 const TOPS: [number, string][] = [[40, "Strongest 40"], [80, "80"], [0, "All"]];
 const fmt = (n: number) => n.toLocaleString("en-NZ");
 const firstWord = (name: string) => { const w = name.split(/[ ,(]/)[0]; return w === w.toUpperCase() ? w : w.toLowerCase(); };
@@ -21,9 +24,10 @@ const firstWord = (name: string) => { const w = name.split(/[ ,(]/)[0]; return w
 function ConnectionsView() {
   const router = useRouter();
   const params = useSearchParams();
-  const id = params.get("id");
   const q = params.get("q");
-  const tab: Tab = id ? "thing" : q !== null || params.get("tab") === "search" ? "search" : "web";
+  const asked = params.get("tab");
+  const id = params.get("id") ?? (asked === "thing" ? START : null);
+  const tab: Tab = id ? "thing" : q !== null || asked === "search" ? "search" : "web";
   const go = useCallback((o: { id?: string | null; q?: string | null; tab?: Tab }) => {
     const s = new URLSearchParams();
     if (o.id) s.set("id", o.id);
@@ -49,11 +53,7 @@ function ConnectionsView() {
       {web && <div className="cx-depth">{web.depth.map((d) => (
         <div key={d.what}><b>{fmt(d.n)}</b><span>{d.what}{d.more ? `, ${d.more}` : ""}</span></div>))}</div>}
       <div className="controls">
-        <div className="seg" role="tablist">
-          <button role="tab" aria-selected={tab === "web"} className={tab === "web" ? "on" : ""} onClick={() => go({ tab: "web" })}>The whole web</button>
-          <button role="tab" aria-selected={tab === "thing"} className={tab === "thing" ? "on" : ""} onClick={() => go({ id: id ?? "indicator:tfr" })}>One thing</button>
-          <button role="tab" aria-selected={tab === "search"} className={tab === "search" ? "on" : ""} onClick={() => go({ tab: "search" })}>Search</button>
-        </div>
+        <Tabs page={CONNECTION_VIEWS} tab={tab} />
         <label className="small"><input type="checkbox" checked={allLinks} onChange={(e) => setAllLinks(e.target.checked)} /> Include links seen in fewer than {web?.min_countries ?? 30} countries</label>
       </div>
       {err && <p className="error">{err}</p>}

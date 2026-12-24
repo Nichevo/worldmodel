@@ -7,14 +7,16 @@ import FindCard, { KIND_LABEL } from "@/components/FindCard";
 import { api, type DiscoverFeed, type DiscoverTab, type Find } from "@/lib/api";
 import { toast } from "@/lib/ai";
 import { useSettings } from "@/lib/settings";
+import { DISCOVER_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
 import Grid from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
+import Tabs from "@/components/Tabs";
 
 // Discover: interesting things the app finds in its own figures after each refresh (records,
 // big movers, turning points, overtakes, outliers, sources that disagree, forecast changes,
 // links from the relationship scan, new figures), and a News tab of major world news.
 // Your Interesting / Not interesting ratings tune what rises to the top.
-const TABS: [DiscoverTab, string][] = [["finds", "Finds"], ["news", "News"], ["interesting", "Interesting"], ["hidden", "Hidden"]];
 const PAGE = 40;
 // Quick date ranges: news by its day, finds by the years they cover.
 const RECENT: [number, string][] = [[1, "Past day"], [7, "Past week"], [31, "Past month"], [365, "Past year"], [3650, "Past ten years"]];
@@ -24,7 +26,7 @@ function DiscoverPage() {
   const router = useRouter();
   const params = useSearchParams();
   const s = useSettings();
-  const tab = (params.get("tab") as DiscoverTab) || "finds";
+  const [tab] = useView<DiscoverTab>(DISCOVER_VIEWS);
   const f = (k: string) => params.get(k) ?? "";
   const [feed, setFeed] = useState<DiscoverFeed | null>(null);
   const [items, setItems] = useState<Find[]>([]);
@@ -32,10 +34,10 @@ function DiscoverPage() {
   const [q, setQ] = useState(f("q"));
   const [busy, setBusy] = useState(false);
   const seen = useRef(false);
-  const set = (patch: Record<string, string>) => {
+  const set = (patch: Record<string, string>, how: "push" | "replace" = "replace") => {
     const next = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
-    router.replace(`/discover?${next}`, { scroll: false });
+    router[how](`/discover?${next}`, { scroll: false });
   };
   const query = { tab, category: f("category") || undefined, kind: f("kind") || undefined, tone: f("tone") || undefined,
     entity: f("entity") || undefined, tag: f("tag") || undefined, q: f("q") || undefined, sort: f("sort") || undefined, new: f("new") || undefined,
@@ -85,10 +87,8 @@ function DiscoverPage() {
           {feed && feed.new_count > 0 && <> <b>{feed.new_count} new</b> since your last visit.</>} <ResearchNote at="page.discover.main" label="Research: finds that may be luck" />
         </p>
       </div>
+      <Tabs page={DISCOVER_VIEWS} tab={tab} onPick={(t) => set({ tab: t, kind: "" }, "push")} />
       <div className="chips-row small">
-        <div className="seg" role="tablist" aria-label="Tab">
-          {TABS.map(([t, label]) => <button key={t} role="tab" className={tab === t ? "on" : ""} aria-selected={tab === t} onClick={() => set({ tab: t === "finds" ? "" : t, kind: "" })}>{label}</button>)}
-        </div>
         <input type="search" placeholder="Search headlines and tags" value={q} onChange={(e) => setQ(e.target.value)} style={{ minWidth: 200 }} />
         <select value={f("category")} onChange={(e) => set({ category: e.target.value })} aria-label="Category">
           <option value="">Every category</option>

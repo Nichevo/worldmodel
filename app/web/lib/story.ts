@@ -58,7 +58,7 @@ export type Step =
       about?: string; // what the figures are, for the "not loaded yet" note before the indicator is in the catalogue
       sameAxis?: boolean; // several indicators in the same unit under different names (two kinds of %): one axis
       bands?: Band[]; // periods shaded on the chart (wars, typed into the story)
-      episodes?: boolean; // also shade the app's Big episodes (Episodes page) for these places
+      episodes?: boolean; // also shade the app's Big episodes (Shocks and crises) for these places
       say: (d: SeriesData) => string }
   // How many countries pass a test, year by year.
   | { kind: "count"; indicator: string; label: string; test: (v: number) => boolean; to?: number; say: (d: CountData) => string }

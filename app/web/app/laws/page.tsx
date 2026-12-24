@@ -38,14 +38,14 @@ function LawsPage() {
   if (error) return <p className="error">{error}</p>;
   if (!rules) return <p className="muted">Loading…</p>;
   if (!rules.length) {
-    return <div><h1>Laws and rules</h1><p>No rules stored yet. Run <code>.\refresh.bat</code> to load Women, Business and the Law, crime figures and holidays.</p></div>;
+    return <div><h1>Laws</h1><p>No rules stored yet. Run <code>.\refresh.bat</code> to load Women, Business and the Law, crime figures and holidays.</p></div>;
   }
   const i = data ? data.years.indexOf(data.year ?? 0) : -1;
   const grouped = [["laws", "Laws and rules"], ["crime", "Crime and prisons"]] as const;
   const yes = data?.rows.filter((r) => r.value >= 0.5).length ?? 0;
   return (
     <Grid>
-      <div className="title-row"><h1>Laws and rules</h1> <Help note="laws" /></div>
+      <div className="title-row"><h1>Laws</h1> <Help note="laws" /></div>
       <div className="chips-row small">
         <label>Rule <select value={current ?? ""} onChange={(e) => go(e.target.value, year)}>
           {grouped.map(([d, label]) => (

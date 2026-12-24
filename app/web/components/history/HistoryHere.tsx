@@ -498,7 +498,7 @@ function More({ h }: { h: LongHere }) {
       {m.inventions.length > 0 && <div><h4>Inventions around then</h4>{m.inventions.map((i) => <p key={i.id} className="small"><Link href="/inventions">{i.name}</Link> <span className="muted">{yl(i.year)}{i.place ? `, ${i.place}` : ""}</span>{i.wiki && <> · <a href={wiki(i.wiki)!} target="_blank" rel="noreferrer">Wikipedia</a></>}</p>)}</div>}
       <h4>Long history</h4>
       <p className="small"><Link href="/long?tab=map">World map by year</Link> · <Link href="/long?tab=empires">Age of empires</Link> · <Link href="/long?tab=ruled">Who ruled where</Link>
-        {" "}· <Link href="/long?tab=thennow">Then and now</Link>{h.year >= 1500 && <> · <Link href="/long?tab=bigcycles">Big cycles</Link> · <Link href="/long?tab=factors">Eight factors</Link></>}
+        {" "}· <Link href="/long?tab=thennow">Empires then and now</Link>{h.year >= 1500 && <> · <Link href="/long?tab=bigcycles">Big cycles</Link> · <Link href="/long?tab=factors">Eight factors</Link></>}
         {" "}· <Link href="/stories">Stories</Link> · <Link href="/episodes">Episodes</Link></p>
     </>
   );

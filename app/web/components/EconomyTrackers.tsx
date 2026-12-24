@@ -75,8 +75,8 @@ export function CentralBanksTab() {
               <td className="muted">{b.next ? `${DAY(b.next.date)}${b.next.estimated ? "?" : ""}` : ""}</td>
             </tr>))}</tbody>
         </table>
-        <p className="caption">Decision dates come from the release calendar (typed in; &quot;?&quot; marks an estimated date). The full calendar is on the{" "}
-          <Link href="/outlook?tab=calendar">Outlook</Link> page.</p>
+        <p className="caption">Decision dates come from the release calendar (typed in; &quot;?&quot; marks an estimated date). The full calendar is in{" "}
+          <Link href="/outlook?tab=calendar">Forecasts &gt; Release calendar</Link>.</p>
       </div>
     </Guarded>
   );
@@ -110,7 +110,7 @@ export function CyclesTab() {
             })}
           </Grid>
         )}
-        <p className="caption">100 is the long-run trend. Rising or falling over three months. Recession odds and nowcasts are on the <Link href="/outlook">Outlook</Link> page.</p>
+        <p className="caption">100 is the long-run trend. Rising or falling over three months. What comes next: <Link href="/outlook?tab=recession">Recession odds</Link> and <Link href="/outlook?tab=nowcasts">Nowcasts</Link>.</p>
       </div>
       <div className="card" style={{ overflowX: "auto" }}>
         <h3>Yield curves: 10-year bond less 3-month rate</h3>
@@ -144,7 +144,7 @@ export function TradeTab() {
     <Guarded>
       <div className="chips-row">
         {KEY_COUNTRIES.map((k) => <button key={k.id} className={`chip${entity.id === k.id ? " on" : ""}`} onClick={() => setEntity(k)}>{k.name}</button>)}
-        <span className="small muted">Any country: its economy page&apos;s Trade section, or <Link href={`/entity/${entity.id}#trade`}>trade and partners</Link>.</span>
+        <span className="small muted">More on <Link href={`/economy/${entity.id}`}>{entity.name}&apos;s economy page</Link>, with its <Link href={`/entity/${entity.id}#flows`}>flows in and out</Link>. Any country has both.</span>
       </div>
       <Grid className="two">
         {TRADE.map((id) => { const ind = inds?.get(id); return ind

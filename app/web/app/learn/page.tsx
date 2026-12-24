@@ -4,18 +4,19 @@ import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Grid from "@/components/Grid";
 import IndicatorSelect from "@/components/IndicatorSelect";
+import Tabs from "@/components/Tabs";
 import GuessDraw from "@/components/learn/GuessDraw";
 import { api, type Entity, type Indicator, type LearnPage, type Quiz } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { setTour } from "@/lib/tour";
-import { useTab } from "@/lib/tab";
+import { useView } from "@/lib/tab";
+import { LEARN_VIEWS } from "@/lib/views";
 import ResearchNote from "@/components/ResearchNote";
 import HundredPeople from "@/components/analysis/HundredPeople";
 
 // Learn: draw your guess, a quiz made from the app's own figures, and guided tours round the app.
 type Tab = "guess" | "quiz" | "tours" | "hundred";
-const TABS: [Tab, string][] = [["guess", "Draw your guess"], ["quiz", "Quiz"], ["hundred", "100 people"], ["tours", "Guided tours"]];
 const INTRO: Record<Tab, string> = {
   guess: "The line stops partway. Draw where you think it went, then see the real line and how close you came. Pick one of the ready-made charts or any country and figure.",
   quiz: "Questions made fresh from the figures in the app: which of two countries is higher, which of four is highest, did a figure go up or down. Every answer shows the real figures.",
@@ -24,19 +25,16 @@ const INTRO: Record<Tab, string> = {
 };
 
 function LearnView() {
-  const router = useRouter();
-  const [tab, setTab] = useTab(TABS.map(([t]) => t), "guess");
+  const [tab] = useView<Tab>(LEARN_VIEWS);
   const [page, setPage] = useState<LearnPage | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const go = (t: Tab) => { setTab(t); router.replace(`/learn?tab=${t}`, { scroll: false }); };
   const reload = () => api.learn().then(setPage).catch((e) => setError(String(e.message || e)));
   useEffect(() => { reload(); logHistory({ kind: "page", title: "Learn", url: "/learn", detail: "page" }); }, []);
   if (error) return <Grid><h1>Learn</h1><p className="error">{error}</p></Grid>;
   return (
     <Grid>
       <div className="title-row"><h1>Learn</h1></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t}
-        className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
+      <Tabs page={LEARN_VIEWS} tab={tab} />
       <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]}</p>
       {!page ? <p className="muted">Loading…</p> : <>
         {tab === "guess" && <GuessTab page={page} onScored={reload} />}

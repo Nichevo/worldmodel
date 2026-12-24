@@ -8,12 +8,14 @@ import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import Grid from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import Tile from "@/components/Tile";
 import WorldMap from "@/components/WorldMapLazy";
 import CurrentWars from "@/components/wars/CurrentWars";
 import Pressures from "@/components/wars/Pressures";
 import { compact } from "@/lib/format";
 import { areaOption, lossesOption, osintApi, SIDE_COLOR, STATUS_LABEL, type FrontLine, type WarDetail, type WarSummary } from "@/lib/osint";
+import { WAR_VIEWS } from "@/lib/views";
 import { mapLayersHref } from "@/lib/workspace";
 
 // War trackers: equipment lost (seen in photos and videos, Oryx) against what the other side claims,
@@ -90,7 +92,7 @@ function WarsPage() {
   return (
     <Grid>
       <div className="title-row">
-        <h1>War trackers</h1>
+        <h2 style={{ margin: 0 }}>{w.name}</h2>
         {wars.length > 1 && (
           <select value={id} onChange={(e) => pick(e.target.value)} aria-label="War">{wars.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         )}
@@ -98,7 +100,7 @@ function WarsPage() {
           text: [`War: ${w.name} (since ${w.began})`, ...w.latest.map((l) => `${l.label}: ${w.sides.map((s) => `${names[s] ?? s} seen ${l[`${s}_seen`] ?? "-"}${l[`${s}_claimed`] != null ? `, claimed ${l[`${s}_claimed`]}` : ""}`).join("; ")}`),
             lastArea ? `Land held on ${lastArea[0]}: ${Math.round(lastArea[1])} km²` : ""].join("\n") }]} />
       </div>
-      <p className="ink-2">{w.name}{w.began ? `, since ${w.began}` : ""}. {w.note}</p>
+      <p className="ink-2">{w.began ? `Since ${w.began}. ` : ""}{w.note}</p>
       {nothing && <p className="card">Nothing loaded yet for this war. Run <code>.\refresh.bat</code> (Settings &gt; Fighting, wars…: War trackers on).
         Oryx is read from its two pages once a day; the claimed losses and front line come from GitHub.</p>}
 
@@ -231,19 +233,15 @@ function WarsPage() {
   );
 }
 
-const TABS: [string, string][] = [["current", "Current wars"], ["trackers", "War trackers"], ["pressures", "What comes before fighting"]];
-
 function WarsTabs() {
-  const router = useRouter();
   const params = useSearchParams();
   const asked = params.get("tab");
-  const tab = asked === "pressures" || asked === "trackers" ? asked : params.get("war") ? "trackers" : "current";
-  const go = (t: string) => router.replace(t === "current" ? "/wars" : `/wars?tab=${t}`, { scroll: false });
+  const tab = asked === "pressures" || asked === "trackers" || asked === "current" ? asked : params.get("war") ? "trackers" : "current";
   return (
     <Grid>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => (
-        <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>))}</div>
-      {tab === "pressures" ? <><h1 style={{ margin: 0 }}>What comes before fighting</h1><Pressures /></> : tab === "trackers" ? <WarsPage /> : <CurrentWars />}
+      <h1 style={{ marginBottom: 0 }}>Wars</h1>
+      <Tabs page={WAR_VIEWS} tab={tab} />
+      {tab === "pressures" ? <Pressures /> : tab === "trackers" ? <WarsPage /> : <CurrentWars />}
     </Grid>
   );
 }

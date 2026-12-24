@@ -14,14 +14,15 @@ import WorldMap from "@/components/WorldMapLazy";
 import { logHistory } from "@/lib/history";
 import { CATEGORY_TEXT, type ConflictRow, crowdApi, type CrowdEvents, type CrowdList, type CrowdQ, METACULUS_HIDDEN, pct } from "@/lib/predictions";
 import { useSettings } from "@/lib/settings";
-import ForecastHub from "@/components/ForecastHub";
+import { useTab } from "@/lib/tab";
+import { FORECAST_VIEWS, viewLabel } from "@/lib/views";
+import ForecastFrame from "@/components/ForecastFrame";
 import ResearchNote from "@/components/ResearchNote";
 
-// Crowd forecasts: Polymarket, Metaculus and Manifold questions matched to countries and
+// Forecasts, The crowd: Polymarket, Metaculus and Manifold questions matched to countries and
 // indicators, the biggest moves, how the crowd did on what happened, and ViEWS conflict forecasts.
 
 type Tab = "topics" | "questions" | "moves" | "events" | "pundits" | "conflict";
-const TABS: [Tab, string][] = [["topics", "By topic"], ["questions", "Every question"], ["moves", "Biggest moves"], ["events", "Events against predictions"], ["pundits", "Pundits"], ["conflict", "Conflict forecasts"]];
 const INTRO: Record<Tab, string> = {
   topics: "The busiest open questions on each topic and your country, the crowd's chance as a bar, your own forecast marked where you made one, and the move this week.",
   questions: "Questions from Polymarket (a betting market), Metaculus (a forecasting community) and Manifold (play-money markets) on politics, economics, geopolitics, climate and science, matched to the countries and indicators they are about. Sport, crypto, entertainment and one day's weather in one city are left out.",
@@ -36,33 +37,24 @@ const NOT_LOADED = <p>No crowd questions stored yet. They come with <code>.\refr
 function CrowdView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "topics");
-  // The menu's direct links change only the address, so follow it.
-  const urlTab = params.get("tab");
-  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab((urlTab) as Tab); }, [urlTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tab] = useTab(Object.keys(INTRO) as Tab[], "topics");
   const [filter, setFilter] = useState<{ category: string; country: string }>({ category: "", country: params.get("country") ?? "" });
-  const go = (t: Tab) => { setTab(t); router.replace(`/crowd?tab=${t}`, { scroll: false }); };
-  useEffect(() => { logHistory({ kind: "page", title: "Crowd forecasts", url: "/crowd", detail: "page" }); }, []);
+  const name = `Forecasts: ${viewLabel(FORECAST_VIEWS, tab)}`;
+  useEffect(() => { logHistory({ kind: "page", title: name, url: `/crowd?tab=${tab}`, detail: "page" }); }, [name, tab]);
   return (
-    <Grid className="sector-page">
-      <ForecastHub />
-      <div className="title-row"><h1>Crowd forecasts</h1>
-        <AskButton title={`Crowd forecasts: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => {
-          const l = await crowdApi.list({ limit: 40 });
-          return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
-            { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${q.closes?.slice(0, 10) ?? "?"}`).join("\n") }];
-        }} />
-        <span className="spacer" /><Link href="/predictions" className="small">Your predictions</Link>
-        <Link href="/settings#predictions" className="small muted">Settings</Link></div>
-      <div className="seg" role="tablist">{TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => go(t)}>{label}</button>)}</div>
-      <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO[tab]} <ResearchNote at={tab === "pundits" ? "page.crowd.pundits" : "forecast.crowd.model"} /></p>
-      {tab === "topics" && <CrowdTopics onMore={(category, country) => { setFilter({ category, country }); go("questions"); }} />}
+    <ForecastFrame tab={tab} intro={<>{INTRO[tab]} <ResearchNote at={tab === "pundits" ? "page.crowd.pundits" : "forecast.crowd.model"} /></>} ask={
+      <AskButton title={name} parts={async () => {
+        const l = await crowdApi.list({ limit: 40 });
+        return [{ key: "description", kind: "description", label: "What this page shows", text: INTRO[tab] },
+          { key: "data", kind: "data", label: "Busiest open questions", text: l.items.map((q) => `${q.title} | ${q.site_name} | ${pct(q.chance)} | closes ${q.closes?.slice(0, 10) ?? "?"}`).join("\n") }];
+      }} />}>
+      {tab === "topics" && <CrowdTopics onMore={(category, country) => { setFilter({ category, country }); router.push("/crowd?tab=questions"); }} />}
       {tab === "questions" && <QuestionsTab key={`${filter.category}|${filter.country}`} country={filter.country} category={filter.category} />}
       {tab === "moves" && <MovesTab />}
       {tab === "events" && <EventsTab />}
       {tab === "pundits" && <PunditsTab country={filter.country} />}
       {tab === "conflict" && <ConflictTab />}
-    </Grid>
+    </ForecastFrame>
   );
 }
 

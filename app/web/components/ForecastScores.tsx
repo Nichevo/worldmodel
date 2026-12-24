@@ -1,6 +1,6 @@
 "use client";
 
-// Forecasts > Scores: how good the app's own forecasts have been. Each kind of forecast is
+// Forecasts > Track record: how good the app's own forecasts have been. Each kind of forecast is
 // made again from the past using only the figures there were then (a rolling-origin
 // back-test) and scored against what came and against simple baselines; the running record
 // scores the forecasts saved after each refresh as their figures come in. The API works it

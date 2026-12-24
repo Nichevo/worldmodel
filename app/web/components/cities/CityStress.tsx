@@ -43,6 +43,7 @@ export default function CityStress() {
 
   if (error) return <p className="error">{error}</p>;
   if (!d) return <p className="muted">Loading…</p>;
+  if (d.note && !d.rows.length) return <p className="ink-2">{d.note}</p>; // nothing to score yet
   const by = (k: string) => { if (sort === k) setFlip(!flip); else { setSort(k); setFlip(false); } };
   const arrow = (k: string) => (sort === k ? (flip ? " ▲" : " ▼") : "");
   const table = () => [

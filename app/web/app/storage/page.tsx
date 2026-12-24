@@ -64,7 +64,7 @@ function StoragePage() {
   if (!list.length) {
     return (
       <div>
-        <h1>Storage</h1>
+        <h1>Oil and gas stocks</h1>
         <p>No storage figures yet. They come from four free sources: GIE (European gas storage, needs the free GIE_API_KEY), the US EIA
           (weekly US stocks, needs EIA_API_KEY), and JODI (oil and gas stocks by country, no key). Add the keys to <code>.env</code> (see
           {" "}<Link href="/data">Data status</Link>, Keys you can add), then run <code>.\refresh.bat</code>.</p>
@@ -83,7 +83,7 @@ function StoragePage() {
   const note = data ? `Latest ${data.latest.date}: ${fmt(data.latest.value)}; ${data.years_back.length}-year average for this time of year ${fmt(data.latest.average)}.` : "";
   return (
     <Grid>
-      <div className="title-row"><h1>Storage</h1></div>
+      <div className="title-row"><h1>Oil and gas stocks</h1></div>
       <Grid className="two" style={{ gridTemplateColumns: "minmax(220px, 300px) 1fr" }}>
         <div className="card">
           <Grid style={{ gap: 6 }}>

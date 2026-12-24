@@ -6,14 +6,15 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import CountryChoice from "@/components/CountryChoice";
 import Flag from "@/components/Flag";
-import Grid, { Guarded } from "@/components/Grid";
+import { Guarded } from "@/components/Grid";
+import ShockFrame from "@/components/ShockFrame";
 import { openAsk } from "@/lib/ai";
 import { type EpisodeList, type Found, cyclesApi } from "@/lib/cycles";
 import { kindLabel, kindVar } from "@/lib/events";
 import { logHistory } from "@/lib/history";
 
 // Episodes: the big ones typed in from economic histories, each with its own page, and the
-// recessions, booms and crises the app finds in the data itself. Explore > Episodes.
+// recessions, booms and crises the app finds in the data itself. Explore > Shocks and crises > Episodes.
 type Tab = "typed" | "found";
 
 function EpisodesView() {
@@ -23,14 +24,13 @@ function EpisodesView() {
   const go = (t: Tab) => router.replace(t === "typed" ? "/episodes" : "/episodes?tab=found", { scroll: false });
   useEffect(() => { logHistory({ kind: "page", title: "Episodes", url: "/episodes", detail: "page" }); }, []);
   return (
-    <Grid className="sector-page">
-      <div className="title-row"><h1>Episodes</h1></div>
-      <div className="seg" role="tablist">
-        <button role="tab" aria-selected={tab === "typed"} className={tab === "typed" ? "on" : ""} onClick={() => go("typed")}>Big episodes</button>
-        <button role="tab" aria-selected={tab === "found"} className={tab === "found" ? "on" : ""} onClick={() => go("found")}>Found in the data</button>
+    <ShockFrame view="episodes">
+      <div className="seg small" role="group" aria-label="Which episodes">
+        <button aria-pressed={tab === "typed"} className={tab === "typed" ? "on" : ""} onClick={() => go("typed")}>Big episodes</button>
+        <button aria-pressed={tab === "found"} className={tab === "found" ? "on" : ""} onClick={() => go("found")}>Found in the data</button>
       </div>
       {tab === "typed" ? <Typed /> : <FoundTab />}
-    </Grid>
+    </ShockFrame>
   );
 }
 

@@ -42,7 +42,7 @@ export default function NatureCard({ entity, name, showLink = true }: { entity: 
       text: [...d.comebacks.map((c) => `${c.name}: from ${c.from} to ${c.to}. ${c.how}`), ...d.restoration.map((r) => `${r.name} (${r.start}): ${r.what}`)].join("\n") }] });
   return (
     <div className="card" id="nature-card">
-      <div className="card-head"><h3>Nature</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/climate?tab=nature&country=${entity}`}>Nature tab</Link></> : null}</span></div>
+      <div className="card-head"><h3>{showLink ? "Nature" : name}</h3><span><CardAsk onAsk={ask} />{showLink ? <> <Link className="small" href={`/climate?tab=nature&country=${entity}`}>Nature tab</Link></> : null}</span></div>
       <Grid className="two">
         <div>
           <h4>Being lost</h4>

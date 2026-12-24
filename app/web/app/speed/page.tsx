@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Grid from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import { api, type ApiProcesses, type SpeedInside, type SpeedKind, type SpeedRow, type SpeedSummary, type SpeedSweep, type SpeedSweepRow, type SpeedSweepStatus } from "@/lib/api";
 import { LAYER_STYLE } from "@/lib/layers";
 import { PAGES } from "@/lib/pagesList";
 import type { SpeedWindow } from "@/lib/speed";
+import { SPEED_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
 import { MAP_LAYERS } from "@/lib/workspace";
 
 // Speed: the slowest API calls, pages and map layers on this PC, timed as you use the app
@@ -15,7 +18,6 @@ import { MAP_LAYERS } from "@/lib/workspace";
 // and sweeps that time everything one after another.
 
 type Tab = "slowest" | "api" | "page" | "layer" | "sweeps" | "processes";
-const TABS: [Tab, string][] = [["slowest", "Slowest"], ["api", "API calls"], ["page", "Pages"], ["layer", "Map layers"], ["sweeps", "Sweeps"], ["processes", "Processes"]];
 const KIND_NAME: Record<SpeedKind, string> = { api: "API call", page: "Page", layer: "Map layer" };
 
 const secs = (ms: number | null | undefined) => (ms == null ? "" : ms >= 10_000 ? `${(ms / 1000).toFixed(0)} s` : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
@@ -506,9 +508,7 @@ function Processes() {
 }
 
 function SpeedPageInner() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const tab = (TABS.find(([k]) => k === params.get("tab"))?.[0] ?? "slowest") as Tab;
+  const [tab] = useView<Tab>(SPEED_VIEWS);
   const [days, setDays] = useState(7);
   const [d, setD] = useState<SpeedSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -527,9 +527,7 @@ function SpeedPageInner() {
           See also <Link href="/selfcheck">Self check</Link>.
         </p>
         <div className="controls">
-          <div className="seg">{TABS.map(([k, label]) => (
-            <button key={k} className={tab === k ? "on" : ""} aria-pressed={tab === k} onClick={() => router.replace(k === "slowest" ? "/speed" : `/speed?tab=${k}`)}>{label}</button>))}
-          </div>
+          <Tabs page={SPEED_VIEWS} tab={tab} />
           {tab !== "sweeps" && tab !== "processes" && (
             <label className="small">Last <select id="speed-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
               {[1, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 1 ? "day" : `${n} days`}</option>)}</select></label>

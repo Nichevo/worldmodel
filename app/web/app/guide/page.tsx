@@ -42,10 +42,10 @@ export default function GuidePage() {
       <div className="card">
         <div className="chips-row">
           <input type="search" placeholder="Search sources or tables" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search sources" />
-          <div className="tabs" style={{ margin: 0 }}>
-            <button aria-pressed={how === "all"} onClick={() => setHow("all")}>All {rows?.length ?? ""}</button>
+          <div className="seg small" role="group" aria-label="How it comes in">
+            <button className={how === "all" ? "on" : ""} aria-pressed={how === "all"} onClick={() => setHow("all")}>All {rows?.length ?? ""}</button>
             {(Object.keys(labels) as GuideHow[]).filter((k) => counts[k]).map((k) => (
-              <button key={k} aria-pressed={how === k} onClick={() => setHow(k)}>{labels[k]} {counts[k]}</button>
+              <button key={k} className={how === k ? "on" : ""} aria-pressed={how === k} onClick={() => setHow(k)}>{labels[k]} {counts[k]}</button>
             ))}
           </div>
         </div>

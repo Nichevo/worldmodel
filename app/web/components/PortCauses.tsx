@@ -158,7 +158,7 @@ export function StrikeWatchView() {
         <p className="caption">Agreements are typed in from news and union and employer notices (contract port_labour.yaml); add one or fill in an end date there.
           The strike chance is a rule of thumb, not a model: 15% to start; +15% if the last round ended in a strike; +10% while bargaining, +20% after a strike ballot,
           +35% after a strike notice; +5% if the agreement has run out; +15% if port workers struck at its ports in the last 90 days, else +10% for protests near them (ACLED);
-          halved when the end is more than two years off; at most 85%. Low is under 20%, medium under 40%. Log this call puts it in Predictions so it gets scored:
+          halved when the end is more than two years off; at most 85%. Low is under 20%, medium under 40%. Log this call puts it in your log (Forecasts) so it gets scored:
           it settles yes when a strike at those ports is kept, no six months after the end.</p>
       </div>
       <div className="card" style={{ gridColumn: "1 / -1" }}>

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EconomyGrid from "@/components/EconomyGrid";
 import Grid, { Guarded } from "@/components/Grid";
 import ShockExplorer from "@/components/ShockExplorer";
+import SideTabs from "@/components/SideTabs";
 import { CentralBanksTab, CyclesTab, TradeTab } from "@/components/EconomyTrackers";
 import { changeText } from "@/components/EconomyNowCard";
 import { openHistory } from "@/components/HistoryPopup";
@@ -14,20 +15,17 @@ import { api, type EconGrid, type EconWorld } from "@/lib/api";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
 import { periodWords } from "@/lib/period";
+import { useTab } from "@/lib/tab";
 import { KEY_COUNTRIES } from "@/lib/topics";
+import { ECONOMY_VIEWS, viewIds, viewLabel } from "@/lib/views";
 
-// The Economy hub. Tabs: World now (front page), World grid (every country against the headline
-// figures, unchanged), Countries (a full economy page each) and Indicators (a board for every
-// figure). Markets, Currencies, the release calendar and Outlook stay on their own pages and are
-// linked from here. Old /economy?set=…&cols=… addresses open the World grid.
-type Tab = "world" | "grid" | "countries" | "indicators" | "banks" | "cycles" | "shocks" | "trade";
-const TABS: [Tab, string][] = [["world", "World now"], ["grid", "World grid"], ["countries", "Countries"], ["indicators", "Indicators"],
-  ["banks", "Central banks"], ["cycles", "Cycles"], ["shocks", "Shocks"], ["trade", "Trade"]];
-
+// The Economy hub. World now is the front page, World grid has every country against the headline figures (press a
+// name for its full economy page), Indicators a board for every figure. Markets, Currencies, the release calendar and
+// the forecasts stay on their own pages and are linked from here. Old /economy?set=…&cols=… addresses open the World grid.
 const RELATED: [string, string][] = [
   ["Markets", "/sectors?tab=markets"], ["Currencies", "/currencies"], ["Release calendar", "/outlook?tab=calendar"],
-  ["Outlook: recession odds and nowcasts", "/outlook"], ["Commodity prices", "/sectors?tab=prices"], ["Financial crises", "/crises"],
-  ["Episodes", "/episodes"], ["Forecasts", "/forecasts"],
+  ["Recession odds", "/outlook?tab=recession"], ["Nowcasts", "/outlook?tab=nowcasts"], ["Commodity prices", "/sectors?tab=prices"],
+  ["Financial crises", "/crises"], ["Episodes", "/episodes"], ["Statistical forecast", "/forecasts?tab=stat"],
 ];
 
 const DAY = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -113,28 +111,6 @@ function WorldNow() {
   );
 }
 
-function Countries() {
-  const [d, setD] = useState<EconGrid | null>(null);
-  const [q, setQ] = useState("");
-  useEffect(() => { api.economyGrid({ set: "Every country", figures: "gdp_y" }).then(setD).catch(() => setD(null)); }, []);
-  const rows = useMemo(() => (d?.rows ?? []).filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name)), [d, q]);
-  return (
-    <div className="card">
-      <div className="row"><h3 style={{ margin: 0 }}>A full economy page for every country</h3><span className="spacer" />
-        <input type="search" placeholder="Find a country" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a country" /></div>
-      <div className="chips-row" style={{ marginTop: 8 }}>
-        {KEY_COUNTRIES.map((k) => <Link key={k.id} className="chip on" href={`/economy/${k.id}`}>{k.name}</Link>)}
-      </div>
-      {!d ? <p className="muted">Loading…</p> : (
-        <div style={{ columns: "4 180px", marginTop: 8 }}>
-          {rows.map((r) => <div key={r.entity_id}><Link href={`/economy/${r.entity_id}`}>{r.name}</Link></div>)}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function Indicators() {
   const [d, setD] = useState<EconGrid | null>(null);
   const [q, setQ] = useState("");
@@ -167,32 +143,29 @@ function Indicators() {
 }
 
 function EconomyHub() {
-  const router = useRouter();
   const params = useSearchParams();
-  const asked = params.get("tab") as Tab | null;
-  const tab: Tab = asked && TABS.some(([t]) => t === asked) ? asked : params.get("set") || params.get("cols") || params.get("sort") ? "grid" : "world";
-  useEffect(() => { if (tab !== "grid") logHistory({ kind: "page", title: `Economy: ${TABS.find(([t]) => t === tab)?.[1]}`, url: `/economy?tab=${tab}`, detail: "page" }); }, [tab]);
+  // the list of countries was a view of its own once; the World grid has them all with their figures
+  const [tab] = useTab(viewIds(ECONOMY_VIEWS), ["set", "cols", "sort"].some((k) => params.get(k)) || params.get("tab") === "countries" ? "grid" : "world");
+  const name = `Economy: ${viewLabel(ECONOMY_VIEWS, tab)}`;
+  useEffect(() => { if (tab !== "grid") logHistory({ kind: "page", title: name, url: `/economy?tab=${tab}`, detail: "page" }); }, [name, tab]);
   return (
     <Grid>
       <div className="title-row">
         <h1>Economy</h1>
-        <AskButton title="Economy" parts={() => [{ key: "tab", kind: "data", label: "Economy hub", text: `Economy hub, tab: ${tab}` }]} />
+        <AskButton title={name} parts={() => [{ key: "tab", kind: "data", label: "Economy hub", text: `Economy hub, tab: ${tab}` }]} />
       </div>
-      <div className="seg" role="tablist">
-        {TABS.map(([t, label]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""}
-          onClick={() => router.replace(t === "world" ? "/economy" : `/economy?tab=${t}`, { scroll: false })}>{label}</button>)}
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>
-        Also: {RELATED.map(([l, h], i) => <span key={h}>{i ? " · " : ""}<Link href={h}>{l}</Link></span>)}
-      </p>
+      <SideTabs page={ECONOMY_VIEWS} tab={tab}>
       {tab === "world" && <WorldNow />}
       {tab === "grid" && <EconomyGrid />}
-      {tab === "countries" && <Countries />}
       {tab === "indicators" && <Indicators />}
       {tab === "banks" && <CentralBanksTab />}
       {tab === "cycles" && <CyclesTab />}
       {tab === "shocks" && <ShockExplorer groups={["economy"]} area={params.get("area") ?? undefined} entity={params.get("country") ?? undefined} />}
       {tab === "trade" && <TradeTab />}
+      <p className="small muted" style={{ margin: 0 }}>
+        See also: {RELATED.map(([l, h], i) => <span key={h}>{i ? " · " : ""}<Link href={h}>{l}</Link></span>)}
+      </p>
+      </SideTabs>
     </Grid>
   );
 }

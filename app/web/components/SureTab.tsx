@@ -43,7 +43,6 @@ export default function SureTab() {
   return (
     <Guarded>
       <div className="card">
-        <h2>Where sources disagree</h2>
         <p className="small ink-2" style={{ marginTop: 0 }}>
           Where two or more sources give the same figure, the app compares them for each country and year. A source that copies
           another (the World Bank&apos;s population figures are the UN&apos;s) is not a second opinion and is left out of the

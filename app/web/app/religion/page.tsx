@@ -6,6 +6,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import EChart from "@/components/EChart";
 import Flag from "@/components/Flag";
 import Grid from "@/components/Grid";
+import Tabs from "@/components/Tabs";
 import WorldMap from "@/components/WorldMapLazy";
 import type { Scale } from "@/components/WorldMap";
 import ReligionCountry from "@/components/ReligionTop";
@@ -15,7 +16,8 @@ import { api, type Religion } from "@/lib/api";
 import { useEntityNames } from "@/lib/flags";
 import { cardLinesOption } from "@/lib/charts";
 import { people, relColor, religionLines, SOURCE_NOTE } from "@/lib/people";
-import { useTab } from "@/lib/tab";
+import { useView } from "@/lib/tab";
+import { RELIGION_VIEWS } from "@/lib/views";
 
 // Religion around the world: each religion's share of the world over time (one source at a
 // time), and a map of the largest religion, any one religion's share, or its change. The Links tab
@@ -36,7 +38,7 @@ function ReligionPage() {
   const [group, setGroup] = useState(params.get("group") || "none");
   const [year, setYear] = useState<number | undefined>(params.get("year") ? +params.get("year")! : undefined);
   const [since, setSince] = useState<number | undefined>(params.get("since") ? +params.get("since")! : undefined);
-  const [tab, setTab] = useTab<Tab>(["map", "scan", "links"], "map");
+  const [tab] = useView<Tab>(RELIGION_VIEWS);
   const [links, setLinks] = useState<LinksState>({
     measure: params.get("measure") || "rel:muslim", outcome: params.get("outcome") || "fighting_deaths_100k",
     account: params.has("account") ? (params.get("account") ?? "").split(",").filter(Boolean) : DEFAULT_ACCOUNT,
@@ -63,21 +65,16 @@ function ReligionPage() {
   const option = useCallback(() => cardLinesOption(lines, { unit: "%", decimals: 1, stack: true, max: 100 }), [lines]);
   const tabs = (
     <>
-      <div className="title-row">
-        <h1>Religion</h1>
-        <span className="muted small">{tab === "map" ? "Each religion's share of the world over time, and by country"
-          : tab === "scan" ? "One religion measure against every figure, before and after income, temperature and region"
-          : "Religion against fighting, democracy and more, before and after other things are taken into account"}</span>
-      </div>
-      <div className="seg" role="tablist" aria-label="Religion views" style={{ width: "max-content", maxWidth: "100%" }}>
-        {([["map", "Map and shares"], ["scan", "Lines up with"], ["links", "Links"]] as [Tab, string][]).map(([t, label]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{label}</button>))}
-      </div>
+      <h1 style={{ marginBottom: 0 }}>Religion</h1>
+      <Tabs page={RELIGION_VIEWS} tab={tab} />
+      <p className="ink-2" style={{ margin: 0 }}>{tab === "map" ? "Each religion's share of the world over time, and by country."
+        : tab === "scan" ? "One religion measure against every figure, before and after income, temperature and region."
+        : "Religion against fighting, democracy and more, before and after other things are taken into account."}</p>
     </>
   );
   if (tab === "scan") {
     return <div className="grid">{tabs}<ReligionScan state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))}
-      openLinks={(outcome, lo, hi) => { setLinks((s) => ({ ...s, outcome, lo, hi })); setTab("links"); window.scrollTo(0, 0); }} /></div>;
+      openLinks={(outcome, lo, hi) => { setLinks((s) => ({ ...s, outcome, lo, hi })); router.push("/religion?tab=links"); }} /></div>;
   }
   if (tab === "links") {
     return <Grid>{tabs}<ReligionLinks state={links} set={(p) => setLinks((s) => ({ ...s, ...p }))} /></Grid>;
@@ -172,7 +169,7 @@ function ReligionPage() {
             ))}
           </tbody>
         </table>
-        <p className="caption">Moving together is not cause and effect: the <button className="link" onClick={() => setTab("links")}>Links tab</button> compares religion
+        <p className="caption">Moving together is not cause and effect: the <Link href="/religion?tab=links">Links tab</Link> compares religion
           with fighting, democracy and more after income, temperature and region are taken into account.</p>
       </div>
     </Grid>

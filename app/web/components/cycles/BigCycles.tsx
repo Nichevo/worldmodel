@@ -24,7 +24,7 @@ export default function BigCycles() {
       <CycleClock />
       <p className="caption">These pieces copy the ideas in Ray Dalio&apos;s <i>Principles for Dealing with the Changing World Order</i> and
         his work on debt cycles, rebuilt from free data with simple rules shown on each card. They are not his figures or placings,
-        and they are something to argue with, not forecasts. Big episodes are on the <Link href="/episodes">Episodes</Link> page.</p>
+        and they are something to argue with, not forecasts. Big episodes are under <Link href="/episodes">Shocks and crises</Link>.</p>
     </>
   );
 }

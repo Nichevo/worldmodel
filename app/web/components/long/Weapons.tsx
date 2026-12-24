@@ -168,7 +168,7 @@ function WeaponCard({ w, x, toMap }: { w: WeaponsOverview; x: Weapon; toMap: (y:
   );
 }
 
-// C. Roughly when each region first used it in war (typed in), and the first state there Seshat has coded with it.
+// Roughly when each region first used it in war (typed in), and the first state there Seshat has coded with it.
 function Spread({ w, x }: { w: WeaponsOverview; x: Weapon }) {
   const rows = w.regions.filter((r) => x.spread[r.id] !== undefined || x.seshat_first[r.id] !== undefined);
   const ys = rows.flatMap((r) => [x.spread[r.id], x.seshat_first[r.id]]).filter((y): y is number => y !== undefined);
@@ -218,7 +218,7 @@ function niceTicks(a: number, b: number): number[] {
   return out;
 }
 
-// D. Battles a new weapon decided.
+// Battles a new weapon decided.
 function TurningPoints({ w, pick, toMap }: { w: WeaponsOverview; pick: (id: string) => void; toMap: (y: number) => void }) {
   const byId = new Map(w.weapons.map((x) => [x.id, x]));
   const [all, setAll] = useState(false);

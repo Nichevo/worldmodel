@@ -1,6 +1,6 @@
 "use client";
 
-// Predictions > Look back: every call that came due, beside what happened. Biggest surprises first
+// Forecasts > Look back: every call that came due, beside what happened. Biggest surprises first
 // (sure and wrong teaches most), the reasons kept when it was made, patterns found in the misses, your
 // lesson note on any call, and "then and now": the figures it knew against how things turned out.
 import Link from "next/link";

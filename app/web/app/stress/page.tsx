@@ -7,10 +7,13 @@ import AskButton from "@/components/AskButton";
 import Flag from "@/components/Flag";
 import { Cards } from "@/components/Grid";
 import ResearchNote from "@/components/ResearchNote";
+import Tabs from "@/components/Tabs";
 import WeightsCheck from "@/components/WeightsCheck";
 import { Breakdown, GroupBar, GroupKey, HowMade, MonthBreakdown, ScoreStrip } from "@/components/stress/StressParts";
 import { api } from "@/lib/api";
 import { useSettings, saveSettings } from "@/lib/settings";
+import { STRESS_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
 import { GROUP_COLOUR, partValue, stressApi, stressColour, stressWorld, type StressPast, type StressPastOne, type StressRow,
   type StressWorld } from "@/lib/stress";
 import { mapLayersHref } from "@/lib/workspace";
@@ -43,7 +46,7 @@ function StressPage() {
   const params = useSearchParams();
   const pick = params.get("pick");
   const st = useSettings();
-  const [view, setView] = useState<View>((params.get("view") as View) || "now");
+  const [view] = useView<View>(STRESS_VIEWS);
   const [d, setD] = useState<StressWorld | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -121,12 +124,9 @@ function StressPage() {
       <p className="muted" style={{ maxWidth: "80ch", marginTop: 0 }}>A 0 to 10 score for each country from {d ? d.parts.length : "up to 20"} things this app already gathers, in five groups: violence,
         unrest and politics, food and money, weather and nature, people and attention. Click any country to see its score built up part by part, with each
         figure&apos;s source and date. Click any column heading to sort. <b>Jumping together</b> marks countries where {d?.together ?? 3} or more parts got clearly worse this week.
-        What is happening now, not a forecast: chances of what comes next are on <Link href="/outlook?tab=trouble">Outlook &gt; Trouble ahead</Link>.
+        What is happening now, not a forecast: chances of what comes next are on <Link href="/outlook?tab=trouble">Forecasts &gt; Trouble ahead</Link>.
         {" "}<Link href={mapLayersHref("Å")}>On the map</Link> <ResearchNote at="page.stress.main" /></p>
-      <div className="seg" role="tablist" style={{ margin: "6px 0 10px" }}>
-        {([["now", "Now"], ["building", "Building up"], ["past", "Past"]] as [View, string][]).map(([v, l]) => (
-          <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{l}</button>))}
-      </div>
+      <div style={{ margin: "6px 0 10px" }}><Tabs page={STRESS_VIEWS} tab={view} /></div>
       {err && !d && <p>Could not read the scores ({err}). Just after a new build they can take a few minutes to work out;
         if start.bat is not running, start it. <button className="link" onClick={() => setTries((n) => n + 1)}>Try again</button></p>}
       {!d && !err && <p className="muted">Working it out…</p>}
@@ -164,7 +164,7 @@ function StressPage() {
               {view === "building" && <><Th k="high" label="Pressures high" num /><Th k="deaths3" label="Deaths, 3 months" num /></>}
               {cols === "groups" ? d.groups.map((g) => <Th key={g.id} k={`g:${g.id}`} label={g.name} num title={`Points from ${g.name.toLowerCase()} (out of the score)`} />)
                 : d.parts.map((p) => <Th key={p.id} k={p.id} label={p.name} title={`${p.about} (${p.source}; ${p.upto})`} />)}
-              {ahead && AHEAD.map(([k, l]) => <Th key={k} k={`a:${k}`} label={l} num title="The app's latest forecast (Outlook > Trouble ahead); not part of the score" />)}
+              {ahead && AHEAD.map(([k, l]) => <Th key={k} k={`a:${k}`} label={l} num title="The app's latest forecast (Forecasts > Trouble ahead); not part of the score" />)}
               <Th k="jump" label="Jumping this week" /></tr></thead>
             <tbody>{rows.map((r) => (
               <Fragment key={r.entity_id}>

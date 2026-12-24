@@ -120,7 +120,7 @@ export default function AiForecastPanel({ c, onClose }: { c: Call; onClose: () =
             <p>The AI says <b className="call-big">{answerWords(res.final, kind, c.unit)}</b>
               {kind === "chance" && typeof res.final.spread === "number" && <span className="muted small"> · its tries were {Math.round(100 * res.final.spread)} points apart</span>}
             </p>
-            <p className="small muted">Saved to Predictions &gt; Log as AI (local), using {res.model}. Evidence used:
+            <p className="small muted">Saved to Forecasts &gt; Your log as AI (local), using {res.model}. Evidence used:
               {res.used.figures ? ` ${res.used.figures} figures,` : ""}{res.used.similar ? ` ${res.used.similar} similar closed questions,` : ""}
               {res.used.news ? ` ${res.used.news} news items,` : ""}{res.used.web ? ` web search "${res.used.web.query}"` : " no web search"}.</p>
             <Tries tries={res.tries} kind={kind} unit={c.unit} />

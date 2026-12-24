@@ -338,7 +338,7 @@ export default function MyZonesTab({ focus }: { focus?: string | null }) {
 
       <div className="card">
         <div className="chips-row small" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>My zones</h3>
+          <h3 style={{ margin: 0 }}>{zones.length ? `${zones.length} zone${zones.length === 1 ? "" : "s"} watched` : "Zones watched"}</h3>
           <span className="chips-row" style={{ margin: 0 }}>
             <button disabled={!zones.length || !!list?.working} onClick={() => checkAllZones().then(load).catch((e) => setErr(errText(e)))}>Check all now</button>
             <a href={zonesMonthUrl()} target="_blank" rel="noreferrer">Monthly summary</a>

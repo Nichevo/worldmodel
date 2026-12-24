@@ -35,16 +35,14 @@ import NightLightsTab from "@/components/NightLightsTab";
 import TimelapseView from "@/components/TimelapseView";
 import { placeDates, type Survey } from "@/lib/thennow";
 import SideTabs from "@/components/SideTabs";
-import { SATELLITE_VIEWS } from "@/lib/views";
+import { useView } from "@/lib/tab";
+import { SATELLITE_VIEWS, viewHref, viewLabel } from "@/lib/views";
 import { weekCount } from "@/lib/watches";
 
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools, as one grouped list down the left side (lib/views.ts SATELLITE_VIEWS, components/SideTabs).
 
 type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects" | "shipyards" | "lidar";
-const TABS: [Tab, string][] = [["home", "What changed?"], ["thennow", "Then and now"], ["timelapse", "Timelapse"], ["change", "Land cover changes"], ["water", "Water gained and lost"],
-  ["ask", "Ask the picture"], ["scans", "Area scans"], ["darkships", "Dark ships"], ["events", "Disasters and events"], ["meetings", "Meetings and fishing"], ["land", "New buildings and bare ground"], ["zones", "My zones"], ["lidar", "Laser surveys (NZ)"], ["projects", "Projects being built"], ["shipyards", "Shipyards"], ["fields", "My fields"],
-  ["regions", "Farming regions and checks"], ["lights", "Night lights"], ["extract", "Flares and mines"]];
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
@@ -723,16 +721,13 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
 function SpottingView() {
   const router = useRouter();
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>((params.get("tab") as Tab) || "home");
+  const [tab] = useView<Tab>(SATELLITE_VIEWS);
   const [tlStart, setTlStart] = useState<{ bbox: number[]; name: string } | null>(null);
   const at = params.get("lon") && params.get("lat") ? { lon: +params.get("lon")!, lat: +params.get("lat")!, zoom: +(params.get("z") ?? 15) } : undefined;
   const [terms, setTerms] = useState<SpotTerms | null>(null);
   const [models, setModels] = useState<VisionModels | null>(null);
-  const urlTab = params.get("tab") as Tab | null;
-  useEffect(() => { if (urlTab && TABS.some(([t]) => t === urlTab)) setTab(urlTab); }, [urlTab]);
   useEffect(() => { logHistory({ kind: "page", title: "Satellite", url: "/spotting", detail: "page" }); spotTerms().then(setTerms).catch(() => undefined); }, []);
   useEffect(() => { if ((tab === "ask" || tab === "scans" || tab === "thennow" || tab === "events") && !models) visionModels().then(setModels).catch((e) => setModels({ models: [], ask: null, scan: null, error: errText(e) })); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (t: Tab) => { setTab(t); router.replace(`/spotting?tab=${t}`, { scroll: false }); };
   const st = useSettings();
   const [finds, setFinds] = useState(0); // new finds this week worth a look, beside "What changed?" (same rule as the menu's number)
   useEffect(() => { if ((st.worth_a_look_count ?? 5) > 0) weekCount().then((d) => setFinds(d.count)).catch(() => {}); else setFinds(0); }, [st.worth_a_look_count]);
@@ -740,15 +735,15 @@ function SpottingView() {
     <Grid className="sector-page">
       <div className="title-row"><h1>Satellite</h1>
         <span className="muted small">What changed, seen from space and from ship tracking</span>
-        <AskButton title={`Satellite: ${TABS.find((t) => t[0] === tab)?.[1]}`} parts={async () => [
+        <AskButton title={`Satellite: ${viewLabel(SATELLITE_VIEWS, tab)}`} parts={async () => [
           { key: "description", kind: "description", label: "What this tab shows", text: INTRO[tab] }]} /></div>
-      <SideTabs page={SATELLITE_VIEWS} tab={tab} onPick={(t) => go(t as Tab)} badges={finds ? { home: finds } : undefined}>
-      {tab === "home" ? <p className="ink-2" style={{ marginTop: 0, maxWidth: 860 }}>{INTRO.home}</p> : (
+      <SideTabs page={SATELLITE_VIEWS} tab={tab} badges={finds ? { home: finds } : undefined} intro={tab === "home" ? INTRO.home : undefined}>
+      {tab !== "home" && (
         <details className="sat-how small" style={{ maxWidth: 860 }}><summary>How this is made</summary><p className="ink-2" style={{ margin: "4px 0 0" }}>{INTRO[tab]}</p></details>)}
       {tab === "home" && <SatelliteHome door={params.get("door")} pick={params.get("pick")} kind={params.get("kind")}
         onDoor={(d, p, k) => router.replace(`/spotting?tab=home&door=${d}${p ? `&pick=${encodeURIComponent(p)}` : ""}${k && k !== "all" ? `&kind=${k}` : ""}`, { scroll: false })} />}
       {tab === "thennow" && <ThenNow start={at} after={params.get("pick")}
-        pair={params.get("before") && params.get("pick") ? [params.get("before")!, params.get("pick")!] : null} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); go("timelapse"); }} />}
+        pair={params.get("before") && params.get("pick") ? [params.get("before")!, params.get("pick")!] : null} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); router.push(viewHref(SATELLITE_VIEWS, "timelapse"), { scroll: false }); }} />}
       {tab === "timelapse" && <TimelapseView start={tlStart} />}
       {tab === "change" && <ChangeTab terms={terms} />}
       {tab === "water" && <WaterTab terms={terms} />}

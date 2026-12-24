@@ -19,13 +19,14 @@ import { useSettings } from "@/lib/settings";
 import AskButton from "@/components/AskButton";
 import { alikeApi, type Synthetic } from "@/lib/alike";
 import { useTab } from "@/lib/tab";
-import ForecastHub from "@/components/ForecastHub";
+import ForecastFrame from "@/components/ForecastFrame";
+import { FORECAST_VIEWS, viewLabel } from "@/lib/views";
 import ResearchNote from "@/components/ResearchNote";
 
-// Forecasts: the population what-if (move fertility, life expectancy and
+// Forecasts, four views of them: the population what-if (move fertility, life expectancy and
 // migration away from the UN projection and see the population and its age
-// shape change), a statistical forecast of any indicator, and forecasters' track
-// records (how far the IMF's, OECD's and World Bank's past forecasts were from
+// shape change), a statistical forecast of any indicator, a synthetic comparison, and the official
+// forecasters' record (how far the IMF's, OECD's and World Bank's past forecasts were from
 // what happened, and who forecasts best).
 const DEFAULTS: WhatIfLevers = { tfr: 0, e0: 0, mig: 1, extra: 0, phase: 10, hold: 0 };
 // Ready-made scenarios, after the UN's own variants where there is one.
@@ -44,6 +45,12 @@ const PRESETS: { label: string; title: string; levers: WhatIfLevers }[] = [
 ];
 const FORECASTERS = [["imf_weo", "IMF"], ["oecd_eo", "OECD"], ["wb_gep", "World Bank"]] as const;
 type Tab = "whatif" | "stat" | "track" | "synth";
+const INTRO: Record<Tab, string> = {
+  whatif: "Change fertility, life expectancy or migration and see how the population and its ages would differ from the UN projection.",
+  stat: "A statistical forecast of any indicator: simple models tried against the past, the best one used, with the ranges it fell inside.",
+  synth: "Did an event change a country's path? The mix of other countries that tracked it best before the event shows what might have happened without it.",
+  track: "How far forecasters' past forecasts of growth and inflation were from what happened, and who forecasts best.",
+};
 const MAX_VS = 3; // countries to compare with, besides the main one
 const HELD_LABEL: Record<string, string> = {
   tfr: "fertility", e0_male: "men's life expectancy", e0_female: "women's life expectancy", net_migration: "migration",
@@ -64,8 +71,8 @@ function num(v: string | null, d: number): number {
 
 function Forecasts() {
   const params = useSearchParams();
-  const [tab, setTab] = useTab<Tab>(["whatif", "track", "stat", "synth"], "whatif");
-  // Scores moved to Predictions > Track record (December 2026); old links and bookmarks go there.
+  const [tab] = useTab(Object.keys(INTRO) as Tab[], "whatif");
+  // Scores moved to Forecasts > Track record (December 2026); old links and bookmarks go there.
   useEffect(() => {
     if (params.get("tab") === "scores") window.location.replace(`/predictions?tab=record&e=${encodeURIComponent(params.get("e") ?? "NZL")}`);
   }, [params]);
@@ -75,7 +82,9 @@ function Forecasts() {
     tfr: num(params.get("tfr"), 0), e0: num(params.get("e0"), 0), mig: num(params.get("mig"), 1),
     extra: num(params.get("extra"), 0), phase: num(params.get("phase"), 10), hold: num(params.get("hold"), 0) ? 1 : 0,
   });
-  const [indicator, setIndicator] = useState(params.get("ind") ?? "gdp_growth");
+  const [figure, setIndicator] = useState(params.get("ind") ?? "gdp_growth");
+  // the official forecasters are kept for growth and inflation only
+  const indicator = tab !== "track" || ["gdp_growth", "inflation"].includes(figure) ? figure : "gdp_growth";
   const [forecaster, setForecaster] = useState(params.get("src") ?? "imf_weo");
   const [countries, setCountries] = useState<Entity[]>([]);
   // Countries to compare with: kept in the address as vs=AUS,GBR.
@@ -117,37 +126,14 @@ function Forecasts() {
   const name = nameOf(entity);
   const others = vs.filter((v) => v !== entity).map((id) => ({ id, name: nameOf(id) }));
   useEffect(() => {
-    const what = tab === "track" ? "Forecast track record" : tab === "stat" ? "Statistical forecast" : tab === "synth" ? "Synthetic comparison" : "Population what-if";
-    const t = setTimeout(() => logHistory({ kind: "page", title: `${what}: ${name}`,
+    const t = setTimeout(() => logHistory({ kind: "page", title: `${viewLabel(FORECAST_VIEWS, tab)}: ${name}`,
       url: `/forecasts?${query}`, entity, detail: "forecasts" }), 3000);
     return () => clearTimeout(t);
   }, [query, name, entity, tab]);
 
   return (
-    <Grid className="forecasts">
-      <ForecastHub />
-      <div>
-        <h1>Forecasts</h1>
-        <p className="ink-2" style={{ marginTop: 0 }}>
-          {tab === "whatif"
-            ? "Change fertility, life expectancy or migration and see how the population and its ages would differ from the UN projection."
-            : tab === "stat" ? "A statistical forecast of any indicator: simple models tried against the past, the best one used, with the ranges it fell inside."
-            : tab === "synth" ? "Did an event change a country's path? The mix of other countries that tracked it best before the event shows what might have happened without it."
-            : "How far forecasters' past forecasts of growth and inflation were from what happened, and who forecasts best."}
-        </p>
-      </div>
+    <ForecastFrame tab={tab} intro={INTRO[tab]}>
       <div className="controls">
-        <div className="seg" role="tablist">
-          <button role="tab" aria-selected={tab === "whatif"} className={tab === "whatif" ? "on" : ""} onClick={() => setTab("whatif")}>Population what-if</button>
-          <button role="tab" aria-selected={tab === "stat"} className={tab === "stat" ? "on" : ""}
-            onClick={() => setTab("stat")}>Statistical forecast</button>
-          <button role="tab" aria-selected={tab === "track"} className={tab === "track" ? "on" : ""}
-            onClick={() => { setTab("track"); if (!["gdp_growth", "inflation"].includes(indicator)) setIndicator("gdp_growth"); }}>Track record</button>
-          <button role="tab" aria-selected={tab === "synth"} className={tab === "synth" ? "on" : ""}
-            onClick={() => setTab("synth")}>Synthetic comparison</button>
-          <Link role="tab" aria-selected={false} href={`/predictions?tab=record&e=${entity}`} className="small"
-            title="How good the app's own forecasts have been: now on Predictions > Track record">Scores</Link>
-        </div>
         <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Country">
           {!countries.some((c) => c.entity_id === entity) && <option value={entity}>{entity}</option>}
           {countries.map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name}</option>)}
@@ -173,7 +159,7 @@ function Forecasts() {
         : tab === "stat" ? <StatView entity={entity} name={name} indicator={indicator} setIndicator={setIndicator} others={others} />
         : tab === "synth" ? <SynthView entity={entity} indicator={indicator} setIndicator={setIndicator} year={eventYear} setYear={setEventYear} />
         : <TrackView entity={entity} indicator={indicator} setIndicator={setIndicator} source={forecaster} setSource={setForecaster} others={others} />}
-    </Grid>
+    </ForecastFrame>
   );
 }
 

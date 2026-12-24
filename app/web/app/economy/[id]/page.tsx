@@ -37,7 +37,7 @@ export default function EconomyCountryPage() {
     }).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
   }, [id]);
-  if (err) return <DeadEnd what="country" id={id} error={err} list={{ href: "/economy?tab=country", label: "Every country's economy" }} />;
+  if (err) return <DeadEnd what="country" id={id} error={err} list={{ href: "/economy?tab=grid", label: "Every country's economy" }} />;
   if (!d) return <p className="muted">Loading…</p>;
   const open = (f: EconFigure) => openHistory({ indicator: f.indicator_id, entity: d.entity, name: d.name, label: f.label, unit: f.unit,
     decimals: f.decimals, source: f.source, good: f.good, next: f.next ? { date: f.next.date, title: f.next.title, estimated: f.next.estimated } : null });
@@ -51,7 +51,7 @@ export default function EconomyCountryPage() {
           { key: "findings", kind: "highlight", label: "Findings", text: groups.flatMap((g) => g.findings).join("\n") }]} />
       </div>
       <p className="small muted" style={{ margin: 0 }}>
-        <Link href="/economy">Economy</Link> › <Link href="/economy?tab=countries">Countries</Link> ·{" "}
+        <Link href="/economy">Economy</Link> › <Link href="/economy?tab=grid">World grid</Link> ·{" "}
         <Link href={`/entity/${d.entity}`}>Country page</Link> · <Link href={`/economy?tab=grid&set=${encodeURIComponent(d.peers === "OECD" ? "OECD" : "G20 and key")}`}>Against its peers</Link>
       </p>
       {d.count === 0 ? <p className="muted">No economic figures for {d.name} yet.</p> : (

@@ -5,7 +5,7 @@
 //   stories, blind spots in home-country media, likely campaigns, new links between names, under-covered countries,
 //   the quickest outlet).
 // * Country page: its people and organisations most in the news, its finds, and what the news says is coming for it.
-// * Outlook > Release calendar: NewsComingUp, the dates, deadlines, threats and predictions named in the news.
+// * Forecasts > Release calendar: NewsComingUp, the dates, deadlines, threats and predictions named in the news.
 // Each card hides itself when Newsdesk is off, not installed or has nothing.
 
 import Link from "next/link";
@@ -108,7 +108,7 @@ export default function NewsdeskFinds({ entity, name }: { entity?: string; name?
   );
 }
 
-/** Outlook > Release calendar: what the news says is coming in the same window, marked as from the news. */
+/** Forecasts > Release calendar: what the news says is coming in the same window, marked as from the news. */
 export function NewsComingUp({ ahead, countries }: { ahead: number; countries: string[] }) {
   const s = useSettings();
   const on = s.newsdesk_on !== false && s.newsdesk_upcoming !== false;
