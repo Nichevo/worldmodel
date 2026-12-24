@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/ai";
-import SourceChanges, { useSourceChanges } from "@/components/SourceChanges";
 import { api, type InboxState, type Job, type SourceHealth } from "@/lib/api";
+import { clock, countText, dayText, timeText, utc } from "@/lib/format";
+import { useRows } from "@/lib/rows";
 import { saveSettings, useSettings } from "@/lib/settings";
 
 // Looking after the sources: the job running now (a refresh, filing the inbox, getting the
@@ -75,7 +76,7 @@ export function JobPanel({ job, onDone }: { job: Job | null; onDone?: () => void
       ) : (
         <p className={`small ${ok || partial ? "" : "error"}`} style={{ margin: "4px 0" }}>
           {ok ? "Finished" : partial ? "Finished, and the new build is live" : `Stopped with problems (code ${job.exit_code})`}
-          {job.finished_at ? ` at ${new Date(job.finished_at).toLocaleTimeString()}` : ""}.
+          {job.finished_at ? ` at ${clock(job.finished_at)}` : ""}.
           {ok ? " Reload a page to see new data."
             : partial ? " Some sources could not be fetched and kept their older data; the last lines below name them."
             : " The last lines below say why; the app keeps its last good data."}
@@ -106,7 +107,7 @@ export function InboxCard({ start, busy }: { start: (kind: "inbox") => void; bus
   return (
     <div className="card" id="inbox">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>Inbox</h2>
+        <h3 style={{ margin: 0 }}>Inbox</h3>
         <button className="small" disabled={busy} onClick={() => { start("inbox"); setTimeout(load, 4000); }}
           title="Move each file in the inbox (and recent downloads whose source is certain) into its source's folder, load it and rebuild">File them now</button>
       </div>
@@ -136,7 +137,7 @@ export function InboxCard({ start, busy }: { start: (kind: "inbox") => void; bus
       {box.waiting.length === 0 && <p className="small muted">Nothing waiting.</p>}
       {box.recent.length > 0 && (
         <details><summary className="small">Filed lately ({box.recent.length})</summary>
-          <ul className="small">{box.recent.slice(0, 20).map((r, i) => <li key={i}>{r.at.slice(0, 16).replace("T", " ")}: {r.name} from {r.from} to <b>{r.source_name}</b> ({r.how})</li>)}</ul>
+          <ul className="small">{box.recent.slice(0, 20).map((r, i) => <li key={i}>{timeText(r.at)}: {r.name} from {r.from} to <b>{r.source_name}</b> ({r.how})</li>)}</ul>
         </details>
       )}
     </div>
@@ -190,22 +191,18 @@ function TriesDetail({ tries }: { tries: SourceHealth["history"] }) {
 export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "load", sources?: string[]) => void; busy: boolean }) {
   const s = useSettings();
   const [rows, setRows] = useState<SourceHealth[] | null>(null);
-  const [state, setState] = useState<string>("problems");
+  const [state, setState] = useState<string>("all");
   const [group, setGroup] = useState("");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const changes = useSourceChanges();
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("sources") !== "changes" || !changes.data) return;
-    setState(changes.data.changed.some((c) => c.held) ? "changed" : "quiet");
-  }, [!changes.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(() => api.sourceHealth().then((d) => setRows(d.sources)).catch(() => setRows([])), []);
   useEffect(() => { load(); }, [load, s.sources_off]);
   const groups = useMemo(() => [...new Set((rows ?? []).map((r) => r.group))].sort(), [rows]);
-  if (!rows) return null;
-  const shown = rows.filter((r) => (state === "all" || (state === "problems" ? ["failing", "never", "due"].includes(r.state)
+  const shown = (rows ?? []).filter((r) => (state === "all" || (state === "problems" ? ["failing", "never", "due"].includes(r.state)
     : state === "hand" ? r.by_hand : state === "unused" ? r.uses === 0 && !r.off : state === "worse" ? r.worse : r.state === state))
     && (!group || r.group === group) && (!q || `${r.name} ${r.publisher} ${r.source_id}`.toLowerCase().includes(q.toLowerCase())));
+  const page = useRows(shown, { what: "sources", again: `${state}|${group}|${q}` });
+  if (!rows) return <div className="card" id="sources-health"><p className="muted">Loading…</p></div>;
   const counts = rows.reduce<Record<string, number>>((a, r) => ({ ...a, [r.state]: (a[r.state] ?? 0) + 1 }), {});
   const offList = (s.sources_off || "").split(",").filter(Boolean);
   const setOff = (ids: string[], off: boolean) => {
@@ -216,43 +213,39 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
   return (
     <div className="card" id="sources-health">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>Every source</h2>
+        <p className="small ink-2" style={{ margin: 0, flex: "1 1 420px" }}>
+          {rows.length} sources, {mb(total)} on disk: {counts.failing ?? 0} failing, {counts.never ?? 0} with nothing loaded, {counts.due ?? 0} due at the next refresh,
+          {" "}{counts.off ?? 0} switched off. A switched-off source is never fetched and never on the <Link href="/todo">To do</Link> list; what it fed stays as last loaded.
+        </p>
         <button className="small" disabled={busy} onClick={() => start("refresh")} title="Fetch every source that is due, then rebuild (as refresh.bat does)">Refresh everything</button>
       </div>
-      <p className="small ink-2" style={{ marginTop: 4 }}>
-        {rows.length} sources, {mb(total)} on disk: {counts.failing ?? 0} failing, {counts.never ?? 0} with nothing loaded, {counts.due ?? 0} due at the next refresh,
-        {" "}{counts.off ?? 0} switched off. A switched-off source is never fetched and never on the <Link href="/todo">To do</Link> list; what it fed stays as last loaded.
-      </p>
-      <div className="chips-row small">
+      <div className="chips-row small" style={{ marginTop: 8 }}>
         <span className="seg">
-          {[["problems", "Needs a look"], ["failing", "Failing"], ["worse", "Getting worse"], ["quiet", `Gone quiet${changes.quiet ? ` ${changes.quiet}` : ""}`], ["changed", `Layout changed${changes.changed ? ` ${changes.changed}` : ""}`], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"], ["all", "All"]].map(([k, l]) => (
+          {[["all", "All"], ["problems", "Failing, empty or due"], ["failing", "Failing"], ["worse", "Getting worse"], ["hand", "By hand"], ["unused", "No chart uses it"], ["off", "Off"]].map(([k, l]) => (
             <button key={k} className={state === k ? "on" : ""} onClick={() => setState(k)}>{l}</button>))}
         </span>
         <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="Topic"><option value="">Every topic</option>
           {groups.map((g) => <option key={g} value={g}>{g}</option>)}</select>
         <input type="search" value={q} placeholder="Filter by name" onChange={(e) => setQ(e.target.value)} aria-label="Filter sources" />
-        {shown.length > 0 && state !== "quiet" && state !== "changed" && <>
+        {shown.length > 0 && shown.length < rows.length && <>
           <button className="link small" onClick={() => setOff(shown.filter((r) => !r.off).map((r) => r.source_id), true)}
             title="Switch off every source shown: they stop being fetched and leave the To do list">Switch these {shown.filter((r) => !r.off).length} off</button>
           {shown.some((r) => r.off) && <button className="link small" onClick={() => setOff(shown.filter((r) => r.off).map((r) => r.source_id), false)}>Switch them back on</button>}
         </>}
       </div>
-      {state === "quiet" || state === "changed" ? (
-        <SourceChanges which={state} changes={changes} busy={busy} refresh={(sid) => start("refresh", [sid])} q={q}
-          inGroup={(sid) => !group || rows.find((r) => r.source_id === sid)?.group === group} />
-      ) : shown.length === 0 ? <p className="muted small">None here.</p> : (
+      {shown.length === 0 ? <p className="muted small">None here.</p> : (
         <div className="table-scroll"><table className="summary-table health-table">
           <thead><tr><th>Source</th><th>State</th><th title="One square per try in the last 90 days: bright green brought something new, pale green unchanged, orange failed">Last 90 days</th><th>Last worked</th><th>Next</th><th>How</th><th>Rows</th><th>On disk</th><th>Used by</th><th /></tr></thead>
-          <tbody>{shown.map((r) => (
+          <tbody>{page.rows.map((r) => (
             <tr key={r.source_id} className={r.off ? "muted" : ""}>
               <td className="small"><b>{r.name}</b><div className="muted">{r.publisher}</div></td>
               <td className="small"><span className={`pill state-${r.state}`}>{STATE_TEXT[r.state]}</span>
                 {r.failing && <div className="muted" title={r.failing}>{r.failing.slice(0, 90)}{r.failing.length > 90 ? "…" : ""}</div>}</td>
               <td className="small"><TryStrip tries={r.history} /></td>
-              <td className="small">{r.last_ok ? r.last_ok.slice(0, 10) : r.loaded ? r.loaded.slice(0, 10) : "–"}{r.release ? <div className="muted">release {r.release}</div> : null}</td>
-              <td className="small">{r.off ? "–" : r.due ?? "–"}</td>
+              <td className="small">{r.last_ok ? dayText(r.last_ok) : r.loaded ? dayText(utc(r.loaded)) : "–"}{r.release ? <div className="muted">release {dayText(r.release)}</div> : null}</td>
+              <td className="small">{r.off || !r.due ? "–" : dayText(r.due)}</td>
               <td className="small">{r.by_hand ? "By hand" : METHOD_TEXT[r.method ?? ""] ?? (r.scraper ? "Web pages" : "From the site")}</td>
-              <td className="small">{r.rows != null ? r.rows.toLocaleString() : "–"}</td>
+              <td className="small">{countText(r.rows)}</td>
               <td className="small">{mb(r.bytes)}</td>
               <td className="small">{r.uses ? <span title={r.uses_names.join(", ")}>{r.uses} indicator{r.uses === 1 ? "" : "s"}</span> : <span className="muted">maps, events or pages</span>}</td>
               <td className="small nowrap">
@@ -276,6 +269,7 @@ export function SourceHealthCard({ start, busy }: { start: (kind: "refresh" | "l
           ))}</tbody>
         </table></div>
       )}
+      {page.more}
     </div>
   );
 }

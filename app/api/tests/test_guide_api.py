@@ -25,9 +25,11 @@ def test_list_and_source(tmp_path, monkeypatch):
     (tmp_path / "warehouse" / "guide" / "ioda.json").write_text(json.dumps({"vintage": "v1", "files": [
         {"name": "ioda_2025-01.json", "bytes": 100, "format": "JSON", "fields": [{"name": "score", "type": "number"}]}]}))
     c = TestClient(main.app)
-    rows = c.get("/api/v1/guide").json()["sources"]
+    got = c.get("/api/v1/guide").json()
+    rows = got["sources"]
     wdi = next(r for r in rows if r["source_id"] == "world_bank_wdi")
     assert wdi["rows"] > 0 and "observations" in wdi["tables"]
+    assert wdi["subject"] == "Many subjects" and {r["subject"] for r in rows} <= set(got["subjects"])
 
     d = c.get("/api/v1/guide/ioda").json()
     assert d["code"]["description"] == "Outages IODA detects."

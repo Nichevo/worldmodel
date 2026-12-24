@@ -630,11 +630,7 @@ def source_health():
         ways = {}
     sizes = _source_sizes()
     uses = _source_uses()
-    domains: dict[str, dict[str, int]] = {}
-    for i in catalogue.indicators().values():
-        for src in i.sources:
-            domains.setdefault(src.source_id, {}).setdefault(i.domain, 0)
-            domains[src.source_id][i.domain] += 1
+    about = catalogue.source_subjects()
     now = _dt.now()
     out = []
     for m in catalogue.sources().values():
@@ -665,14 +661,13 @@ def source_health():
             state = "due"
         else:
             state = "ok"
-        dom = domains.get(sid) or {}
         out.append({"source_id": sid, "name": m.name, "publisher": m.publisher, "cadence": m.cadence, "url": m.url,
                     "state": state, "off": sid in off, "by_hand": bool(m.manual and m.manual.by_hand),
                     "method": (ways.get(sid) or {}).get("method"), "last_ok": last_ok.get(sid), "loaded": loaded,
                     "release": v.get("release"), "rows": v.get("rows_n"), "due": due, "bytes": sizes.get(sid, 0),
                     "failing": (failing[sid].get("summary") or "")[:300] if sid in failing else None,
                     "note": last_note.get(sid, "")[:300], "uses": len(uses.get(sid, [])), "uses_names": uses.get(sid, [])[:8],
-                    "group": max(dom, key=dom.get) if dom else "other", "fetched": sid in info,
+                    "group": about.get(sid, "Everything else"), "fetched": sid in info,
                     "scraper": bool(m.scraper), "on_demand": sid in ("wikipedia", "numbeo"),
                     "history": tries.get(sid, [])[-HISTORY_TRIES:], "worse": _getting_worse(tries.get(sid, []))})
     order = {"failing": 0, "never": 1, "due": 2, "ok": 3, "off": 4}

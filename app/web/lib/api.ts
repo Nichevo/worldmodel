@@ -195,7 +195,7 @@ export type SearchHit = { kind: "entity" | "indicator" | "city"; id: string; nam
 
 // The Source guide (Data > Source guide): /guide, /guide/<source>.
 export type GuideHow = "download" | "key" | "pages" | "file" | "computed" | "live";
-export type GuideRow = { source_id: string; name: string; short_name: string; publisher: string; how: GuideHow; tables: string[];
+export type GuideRow = { source_id: string; name: string; short_name: string; publisher: string; subject: string; how: GuideHow; tables: string[];
   rows: number; fetched: string | null; cadence: string; licence: string; needs_key: boolean };
 export type GuideColumn = { name: string; type: string; meaning: string; unit: string; filled: number };
 export type GuideIndicator = { indicator_id: string; name: string | null; unit: string | null; series: string | null; agg_method: string | null;
@@ -1114,7 +1114,7 @@ export type RefreshSource = {
   download_bytes?: number; rows?: number; added?: number; changed?: number; removed?: number; error?: string; note?: string;
 };
 export type RefreshRun = {
-  build_id: string | null; kind: "refresh" | "build"; status: "ok" | "failed"; started_at: string; finished_at: string | null;
+  build_id: string | null; kind: "refresh" | "build" | "load"; status: "ok" | "failed"; started_at: string; finished_at: string | null;
   checks?: Record<"pass" | "warn" | "fail" | "skip", number>; sources: RefreshSource[];
   disk: Record<string, number> | null; backfilled?: boolean; error?: string;
 };
@@ -2681,7 +2681,7 @@ export const api = {
   job: () => get<Job>("/jobs"),
   startJob: (kind: Job["kind"], sources?: string[]) => send<Job>("POST", "/jobs", { kind, sources }),
   addressCheck: () => get<AddressCheck>("/address-check"),
-  guide: () => get<{ labels: Record<GuideHow, string>; sources: GuideRow[] }>("/guide"),
+  guide: () => get<{ labels: Record<GuideHow, string>; subjects: string[]; sources: GuideRow[] }>("/guide"),
   guideSource: (id: string) => get<GuideSource>(`/guide/${encodeURIComponent(id)}`),
   sourceHealth: () => get<{ sources: SourceHealth[]; off: string[] }>("/source-health"),
   sourceChanges: () => get<SourceChanges>("/source-changes"),

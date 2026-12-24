@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type Scrapers } from "@/lib/api";
+import { dayText, timeText, utc } from "@/lib/format";
 
 // Sources read from web pages (the scraping tools): how each runs, what it reads, the
 // setting that governs it, and how its last run went. Runs that stopped early come first.
@@ -14,7 +15,7 @@ export default function ScrapersCard() {
   return (
     <div className="card" id="scrapers">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>Sources read from web pages</h2>
+        <h3 style={{ margin: 0 }}>Read from web pages</h3>
         <Link href="/web-sources" className="small"><b>Open Web sources</b>: read now, check, pages to save</Link>
       </div>
       <p className="ink-2" style={{ marginTop: 4 }}>
@@ -35,8 +36,8 @@ export default function ScrapersCard() {
                   <td className="small">{s.run}</td>
                   <td className="small">{s.reads}{s.today && <div className="muted">{s.today}</div>}</td>
                   <td className="small">
-                    {r ? <>{r.at.slice(0, 16).replace("T", " ")}: {r.read} of {r.planned} page{r.planned === 1 ? "" : "s"}</>
-                      : s.last_loaded ? <>Loaded {s.last_loaded.slice(0, 10)}</> : "Not run yet"}
+                    {r ? <>{timeText(r.at)}: {r.read} of {r.planned} page{r.planned === 1 ? "" : "s"}</>
+                      : s.last_loaded ? <>Loaded {dayText(utc(s.last_loaded))}</> : "Not run yet"}
                     {r?.stopped && <div className="error">{r.stopped}</div>}
                     {!r?.stopped && s.problem && <div className="error">{s.problem}</div>}
                   </td>

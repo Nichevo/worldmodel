@@ -3,6 +3,12 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, catalogue addition (2026-12-24, no schema change)
+
+- New catalogue `source_subjects.yaml` (`catalogue.source_subjects()`): every source under one of 20 subjects, for the
+  Source guide and Data status. A source added to the registry is added there too, or
+  `test_every_source_has_a_subject` fails.
+
 ## 1.26.0 (2026-12-22)
 
 - New table `ohm_states`: OpenHistoricalMap's countries and empires, one row per boundary relation with exact

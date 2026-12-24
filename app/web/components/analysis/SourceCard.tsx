@@ -94,7 +94,7 @@ export default function SourceHost() {
           <p className="caption">
             The first-ranked source with a value is shown; the order is in the indicator&apos;s list of sources.
             {got.built_at ? ` Built ${day(got.built_at)}.` : ""} <Link href={`/indicator/${got.indicator_id}?e=${got.entity}`} onClick={() => setAsk(null)}>The indicator page</Link>
-            {" · "}<Link href={`/data?tab=status`} onClick={() => setAsk(null)}>Every source</Link>
+            {" · "}<Link href="/data?tab=sources" onClick={() => setAsk(null)}>Every source</Link>
           </p>
         </>}
       </div>

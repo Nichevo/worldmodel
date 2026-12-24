@@ -17,6 +17,16 @@ def test_crosswalk_covers_the_world():
     assert not any(ents[m].type == "historical_country" for m in world)
 
 
+def test_every_source_has_a_subject():
+    """source_subjects.yaml groups the Source guide: each source once, and none it does not know."""
+    listed = [s for d in catalogue._yaml("source_subjects.yaml") for s in d["sources"]]
+    assert len(listed) == len(set(listed))
+    active = {s.id for s in catalogue.sources().values() if s.status == "active"}
+    live = {k["source"] for k in catalogue.api_keys()} | set(catalogue.feed_docs())
+    assert active <= set(listed)
+    assert set(listed) <= active | live
+
+
 def test_codes_map_to_one_entity_at_a_time():
     seen = {}
     for c in catalogue.entity_codes():

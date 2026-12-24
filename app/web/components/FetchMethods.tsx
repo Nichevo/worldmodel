@@ -2,12 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { api, type FetchMethod, type FetchWay, type FetchWays } from "@/lib/api";
+import { dayText } from "@/lib/format";
+import { useRows } from "@/lib/rows";
 
 // How each source is fetched: refresh from the site (a download, an API with a key, or web
 // pages), verify.bat in your own browser, or a file you save. Automatic moves a source off a
 // site that keeps refusing and back when it works again; a drop-down per source overrides it.
 type Show = "notable" | "all" | "switched" | "mine" | "verify" | "file" | "pages" | "api" | "download";
 
+const LAST: Record<string, string> = { new: "something new", unchanged: "unchanged", skipped: "not due", waiting: "waiting", error: "failed" };
 const SHORT: Record<string, string> = { site: "Refresh", verify: "verify.bat", file: "Your file" };
 
 function how(r: FetchWay): string {
@@ -47,19 +50,19 @@ export default function FetchMethodsCard() {
     return c;
   }, [data]);
 
-  if (!data) return null;
+  const needle = q.trim().toLowerCase();
+  const found = (data?.sources ?? []).filter((r) => matches(r, show)
+    && (!needle || r.name.toLowerCase().includes(needle) || r.source_id.includes(needle)));
+  const { rows, more } = useRows(found, { step: 25, what: "sources", again: `${show}|${needle}` });
+
+  if (!data) return <div className="card" id="fetch-methods"><p className="muted">Loading…</p></div>;
   if (data.sources.length === 0) {
     return (
       <div className="card" id="fetch-methods">
-        <h2 style={{ margin: 0 }}>How each source is fetched</h2>
         <p className="ink-2">Run <code>.\update.bat</code> or <code>.\refresh.bat</code> once and this list fills in.</p>
       </div>
     );
   }
-  const needle = q.trim().toLowerCase();
-  const rows = data.sources.filter((r) => matches(r, show)
-    && (!needle || r.name.toLowerCase().includes(needle) || r.source_id.includes(needle)));
-
   async function choose(r: FetchWay, method: FetchMethod) {
     setBusy(r.source_id);
     setErr(null);
@@ -81,8 +84,7 @@ export default function FetchMethodsCard() {
 
   return (
     <div className="card" id="fetch-methods">
-      <h2 style={{ margin: 0 }}>How each source is fetched</h2>
-      <p className="ink-2" style={{ marginTop: 4 }}>
+      <p className="ink-2 small" style={{ marginTop: 0 }}>
         <code>.\refresh.bat</code> gets most sources from the site: a download, an API with a key in .env, or by reading
         web pages (<code>.\scrape.bat</code> runs those straight away). Sites with an &quot;are you a person?&quot; check
         can come through <code>.\verify.bat</code> in your own browser, and some come only as a file you save
@@ -115,8 +117,8 @@ export default function FetchMethodsCard() {
                 <td className="small">
                   {how(r)}
                   {r.choice !== "auto" && <div className="muted">Chosen by you</div>}
-                  {r.why && <div className="muted">Switched automatically {r.since?.slice(0, 10)}: {r.why}</div>}
-                  {r.retry_from && r.method !== "site" && <div className="muted">Site tried again from {r.retry_from}</div>}
+                  {r.why && <div className="muted">Switched automatically {dayText(r.since)}: {r.why}</div>}
+                  {r.retry_from && r.method !== "site" && <div className="muted">Site tried again from {dayText(r.retry_from)}</div>}
                   {r.last_kind === "changed" && r.last?.status === "error" &&
                     <div className="error">Layout changed: the site answered, but not with what the app expects</div>}
                 </td>
@@ -134,7 +136,7 @@ export default function FetchMethodsCard() {
                   ) : <span className="small muted">Only {SHORT[r.can[0]] ?? "one way"}</span>}
                 </td>
                 <td className="small">
-                  {r.last ? <>{r.last.at?.slice(0, 10)}: {r.last.status}
+                  {r.last ? <>{dayText(r.last.at)}{r.last.status ? `: ${LAST[r.last.status] ?? r.last.status}` : ""}
                     {r.last.status === "error" && <div className="error">{r.last.note.slice(0, 160)}</div>}
                     {r.last.status === "skipped" && r.last.note && <div className="muted">{r.last.note.slice(0, 160)}</div>}
                   </> : <span className="muted">Not refreshed yet</span>}
@@ -144,7 +146,8 @@ export default function FetchMethodsCard() {
           </tbody>
         </table>
       </div>
-      {rows.length === 0 && <p className="muted small">No sources match.</p>}
+      {found.length === 0 && <p className="muted small">No sources match.</p>}
+      {more}
     </div>
   );
 }

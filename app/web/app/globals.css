@@ -416,6 +416,7 @@ main:has(.thennow-wide) { max-width: none; }
 .status.ok { background: color-mix(in srgb, var(--series-3) 18%, transparent); color: var(--ink); }
 .status.warn { background: var(--warn-bg); color: var(--warn-ink); }
 .status.off { background: var(--surface-2); color: var(--muted); }
+.status.critical { background: color-mix(in srgb, var(--series-8) 18%, transparent); color: var(--ink); }
 table.datasets tr.clickable, table.indicators tr.clickable { cursor: pointer; }
 table.datasets .nowrap, table.indicators .nowrap { white-space: nowrap; }
 table.datasets tr.clickable:hover td, table.indicators tr.clickable:hover td { background: var(--surface-2); }
@@ -593,8 +594,13 @@ button.link { border: 0; background: none; padding: 2px 0; color: var(--accent);
 
 /* History page */
 .history-day ul { list-style: none; margin: 0; padding: 0; }
-.history-row { display: grid; grid-template-columns: 24px 52px auto 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--grid); }
-.history-row:first-child { border-top: 0; }
+.history-days { padding-top: 4px; padding-bottom: 6px; }
+.history-day .day { flex: none; min-width: 8.5em; font-weight: 600; }
+.history-day .count { flex: none; min-width: 5.5em; }
+.history-day .peek { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row { display: grid; grid-template-columns: 24px 66px auto 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--grid); }
+.history-row.inside { padding-left: 26px; }
+.history-row .acts { display: flex; gap: 12px; }
 .history-row .kind { margin: 0; font-size: 0.72rem; padding: 0 8px; }
 .history-row .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row .note, .history-row .note-form { grid-column: 3 / -1; }
@@ -604,7 +610,8 @@ button.star { border: 0; background: none; padding: 0; color: var(--muted); font
 button.star.on { color: var(--series-4); }
 input[type="date"] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 3px 6px; }
 @media (max-width: 640px) {
-  .history-row { grid-template-columns: 24px 48px 1fr; }
+  .history-row { grid-template-columns: 24px 62px 1fr; }
+  .history-row .acts { grid-column: 3; }
   .history-row .kind { display: none; }
   .history-row .title { grid-column: 3; white-space: normal; }
 }
@@ -674,9 +681,6 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 .fb-history { grid-column: 1 / -1; display: grid; gap: 8px; padding: 8px 12px; background: var(--surface-2); border-radius: 6px; }
 @media (max-width: 800px) { .fb-field { grid-template-columns: 1fr; } }
 
-.problem { border: 1px solid var(--border); border-left: 4px solid var(--div-neg-3); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
-.problem.fixed { border-left-color: var(--border); opacity: 0.85; }
-.problem-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .problem-rows { margin: 4px 0; padding-left: 18px; max-height: 220px; overflow: auto; }
 
 /* Events: timeline, kind chips, calendar */
@@ -710,6 +714,25 @@ table.click-rows tbody tr.on { background: var(--warn-bg); }
 .card-head > .link, .card-head > button, .card-head > a { white-space: nowrap; }
 .card-head h3 { margin-bottom: 0; }
 .card-head h4 { margin: 8px 0 4px; }
+/* a line that opens to show more (components/Fold.tsx) */
+.fold + .fold, .fold-list > * + .fold { border-top: 1px solid var(--grid); }
+.fold-line { display: flex; align-items: baseline; gap: 12px; }
+.fold-line > button.link, .fold-line > a { flex: none; }
+.fold-head { flex: 1; min-width: 0; border: 0; border-radius: 4px; background: none; padding: 9px 0; display: flex; align-items: baseline; gap: 10px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fold-head::before { content: ""; flex: none; align-self: center; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform 0.12s; }
+.fold.open > .fold-line > .fold-head::before { transform: rotate(90deg); }
+.fold-head:hover { background: var(--surface-2); }
+.fold-head .grow { flex: 1; min-width: 0; }
+.fold-body { padding: 0 0 12px 15px; }
+.fold-body > p, .fold-body > ul { margin: 4px 0; }
+.fold-head .status, .fold-head .pill { flex: none; }
+.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-when { min-width: 11.5em; }
+.guide-subject { flex: none; min-width: 16.5em; }
+.guide-count { flex: none; min-width: 5.5em; }
+.guide-table td:first-child { min-width: 260px; }
+.guide-table .nowrap { white-space: nowrap; }
+.more-rows { margin: 10px 0 0; gap: 8px; }
 /* Top partner countries: name, a bar scaled to the largest, the number. */
 .partners { margin-top: 8px; gap: 16px; }
 .bar-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
@@ -1247,9 +1270,6 @@ dl.glossary .here { background: var(--surface-2, rgba(127,127,127,0.08)); border
 .health-table td { vertical-align: top; }
 .health-more { white-space: normal; max-width: 340px; margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: var(--surface-2); }
 .health-more > div { margin-bottom: 3px; }
-.source-change { padding: 10px 0; border-bottom: 1px solid var(--border); }
-.source-change p, .source-change ul { margin: 4px 0; }
-.source-change .chips-row { margin-top: 4px; }
 
 /* API page: copyable examples */
 .code-block { background: var(--surface-2, rgba(127,127,127,0.08)); border: 1px solid var(--border, rgba(127,127,127,0.25)); border-radius: 6px;
@@ -2940,7 +2960,7 @@ button.sat-num:hover { outline: 2px solid var(--ink); }
 
 /* Data > Builds: kept builds with a bar of step times each */
 .builds { margin-top: 8px; }
-.build-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2.6fr) auto; gap: 6px 16px; align-items: center;
+.build-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2.6fr) 8.5rem; gap: 6px 16px; align-items: center;
   padding: 10px 0; border-top: 1px solid var(--border); }
 .build-row:first-child { border-top: 0; }
 .steps-bar { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: var(--surface-2); margin-bottom: 3px; }

@@ -132,7 +132,7 @@ export const GROUPS: { label: string; hint: string; links: NavLink[] }[] = [
     ]),
     ...under("Look after it", [
       { href: "/todo", label: "To do", hint: "Files to save, sources failing, keys and forms: what the data needs from you" },
-      { href: "/data", label: "Data status", hint: "Every dataset's status, worst first: what is loaded, how old it is, and what failed" },
+      { href: "/data", label: "Data status", hint: "What needs a look first, then every dataset, source, file to save and key: what is loaded, how old it is and what failed" },
       { href: "/web-sources", label: "Web sources", hint: "Sources read from web pages or saved from your own browser: read now, check, pages to save, moved pages" },
       { href: "/selfcheck", label: "Self check", hint: "Check every page, map layer, API call and collector in one go" },
       { href: "/speed", label: "Speed", hint: "The slowest pages, API calls and map layers on this PC, why, and where the time goes" },

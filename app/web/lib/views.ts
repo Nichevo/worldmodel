@@ -192,7 +192,24 @@ export const LIVE_VIEWS: PageViews = { key: "live", href: "/live", title: "Ships
     ["emergencies", "Emergencies", "Planes that sent an emergency code, and what became of them"]),
 ] };
 
-export const SIDE_PAGES: PageViews[] = [SATELLITE_VIEWS, CLIMATE_VIEWS, TRANSPORT_VIEWS, SECTORS_VIEWS, FORECAST_VIEWS, LONG_VIEWS, LAND_VIEWS, ECONOMY_VIEWS, LIVE_VIEWS];
+export const DATA_VIEWS: PageViews = { key: "data", href: "/data", title: "Data status", groups: [
+  g("Now",
+    ["status", "Needs a look", "What failed, stopped or changed in the last refreshes"],
+    ["refreshes", "Refresh history", "Every refresh: what came in, what failed and how long it took"],
+    ["builds", "Builds and checks", "The builds kept, the checks each one has to pass, and going back to an earlier one"]),
+  g("What is loaded",
+    ["datasets", "Datasets", "Every dataset with its release, countries and years; press one for its indicators and the copies kept"],
+    ["quality", "Quality", "How many figures earn each grade, by topic and by source, and what changed"],
+    ["disagree", "Where sources disagree", "Figures that two sources put far apart"],
+    ["storage", "Storage", "How much room the data takes, and freeing some of it"]),
+  g("Sources",
+    ["sources", "Every source", "When each last worked and how its last 90 days went; refresh one, or switch it off"],
+    ["fetch", "How each is fetched", "From its site, through your own browser or from a file you save, and changing that"],
+    ["files", "Files you save yourself", "What to download by hand, and the inbox that files it for you"],
+    ["keys", "Keys you can add", "Free keys that switch more sources on"]),
+] };
+
+export const SIDE_PAGES: PageViews[] = [SATELLITE_VIEWS, CLIMATE_VIEWS, TRANSPORT_VIEWS, SECTORS_VIEWS, FORECAST_VIEWS, LONG_VIEWS, LAND_VIEWS, ECONOMY_VIEWS, LIVE_VIEWS, DATA_VIEWS];
 
 // ------------------------------------------------------------------ pages with one row of tabs
 const row = (href: string, title: string, views: Row[], more: Partial<PageViews> = {}): PageViews => ({ key: href.slice(1), href, title, groups: [g("", ...views)], ...more });
@@ -296,11 +313,6 @@ export const AI_VIEWS = row("/ai", "AI notes", [
   ["notes", "Questions and answers", "Every question asked of the local AI, with its answer"],
   ["stats", "Statistics", "Questions, words and speed for each model"]]);
 
-export const DATA_VIEWS = row("/data", "Data status", [
-  ["status", "Sources and checks", "What is loaded, how old it is, and what failed"],
-  ["quality", "Quality", "How many figures earn each grade, by topic and by source, and what changed"],
-  ["disagree", "Where sources disagree", "Figures that two sources put far apart"]]);
-
 export const SPEED_VIEWS = row("/speed", "Speed", [
   ["slowest", "Slowest", "The slowest of everything, and a guess at why"],
   ["api", "API calls", "How long each call takes"],
@@ -310,7 +322,7 @@ export const SPEED_VIEWS = row("/speed", "Speed", [
   ["processes", "Processes", "What each part of the app is using now"]]);
 
 export const ROW_PAGES: PageViews[] = [EVENT_VIEWS, STRESS_VIEWS, WAR_VIEWS, DISCOVER_VIEWS, SHAPE_VIEWS, CITY_VIEWS, COMPARE_VIEWS, RELATIONSHIP_VIEWS, CONNECTION_VIEWS, RELIGION_VIEWS,
-  DISEASE_VIEWS, TOURISM_VIEWS, POLLUTION_VIEWS, SPACE_VIEWS, SHOCK_VIEWS, INVENTION_VIEWS, LEARN_VIEWS, AI_VIEWS, DATA_VIEWS, SPEED_VIEWS];
+  DISEASE_VIEWS, TOURISM_VIEWS, POLLUTION_VIEWS, SPACE_VIEWS, SHOCK_VIEWS, INVENTION_VIEWS, LEARN_VIEWS, AI_VIEWS, SPEED_VIEWS];
 
 // ------------------------------------------------------------------ looking them up
 // Every view with its page, its heading and the address it lives on.

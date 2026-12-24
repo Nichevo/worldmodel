@@ -6,12 +6,13 @@ import EChart from "@/components/EChart";
 import { api, type BuildList, type BuildRow } from "@/lib/api";
 import { chrome } from "@/lib/charts";
 import { cssVar, seriesColor } from "@/lib/colors";
+import { timeText } from "@/lib/format";
 
 // Data page: the builds the pipeline keeps (warehouse/builds), how long each step took, and going
 // back to an earlier one. A failed build never replaces the live one; this is for a build that
 // passed its checks but looks wrong.
 const OTHER = "everything else";
-const when = (iso: string | null) => iso ? new Date(iso).toLocaleString("en-NZ", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+const when = (iso: string | null) => timeText(iso, { year: "auto" });
 const mins = (s: number | null) => (s === null ? "" : s < 90 ? `${Math.round(s)} s` : `${(s / 60).toFixed(1)} min`);
 
 /** The few steps that take longest over all builds (the rest are summed as "everything else"). */
@@ -37,7 +38,7 @@ export function BuildsCard() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => api.builds().then(setD).catch((e) => setErr(String(e.message || e))), []);
   useEffect(() => { load(); }, [load]);
-  if (err) return <div className="card"><h2>Builds</h2><p className="error">{err}</p></div>;
+  if (err) return <div className="card"><h3>Builds</h3><p className="error">{err}</p></div>;
   if (!d || !d.builds.length) return null;
   const main = mainSteps(d.builds);
   const longest = Math.max(1, ...d.builds.map((b) => b.seconds ?? 0));
@@ -49,7 +50,7 @@ export function BuildsCard() {
   return (
     <div className="card" id="builds">
       <div className="card-head">
-        <h2 style={{ margin: 0 }}>Builds</h2>
+        <h3 style={{ margin: 0 }}>Builds kept</h3>
         <span className="small ink-2">The app reads the live build. A failed build never replaces it.</span>
       </div>
       {d.went_back && newest && (
@@ -123,7 +124,7 @@ export function BuildTimesChart() {
     return {
       ...base,
       grid: { left: 8, right: 16, top: 34, bottom: 8, containLabel: true },
-      legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: cssVar("--ink-2") } },
+      legend: { type: "scroll", top: 0, left: 0, right: 0, icon: "roundRect", itemWidth: 12, itemHeight: 8, textStyle: { color: cssVar("--ink-2") } },
       tooltip: { ...(base.tooltip as object), trigger: "axis", confine: true,
         valueFormatter: (v: unknown) => `${Number(v).toFixed(1)} min` },
       xAxis: { type: "category", data: runs.map((r) => when(r.made)), axisLabel: { color: cssVar("--muted"), fontSize: 10, hideOverlap: true },
@@ -140,7 +141,7 @@ export function BuildTimesChart() {
   return (
     <div>
       <h3>Build time by step, minutes</h3>
-      <EChart option={option} height={220} label="How long each build took, split by step" />
+      <EChart option={option} height={200} label="How long each build took, split by step" />
     </div>
   );
 }

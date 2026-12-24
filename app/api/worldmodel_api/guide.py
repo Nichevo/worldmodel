@@ -93,8 +93,11 @@ HOW_LABELS = {"download": "Download or open API", "key": "API with a key", "page
               "file": "Your file", "computed": "Made by the app", "live": "Live feed"}
 
 
+OTHER = "Everything else"  # a source with no subject yet (source_subjects.yaml)
+
+
 def listing(core) -> dict:
-    meta = catalogue.sources()
+    meta, about = catalogue.sources(), catalogue.source_subjects()
     state, keys, n = _state(), _keys(), counts(core)
     latest = {r[0]: r[1] for r in core.warehouse.cursor().execute(
         "SELECT source_id, retrieved_at FROM vintages WHERE is_latest").fetchall()}
@@ -103,15 +106,15 @@ def listing(core) -> dict:
         if s.status != "active":
             continue
         rows = n.get(sid, {})
-        out.append({"source_id": sid, "name": s.name, "short_name": s.short_name, "publisher": s.publisher,
+        out.append({"source_id": sid, "name": s.name, "short_name": s.short_name, "publisher": s.publisher, "subject": about.get(sid, OTHER),
                     "how": how(sid, state, keys), "tables": sorted(rows, key=lambda t: -rows[t]), "rows": sum(rows.values()),
                     "fetched": str(latest[sid]) if sid in latest else None, "cadence": s.cadence, "licence": s.licence,
                     "needs_key": bool((keys.get(sid) or {}).get("needs_key"))})
-    out += [{"source_id": k["source"], "name": k["name"], "short_name": k["name"], "publisher": "", "how": "live",
+    out += [{"source_id": k["source"], "name": k["name"], "short_name": k["name"], "publisher": "", "subject": about.get(k["source"], OTHER), "how": "live",
              "tables": [], "rows": 0, "fetched": None, "cadence": LIVE_CADENCE, "licence": k.get("licence") or "",
              "needs_key": bool(k.get("needs_key"))} for k in live_feeds().values()]
     out.sort(key=lambda r: r["name"].lower())
-    return {"labels": HOW_LABELS, "sources": out}
+    return {"labels": HOW_LABELS, "subjects": list(dict.fromkeys([*about.values(), OTHER])), "sources": out}
 
 
 LIVE_CADENCE = "Live: read while you use the page it feeds"
