@@ -11,6 +11,7 @@ import { WidthButton } from "@/components/PageWidth";
 import PhoneBar from "@/components/PhoneBar";
 import { openAsk, toast } from "@/lib/ai";
 import { api } from "@/lib/api";
+import DensityPicker from "@/components/DensityPicker";
 import { useDensity } from "@/lib/density";
 import { freshProblems } from "@/components/Problems";
 import { saveSettings, useSettings, useViewOnly } from "@/lib/settings";
@@ -195,6 +196,8 @@ export default function Nav() {
       })}
       <Link href="/" className={`nav-quick${path === "/" ? " active" : ""}`} title="The world map">Map</Link>
       <Link href="/briefing" className={`nav-quick${path === "/briefing" ? " active" : ""}`} title="Everything new since the last refresh">Briefing</Link>
+      {/* Left of everything that changes with the toolbar size, so the switch never moves. */}
+      {path === "/" && <DensityPicker />}
       {/* The map page's own bar goes here in its compact look on a wide window. */}
       <div id="nav-page-slot" className="nav-slot" />
       {s.nav_favourites !== false && (s.favourites ?? []).length > 0 ? <BarFavourites here={here} /> : <span className="spacer" />}

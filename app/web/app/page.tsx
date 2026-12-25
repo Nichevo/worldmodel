@@ -17,7 +17,7 @@ import { DIVERGING, seriesVar } from "@/lib/colors";
 import { BRIEFING_SEEN } from "@/lib/briefing";
 import { logHistory } from "@/lib/history";
 import { rememberCameras, rememberQuery, rememberedCameras, rememberedQuery, setRememberMode } from "@/lib/mapMemory";
-import { DENSITIES, leaveFocus, nextDensity, setDensity, useDensity, type Density } from "@/lib/density";
+import { leaveFocus, nextDensity, setDensity, useDensity, type Density } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { hasMonthLayer, setMapMonth } from "@/lib/mapMonth";
 import { setMapYear } from "@/lib/longYear";
@@ -181,7 +181,6 @@ function ExploreWorkspace() {
   }, [ws, indicators.length]);
 
   const density = useMapDensity();
-  const focus = density === "focus";
   const compact = density === "compact";
   // Compact on a wide window: the page bar sits in the empty middle of the top menu.
   const wide = useWide(1500);
@@ -310,7 +309,6 @@ function ExploreWorkspace() {
         </>
       )}
       <SelectionBar ws={ws} names={names} dispatch={dispatch} narrow={compact} />
-      <DensityPicker density={density} />
       {settings.side_panel && (
         <button className={`small side-toggle${ws.side ? " on" : ""}`} aria-pressed={ws.side} onClick={() => dispatch({ type: "side", on: !ws.side })}
           title="Cards kept beside the panels; send one from any popup">
@@ -323,11 +321,6 @@ function ExploreWorkspace() {
   return (
     <div className="workspace-page">
       {compact && wide && slot ? createPortal(<div className="controls ws-bar in-nav">{bar}</div>, slot) : <div className="controls ws-bar">{bar}</div>}
-      {focus && (
-        <button className="small show-controls" onClick={leaveFocus} title="Show the menus and panel toolbars again (F or Esc)">
-          Show controls
-        </button>
-      )}
       {error && <p className="error">{error}</p>}
       {ws.pins.length >= MAX_PINS && open && <p className="caption">Up to {MAX_PINS} popups stay pinned; pinning another unpins the oldest.</p>}
       <div className={`ws-row${settings.side_panel && ws.side ? " with-side" : ""}`}>
@@ -393,6 +386,24 @@ function Pinboard({ ws, byId, dispatch }: { ws: Workspace; byId: Map<string, Ind
   );
 }
 
+// In Focus the size switch sits over the panels, where the top menu keeps it: a panel caption it would
+// cover stops short of it, starts after it where too little would be left before it, or goes under it on a phone.
+function clearOfSwitch(grid: HTMLElement) {
+  const at = document.body.classList.contains("map-focus") ? document.querySelector("nav .density")?.getBoundingClientRect() : undefined;
+  grid.querySelectorAll<HTMLElement>(".panel-caption").forEach((cap) => {
+    const r = cap.getBoundingClientRect();
+    const covered = at && r.width > 0 && r.top < at.bottom && r.bottom > at.top && r.left < at.right && r.right > at.left;
+    const zoom = r.width / (cap.offsetWidth || 1) || 1; // text size setting
+    const before = covered ? (at.left - r.left) / zoom : 0;
+    const after = covered ? (r.right - at.right) / zoom : 0;
+    const under = covered && Math.max(before, after) < 200; // a phone: the caption goes on the next line
+    const later = covered && !under && before < 240 && before < after;
+    cap.style.paddingTop = under ? `${(at.bottom - r.top) / zoom + 6}px` : "";
+    cap.style.paddingLeft = later ? `${(at.right - r.left) / zoom + 8}px` : "";
+    cap.style.paddingRight = covered && !under && !later ? `${(r.right - at.left) / zoom + 8}px` : "";
+  });
+}
+
 function Grid({ ws, dispatch, children }: { ws: Workspace; dispatch: (a: { type: "split"; split: [number, number] }) => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const layout = ws.maximised ? "1" : ws.layout;
@@ -405,7 +416,10 @@ function Grid({ ws, dispatch, children }: { ws: Workspace; dispatch: (a: { type:
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = () => (el.parentElement ?? el).style.setProperty("--ws-top", `${Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY))}px`);
+    const measure = () => {
+      (el.parentElement ?? el).style.setProperty("--ws-top", `${Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY))}px`);
+      clearOfSwitch(el);
+    };
     measure();
     const ro = new ResizeObserver(measure);
     document.querySelectorAll("body > nav, .ws-bar").forEach((n) => ro.observe(n));
@@ -414,6 +428,8 @@ function Grid({ ws, dispatch, children }: { ws: Workspace; dispatch: (a: { type:
     window.addEventListener("resize", measure);
     return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
+
+  useLayoutEffect(() => { if (box.current) clearOfSwitch(box.current); }); // panels added, moved or resized
 
   // Dragging a divider moves the split; kept between 20% and 80% so no panel vanishes.
   const drag = (axis: 0 | 1) => (e: React.PointerEvent) => {
@@ -639,18 +655,6 @@ function useMapDensity(): Density {
     return () => window.removeEventListener("keydown", key);
   }, []);
   return density;
-}
-
-function DensityPicker({ density }: { density: Density }) {
-  return (
-    <div className="seg density" role="group" aria-label="Toolbar size" title="How much room the toolbars take (F steps through them)">
-      {DENSITIES.map((d) => (
-        <button key={d.id} className={d.id === density ? "on" : ""} aria-pressed={d.id === density} title={d.hint} onClick={() => setDensity(d.id)}>
-          {d.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // True while the window is at least this wide.
