@@ -98,7 +98,7 @@ export default function CountryMap({ entity, name }: { entity: string; name: str
   const labels = useMemo(() => (v ? named([...cities].sort((a, b) => (b.population ?? 0) - (a.population ?? 0)), v) : []), [cities, v]);
   if (v === null) return null; // no shape for this place
   const shown = quakes ?? [], big = shown[0];
-  const said = !quakes ? null : quakes.length ? `${quakes.length} quake${quakes.length === 1 ? "" : "s"} of ${least} and over here in the last 30 days, the largest M${big.mag.toFixed(1)}${big.name ? `, ${big.name.replace(/,? *New Zealand$/, "")}` : ""}`
+  const said = !quakes ? null : quakes.length ? `${quakes.length} quake${quakes.length === 1 ? "" : "s"} of ${least} and over here in the last 30 days, the largest M${big.mag.toFixed(1)}${big.name ? `, ${big.name.replace(/^M ?[\d.]+ - /, "").replace(/,? *New Zealand$/, "")}` : ""}`
     : `No quakes of ${least} and over here in the last 30 days`;
   return (
     <section className="card ov-card" id="overview-map" aria-label="On the map">
