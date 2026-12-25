@@ -802,8 +802,11 @@ table.board tr.day th { padding: 12px 6px 4px; color: var(--ink); font-size: 0.8
 .help-p i { color: var(--ink-2); font-style: normal; font-weight: 600; }
 .panel-head .help-pop { left: auto; right: -120px; }
 
-/* Map page with its controls hidden ("Hide controls" or F): only the panels show. */
-body.map-focus .nav, body.map-focus .banner, body.map-focus .ws-bar, body.map-focus .panel-head,
+/* Map page in Focus (the switch in the top menu, or F): only the panels show, and the switch itself. The menu keeps its
+   place unseen, so the switch stays exactly where it was. */
+body.map-focus .nav { position: fixed; left: 0; right: 0; z-index: 50; visibility: hidden; pointer-events: none; }
+body.map-focus .nav .density { visibility: visible; pointer-events: auto; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18); }
+body.map-focus .banner, body.map-focus .ws-bar, body.map-focus .panel-head,
 body.map-focus .panel .table-tools { display: none; }
 /* With the controls hidden, each panel keeps one line naming its data, year and selected countries. */
 .panel-caption { display: none; }
@@ -812,8 +815,6 @@ body.map-focus .panel-caption { display: flex; flex-wrap: wrap; align-items: cen
 .panel-caption .cap-entity { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
 body.map-focus main { padding: 8px; }
 body.map-focus .ws-grid { height: calc(100vh - var(--ws-top, 8px) - 8px); }
-.show-controls { position: fixed; right: 12px; bottom: 12px; z-index: 50; opacity: 0.75; }
-.show-controls:hover, .show-controls:focus-visible { opacity: 1; }
 @media (max-width: 900px) { body.map-focus .ws-grid { height: auto; } }
 
 /* Buttons beside a card's title (Forecast, Save picture). */
@@ -1097,9 +1098,20 @@ a.chip { color: var(--ink); text-decoration: none; }
 .nav { column-gap: var(--bar-gap, 14px); }
 .nav .find-box { width: var(--bar-find, 250px); }
 .nav .nav-ask { width: var(--bar-ask, 150px); }
+/* On the map page the size switch, and in Compact the page's own bar, are on the bar too: the two boxes give way first. */
+@media (min-width: 701px) {
+  .nav:has(.density) .find-box { flex: 100 1 95px; width: auto; max-width: var(--bar-find, 250px); }
+  .nav:has(.density) .nav-ask { flex: 100 1 70px; width: auto; min-width: 0; max-width: var(--bar-ask, 150px); }
+}
 @media (max-width: 1140px) { :root { --bar-gap: 11px; --bar-find: 170px; --bar-ask: 92px; } }
 @media (max-width: 1290px) { :root[data-text="large"] { --bar-gap: 11px; --bar-find: 170px; --bar-ask: 92px; } }
 @media (max-width: 1500px) { :root[data-text="larger"] { --bar-gap: 11px; --bar-find: 170px; --bar-ask: 92px; } }
+
+@media (max-width: 1140px) {
+  .nav:has(.density) { column-gap: 9px; }
+  .nav .seg.density button { padding: 3px 5px; }
+  .nav:has(.density) .nav-quick.active { display: none; } /* the Map link, on the map */
+}
 
 /* Flags */
 img.flag { display: inline-block; vertical-align: -2px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); object-fit: cover; margin-right: 4px; }
@@ -2188,7 +2200,7 @@ a.news-chip { color: var(--accent); }
 /* Map page, Compact toolbars (body.map-compact, lib/density): the page bar in the top menu on a wide
    window, slimmer panels, one-row panel toolbars, and a slimmer Layers panel that can be pinned. */
 .nav-slot { display: contents; }
-.ws-bar.in-nav { margin: 0; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; font-size: 0.85rem; }
+.nav .ws-bar.in-nav { margin: -4px 0; display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; font-size: 0.85rem; }
 .ws-bar.in-nav .selection { flex: 0 1 auto; }
 .seg.density button { padding: 3px 8px; font-size: 0.8rem; }
 .nav-alert { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; vertical-align: 1px;
@@ -3181,6 +3193,8 @@ html[data-text="larger"] body { zoom: 1.25; }
 @media (max-width: 700px) {
   .nav .nav-group, .nav .nav-quick, .nav .nav-favs, .nav .nav-ask, .nav .nav-slot, .nav .spacer { display: none; }
   .nav .find-box { width: auto; flex: 1; min-width: 0; }
+  .nav:has(.density) .find-box { display: none; } /* the map page's size switch needs the room; More finds pages, the map's own box countries */
+  .nav:has(.density) .density { margin-right: auto; }
   main { padding-bottom: 72px; }
   .phone-bar {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
