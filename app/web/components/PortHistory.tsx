@@ -71,15 +71,25 @@ const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` 
 const STAY_BINS: [number, string][] = [[6, "under 6 h"], [12, "6–12 h"], [24, "12–24 h"], [48, "1–2 days"], [72, "2–3 days"], [120, "3–5 days"], [Infinity, "over 5 days"]];
 const COLOURS = { late: "#c92a2a", on_time: "#2b8a3e", early: "#1c7ed6", unmeasured: "#adb5bd" };
 
-// One port: a box to type in, with every port seen to pick from, and under it the ports opened last (this browser
-// remembers them), or the ones with their own arrival list until any have been.
-const OPENED = "worldmodel-ports-opened", KEEP = 8;
+// One port: a box to type in (any part of the name, the country or the port code), a Browse button that lists every
+// port seen country by country so a port can be found without knowing its name, and under it the ports opened last
+// (this browser remembers them), or the ones with their own arrival list until any have been.
+const OPENED = "worldmodel-ports-opened", KEEP = 8, BROWSE_ROWS = 60;
+const KEY_COUNTRIES = ["New Zealand", "Australia", "United Kingdom", "United States"];
 const opened = (): string[] => { try { return JSON.parse(localStorage.getItem(OPENED) ?? "[]") as string[]; } catch { return []; } };
+const ago = (t: number) => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 60 ? `${d} days ago` : dayText(t * 1000); };
 function PortPicker({ ports, value, onChange }: { ports: PortSeen[]; value: string; onChange: (id: string) => void }) {
   const label = (p: PortSeen) => `${p.name ?? p.id}${p.country ? `, ${p.country}` : ""}`;
   const named = (id: string) => { const p = ports.find((x) => x.id === id); return p ? label(p) : id; };
   const [text, setText] = useState(named(value));
   const [before, setBefore] = useState<string[]>([]);
+  const [browse, setBrowse] = useState(false);
+  const here = ports.find((p) => p.id === value)?.country ?? "";
+  const [country, setCountry] = useState(here);
+  const [filter, setFilter] = useState("");
+  const [order, setOrder] = useState<"calls" | "name" | "last">("calls");
+  const [listOnly, setListOnly] = useState(false);
+  const [all, setAll] = useState(false);
   useEffect(() => { setBefore(opened()); }, []);
   useEffect(() => { setText(named(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string) => {
@@ -92,14 +102,63 @@ function PortPicker({ ports, value, onChange }: { ports: PortSeen[]; value: stri
     const w = t.trim().toLowerCase(), p = ports.find((x) => label(x).toLowerCase() === w);
     if (p && p.id !== value) open(p.id);
   };
+  // Countries with how many ports and calls each, the key countries first, then A to Z.
+  const countries = useMemo(() => {
+    const by = new Map<string, { ports: number; calls: number }>();
+    for (const p of ports) { const c = p.country ?? ""; const x = by.get(c) ?? { ports: 0, calls: 0 }; x.ports++; x.calls += p.calls; by.set(c, x); }
+    const rest = [...by.keys()].filter((c) => c && !KEY_COUNTRIES.includes(c)).sort((a, b) => a.localeCompare(b));
+    return { by, key: KEY_COUNTRIES.filter((c) => by.has(c)), rest, none: by.has("") };
+  }, [ports]);
+  const shown = useMemo(() => {
+    const w = filter.trim().toLowerCase();
+    const rows = ports.filter((p) => (!country || (country === "-" ? !p.country : p.country === country)) && (!listOnly || p.list)
+      && (!w || `${p.name ?? ""} ${p.country ?? ""} ${p.locode ?? ""} ${p.id}`.toLowerCase().includes(w)));
+    const by = order === "name" ? (a: PortSeen, b: PortSeen) => (a.name ?? a.id).localeCompare(b.name ?? b.id)
+      : order === "last" ? (a: PortSeen, b: PortSeen) => b.last - a.last : (a: PortSeen, b: PortSeen) => b.calls - a.calls;
+    return rows.sort(by);
+  }, [ports, country, filter, order, listOnly]);
   const kept = before.map((id) => ports.find((p) => p.id === id)).filter((p): p is PortSeen => !!p);
   const chips = kept.length ? kept : ports.filter((p) => p.list).slice(0, KEEP);
+  const cn = (c: string) => { const x = countries.by.get(c); return x ? ` (${x.ports} port${x.ports === 1 ? "" : "s"})` : ""; };
   return (
     <div className="port-pick small">
-      <label>Port{" "}
-        <input list="wm-ports-seen" value={text} placeholder={`Type one of ${ports.length.toLocaleString()} ports`} style={{ width: 260 }}
-          onChange={(e) => type(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setText(named(value))} /></label>
-      <datalist id="wm-ports-seen">{ports.map((p) => <option key={p.id} value={label(p)}>{p.calls} calls{p.list ? ", with its own arrival list" : ""}</option>)}</datalist>
+      <div className="port-pick-top">
+        <label>Port{" "}
+          <input list="wm-ports-seen" value={text} placeholder={`Type part of a name, country or code (${ports.length.toLocaleString()} ports)`} style={{ width: 300 }}
+            onChange={(e) => type(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setText(named(value))} /></label>
+        <button className={`chip${browse ? " on" : ""}`} aria-expanded={browse} onClick={() => { if (!browse) setCountry(here); setBrowse(!browse); }}>
+          {browse ? "Hide the list" : "Browse ports by country"}</button>
+      </div>
+      <datalist id="wm-ports-seen">{ports.map((p) => <option key={p.id} value={label(p)}>{`${p.locode ? `${p.locode} · ` : ""}${p.calls} calls${p.list ? ", with its own arrival list" : ""}`}</option>)}</datalist>
+      {browse && (
+        <div className="port-browse">
+          <div className="port-browse-bar">
+            <label>Country{" "}
+              <select value={country} onChange={(e) => { setCountry(e.target.value); setAll(false); }}>
+                <option value="">All countries ({ports.length.toLocaleString()} ports)</option>
+                {countries.key.length > 0 && <optgroup label="Key countries">{countries.key.map((c) => <option key={c} value={c}>{c}{cn(c)}</option>)}</optgroup>}
+                <optgroup label="A to Z">{countries.rest.map((c) => <option key={c} value={c}>{c}{cn(c)}</option>)}</optgroup>
+                {countries.none && <option value="-">Country not known{cn("")}</option>}
+              </select></label>
+            <input type="search" value={filter} placeholder="Filter these ports" onChange={(e) => { setFilter(e.target.value); setAll(false); }} style={{ width: 160 }} />
+            <label>Order{" "}
+              <select value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
+                <option value="calls">Most calls</option><option value="name">A to Z</option><option value="last">Seen most lately</option>
+              </select></label>
+            <label><input type="checkbox" checked={listOnly} onChange={(e) => setListOnly(e.target.checked)} /> Only ports with their own arrival list</label>
+          </div>
+          {shown.length ? (
+            <table className="small port-browse-list"><thead><tr><th>Port</th>{!country && <th>Country</th>}<th>Code</th><th className="num">Calls</th><th className="num">Ships</th><th>Last call</th></tr></thead>
+              <tbody>{(all ? shown : shown.slice(0, BROWSE_ROWS)).map((p) => (
+                <tr key={p.id} className={p.id === value ? "on" : undefined}>
+                  <td><button className="link" onClick={() => { open(p.id); setBrowse(false); }}>{p.name ?? p.id}</button>{p.list && <span className="muted" title="Has its own arrival list, so arrivals and departures are measured against the port's bookings"> · own list</span>}</td>
+                  {!country && <td>{p.country ?? "—"}</td>}<td className="muted">{p.locode ?? ""}</td>
+                  <td className="num">{p.calls.toLocaleString()}</td><td className="num">{p.ships.toLocaleString()}</td><td>{p.last ? ago(p.last) : "—"}</td>
+                </tr>))}</tbody></table>
+          ) : <p className="muted">No ports match.</p>}
+          {!all && shown.length > BROWSE_ROWS && <button className="link" onClick={() => setAll(true)}>Show all {shown.length.toLocaleString()} ports</button>}
+        </div>
+      )}
       {chips.length > 0 && <div className="chips-row"><span className="muted">{kept.length ? "Opened last" : "With their own arrival list"}</span>
         {chips.map((p) => <button key={p.id} className={`chip${p.id === value ? " on" : ""}`} aria-pressed={p.id === value} onClick={() => open(p.id)}>{p.name ?? p.id}</button>)}</div>}
     </div>

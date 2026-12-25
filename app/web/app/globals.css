@@ -3627,3 +3627,9 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 }
 .port-pick .chips-row { margin-top: 6px; }
 .sx-tile details { margin-left: 14px; }
+.port-pick-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.port-browse { border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 6px; background: var(--surface); }
+.port-browse-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 6px; }
+.port-browse-list { width: 100%; }
+.port-browse-list tr.on td { font-weight: 600; }
+.port-browse-list td .link { padding: 0; text-align: left; }
