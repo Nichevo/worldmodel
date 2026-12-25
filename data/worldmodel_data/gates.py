@@ -42,6 +42,12 @@ RESHAPED = {
     ("baci", 4, "sx_lpg"): {i: "LPG (HS 271112-271129) moved from natural gas to its own stage"
                             for i in ("sx_natural_gas", "sxq_natural_gas", "sm_natural_gas", "smq_natural_gas")},
 }
+# Series a fix takes away on purpose, with nothing new brought in to mark it: (source_id, stage_version) ->
+# {indicator: why}. Only warns while the source is staged at exactly that version, so the next change to the
+# source's loader ends the allowance and a later loss fails as usual.
+DROPPED = {
+    ("worldsteel", 3): {"sp_crude_steel": "the 2026 booklet's shares had been read as tonnes; USGS's production is shown instead"},
+}
 
 SOURCE_LINKS = {
     "un_wpp": "https://population.un.org/dataportal/data/indicators/49/locations/{m49}/start/{year}/end/{year}",
@@ -120,7 +126,7 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
     smaller data goes live and To do says so) unless one lost more than BLOCK_SHRINK, which looks like a
     download cut short and stops the build. Sources in
     `shrink_ok` (left out of this build on purpose, or whose smaller download was accepted) only warn,
-    and so do series RESHAPED at the stage_version the source is staged at (`stage_versions`)."""
+    and so do series RESHAPED or DROPPED at the stage_version the source is staged at (`stage_versions`)."""
     if previous is None:
         return [Check("shrinkage", "shrinkage", "skip", "no previous build to compare with")]
     now = dict(((s, i), n) for s, i, n in con.execute(
@@ -135,6 +141,7 @@ def shrinkage(con, previous: Path | None, allow_shrink: bool, shrink_ok: set[str
     had = {i for _s, i in before}
     reshaped = {(s, i): why for (s, v, marker), ids in RESHAPED.items()
                 if (stage_versions or {}).get(s, 0) >= v and marker not in had for i, why in ids.items()}
+    reshaped |= {(s, i): why for (s, v), ids in DROPPED.items() if (stage_versions or {}).get(s) == v for i, why in ids.items()}
     out = []
     for key, n_before in sorted(before.items()):
         n_now = now.get(key, 0)

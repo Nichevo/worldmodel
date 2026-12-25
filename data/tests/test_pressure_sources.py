@@ -134,7 +134,7 @@ def test_era5_sends_requests_moves_on_and_collects_later(tmp_path, monkeypatch):
     first = root / "2026-12" / "20261215T000000Z"
     first.mkdir(parents=True)
     (first / PR.COUNTRIES_FILE).write_text("{}")
-    with pytest.raises(PR.ConnectorError, match="not ready yet"):
+    with pytest.raises(PR.ConnectorError, match="waiting at Copernicus"):
         conn.download(first, "2026-12")
     jobs = json.loads((root / PR.JOBS_FILE).read_text())
     assert set(jobs) == {"spei_2020.nc", "temp_2020.nc"} and state["posts"] == 2
@@ -205,3 +205,40 @@ def test_epr_rows():
     got = {(r[2], r[3].year): r[5] for r in rows.rows}
     assert got[("pr_epr_excluded_share", 2000)] == 30.0 and got[("pr_epr_excluded_groups", 2001)] == 1.0
     assert unmatched == {"Nowhere"}
+
+
+def test_a_full_cds_queue_is_not_a_failure(tmp_path, monkeypatch):
+    """The CDS rejects a request when too many of one person's requests for the dataset already wait. That
+    request is kept to send next time, no more are sent after it, and a request no longer wanted is cancelled."""
+    monkeypatch.setenv("CDS_API_KEY", "tok")
+    monkeypatch.setattr(PR, "_settings", lambda: {"cds_wait_minutes": 0})
+    monkeypatch.setattr(PR, "plan_years", lambda have, kinds, first, today, most=8:
+                        [("spei", 2021, True), ("spei", 2020, True), ("temp", 2020, True)])
+    seen = {"posts": 0, "deleted": []}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST":
+            seen["posts"] += 1
+            return httpx.Response(201, json={"jobID": f"j{seen['posts']}", "status": "accepted"})
+        if req.method == "DELETE":
+            seen["deleted"].append(req.url.path.rsplit("/", 1)[1])
+            return httpx.Response(200, json={})
+        if req.url.path.endswith("/results"):
+            return httpx.Response(400, json={"title": "The job has been rejected",
+                                             "detail": "Maximum number queued requests for this dataset has been reached."})
+        jid = req.url.path.rsplit("/", 1)[1]
+        return httpx.Response(200, json={"jobID": jid, "status": "accepted" if jid == "j1" else "rejected"})
+
+    root = tmp_path / "raw" / "era5_drought"
+    root.mkdir(parents=True)
+    (root / PR.JOBS_FILE).write_text(json.dumps({"spei_2015.nc": {"dataset": "x", "inputs": {}, "jobID": "old", "status": "queued"}}))
+    raw = root / "2026-12" / "v"
+    raw.mkdir(parents=True)
+    (raw / PR.COUNTRIES_FILE).write_text("{}")
+    conn = PR.ERA5Drought(httpx.Client(transport=httpx.MockTransport(handler)))
+    conn.note = lambda s: None
+    with pytest.raises(PR.ConnectorError, match="3 requests waiting at Copernicus"):
+        conn.download(raw, "2026-12")
+    assert seen["posts"] == 2  # the second was rejected for a full queue, so the third was not sent
+    assert seen["deleted"] == ["old"]
+    assert set(json.loads((root / PR.JOBS_FILE).read_text())) == {"spei_2021.nc"}
