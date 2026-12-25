@@ -616,18 +616,36 @@ def merged(days: list[str], counts_only: bool = False) -> dict:
 _merging: dict[str, threading.Lock] = {}
 
 
+def _day_counts(d: str) -> dict:
+    """A day's flights per route alone, kept in a small file beside the day's routes: those are megabytes a day (airlines,
+    planes, hours), and the routes table read 4 weeks of them just for the counts, 11 to 16 s after each start."""
+    path = routes_path(d)
+    side, stamp = path.with_name(f"{d}.counts.json"), _stamp(path)
+    got = _read(side, {})
+    if stamp and got.get("stamp") == stamp:
+        return got
+    full = _read(path, {})
+    got = {"stamp": stamp, "flights": full.get("flights") or 0, "no_airport": full.get("no_airport") or 0,
+           "pairs": {k: v["n"] for k, v in (full.get("pairs") or {}).items()}}
+    if stamp:
+        try:
+            _write(side, got)
+        except OSError:  # counted again next time
+            pass
+    return got
+
+
 def _merge(days: list[str], counts_only: bool, key: str) -> dict:
     pairs: dict[str, dict] = {}
     ports: dict[str, Counter] = defaultdict(Counter)
     flights = no_airport = 0
     for d in days:
-        got = _read(routes_path(d), {})
+        got = _day_counts(d) if counts_only else _read(routes_path(d), {})
         flights += got.get("flights") or 0
         no_airport += got.get("no_airport") or 0
         if counts_only:
             for k, v in (got.get("pairs") or {}).items():
-                p = pairs.setdefault(k, {"n": 0})
-                p["n"] += v["n"]
+                pairs.setdefault(k, {"n": 0})["n"] += v
             continue
         for k, v in (got.get("pairs") or {}).items():
             p = pairs.setdefault(k, {"n": 0, "ab": 0, "airlines": Counter(), "types": Counter(), "hours": [0] * 24})

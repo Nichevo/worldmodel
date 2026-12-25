@@ -402,7 +402,10 @@ def test_long_flag_and_routes_kept_until_a_day_changes(tmp_path, monkeypatch):
     monkeypatch.setattr(F, "_read", lambda path, d: reads.append(path) or real(path, d))
     assert F.has_long("2026-12-01") is False and F.has_long("2026-12-01") is False and len(reads) == 1
     a = F.merged(["2026-12-01"], counts_only=True)
-    assert F.merged(["2026-12-01"], counts_only=True) is a and len(reads) == 2
+    assert F.merged(["2026-12-01"], counts_only=True) is a and reads.count(p) == 2
+    F._route_cache.clear()  # as after a restart: the day's counts come from their own small file
+    assert F.merged(["2026-12-01"], counts_only=True)["pairs"] == a["pairs"] and reads.count(p) == 2
+    assert F.days_saved() == ["2026-12-01"]
     p.write_text(_json.dumps({"pairs": {"NZAA|NZWN": {"n": 4}}, "airports": {}, "flights": 4, "long": True}))
     import os as _os
     _os.utime(p, ns=(p.stat().st_mtime_ns + 10**9, p.stat().st_mtime_ns + 10**9))

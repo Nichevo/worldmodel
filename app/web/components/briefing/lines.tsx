@@ -22,11 +22,13 @@ export type Line = {
   actions?: ReactNode; // buttons of its own in the full list
 };
 
+// The flag stands inside the link or button: beside a button, a long title drops to the line below its flag.
 function Title({ l }: { l: Line }) {
-  if (l.open) return <button className="link brief-line-open" onClick={l.open}>{l.title}</button>;
-  if (l.href) return <Link href={l.href}>{l.title}</Link>;
-  if (l.url) return <a href={l.url} target="_blank" rel="noreferrer">{l.title}</a>;
-  return <>{l.title}</>;
+  const words = <>{l.entity && <Who id={l.entity} />}{l.title}</>;
+  if (l.open) return <button className="link brief-line-open" onClick={l.open}>{words}</button>;
+  if (l.href) return <Link href={l.href}>{words}</Link>;
+  if (l.url) return <a href={l.url} target="_blank" rel="noreferrer">{words}</a>;
+  return words;
 }
 
 // The country a line is about: its flag, or its name where flags are switched off (a screen reader always gets the name).
@@ -41,7 +43,7 @@ export function ShortLine({ l, quiet }: { l: Line; quiet?: boolean }) {
     <li className="brief-line">
       {l.lead && <span className="brief-line-lead">{l.lead}</span>}
       <div className="brief-line-text">
-        <div>{l.entity && <Who id={l.entity} />}<Title l={l} />{l.tag && <span className="brief-tag">{l.tag}</span>}</div>
+        <div><Title l={l} />{l.tag && <span className="brief-tag">{l.tag}</span>}</div>
         {l.meta && <div className="brief-line-meta">{l.meta}</div>}
       </div>
       {l.right && <span className={`brief-line-right${quiet ? " quiet" : ""}`}>{l.right}</span>}
@@ -65,7 +67,7 @@ export function FullLine({ l, block }: { l: Line; block: string }) {
     <li className="brief-full">
       {l.lead && <span className="brief-line-lead">{l.lead}</span>}
       <div className="brief-line-text">
-        <div className="brief-full-title">{l.entity && <Who id={l.entity} />}<Title l={l} />{l.tag && <span className="brief-tag">{l.tag}</span>}</div>
+        <div className="brief-full-title"><Title l={l} />{l.tag && <span className="brief-tag">{l.tag}</span>}</div>
         {meta && <div className="brief-line-meta">{meta}</div>}
         {spark && <div className="brief-full-spark"><BriefSpark pts={spark.points} mark={l.chart?.mark ?? []} tone={l.tone ?? "neutral"} /></div>}
         {l.detail && <p>{l.detail}</p>}
