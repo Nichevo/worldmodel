@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Grid from "@/components/Grid";
@@ -77,11 +78,7 @@ function GuessTab({ page, onScored }: { page: LearnPage; onScored: () => void })
       <div className="card">
         <h3>Pick your own</h3>
         <div className="chips-row small">
-          <label>Country{" "}
-            <select value={pick.entity} onChange={(e) => setPick({ ...pick, entity: e.target.value })}>
-              {countries.map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name || c.name}</option>)}
-            </select>
-          </label>
+          <CountryChoice value={pick.entity} onChange={(id) => setPick({ ...pick, entity: id })} />
           <IndicatorSelect indicators={indicators} value={pick.indicator} onChange={(id) => setPick({ ...pick, indicator: id })} />
           <label>Hide from{" "}
             <input type="number" min={1900} max={2030} value={pick.hide_from} style={{ width: 80 }}

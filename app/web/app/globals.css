@@ -275,7 +275,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .map-info table { width: 100%; border-collapse: collapse; }
 /* Live layers' status (ships, planes): loading, how many, when, or what went wrong. */
 .map-live { position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: calc(100% - 70px); }
-.map-live span { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2px 9px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); width: fit-content; }
+.map-live span:not(:where(.pick, .pick *)) { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 2px 9px; font-size: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.12); width: fit-content; }
 .map-live .bad { border-color: #c92a2a; color: #c92a2a; }
 .map-live span.can-open { pointer-events: auto; cursor: pointer; }
 .map-live .routes-bar { pointer-events: auto; }
@@ -916,6 +916,24 @@ button.chip.on { background: var(--accent, #2563eb); border-color: var(--accent,
 .place-section { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 6px 8px 2px; }
 .place-option { padding: 3px 10px; cursor: pointer; }
 .place-option.on { background: var(--hover, rgba(127, 127, 127, 0.15)); }
+.figure-choice { display: inline-flex; align-items: center; gap: 5px; }
+/* Pick one from a list (PickOne: countries, airports, ports, road sites): a box to type in, the whole list under it. */
+.pick { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.pick-box { min-width: 0; padding-right: 22px; text-overflow: ellipsis; cursor: pointer;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23898781' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center; }
+.pick-box[aria-expanded="true"] { cursor: text; }
+.pick-list { position: fixed; inset: auto; margin: 0; padding: 4px 0; box-sizing: border-box; overflow: auto; overscroll-behavior: contain; color: var(--ink); font-size: 0.9rem; font-weight: 400; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+.pick-head { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 8px 12px 2px; }
+.pick-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 12px; cursor: pointer; }
+.pick-row .muted { font-size: 0.82em; text-align: right; }
+.pick-row.in { padding-left: 28px; }
+.pick-row:hover, .pick-row.at, .pick-fold:hover, .pick-fold.at { background: var(--grid); }
+.pick-row[aria-selected="true"] { font-weight: 600; }
+.pick-fold { display: block; width: 100%; padding: 5px 12px; border: 0; border-radius: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+.pick-fold[aria-expanded="true"] { font-weight: 600; }
+.pick-none { padding: 6px 12px; }
+@media (max-width: 700px) { .pick-row { padding-block: 9px; } .pick-fold { padding-block: 10px; } }
 .events-map { height: 480px; display: flex; flex-direction: column; }
 .events-filters select { max-width: 180px; }
 .nav-ask { width: 150px; }
@@ -2215,7 +2233,13 @@ body.map-compact .panel { padding: 6px 8px; border-radius: 8px; }
 body.map-compact .panel-head { gap: 4px; margin-bottom: 4px; }
 body.map-compact .panel-head .year { flex: 1 1 130px; }
 body.map-compact .panel-head .seg button { padding: 2px 6px; }
-body.map-compact .panel.narrow .panel-head .year .today { display: none; }
+body.map-compact .panel.narrow .panel-head .year .today, body.map-compact .panel.snug .panel-head .year .today { display: none; }
+body.map-compact .panel.snug .panel-head { flex-wrap: nowrap; }
+body.map-compact .panel.snug .panel-head > :not(.isel, .year, .spacer) { flex: none; }
+body.map-compact .panel.snug .panel-head > .isel { flex: 0 1 auto; min-width: 96px; }
+body.map-compact .panel.snug .panel-head .isel-button .ystrip { display: none; }
+body.map-compact .panel.snug .panel-head .year input { min-width: 36px; }
+body.map-compact .panel.snug .panel-head .isel-name { min-width: 0; }
 body.map-compact .panel.narrow .panel-head .year input { min-width: 36px; }
 .lp-head h2 { white-space: nowrap; }
 body.map-compact .panel-body .caption { margin-top: 3px; font-size: 0.78rem; }

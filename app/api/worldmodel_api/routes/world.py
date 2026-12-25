@@ -859,6 +859,20 @@ def live_ship_limits():
     return {"canals": shipsize.CANALS}
 
 
+@api.get("/live/ships/limits/ports")
+def live_ship_port_limits():
+    """Ports whose largest ship (or channel depth) is known, for the same check, by country and name."""
+    from worldmodel_api import journeys, shipsize
+
+    out = []
+    for code, port in (journeys.ports(rows).get("code") or {}).items():
+        lim = shipsize.port_limit(port)
+        if lim:
+            out.append({"code": code, "name": port.get("name") or code, "country": port.get("country"),
+                        **{k: lim[k] for k in ("length", "beam", "draught", "note")}})
+    return {"ports": sorted(out, key=lambda p: (p["country"] or "~", p["name"]))}
+
+
 @api.get("/live/ships/journey/{mmsi}")
 def live_ship_journey(mmsi: int, hours: float = Query(72, gt=0, le=24 * 400), past: bool = False):
     """Where a ship has been (its saved path, or with `past` its path from Open Waters' history, up to a

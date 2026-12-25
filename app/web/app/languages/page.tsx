@@ -1,5 +1,6 @@
 "use client";
 
+import PickOne from "@/components/PickOne";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -30,7 +31,6 @@ function LanguagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [lang, setLang] = useState<string | undefined>(params.get("lang") ?? undefined);
   const [mode, setMode] = useState<Mode>((params.get("mode") as Mode) || "share");
-  const [typed, setTyped] = useState("");
   const home = useKeys().split(",")[0] || "NZL";
   const [mine, setMine] = useState<EntityLanguages | null>(null);
   useEffect(() => { api.entityLanguages(home).then(setMine).catch(() => setMine(null)); }, [home]);
@@ -74,15 +74,15 @@ function LanguagesPage() {
     const k = mode === "count" ? "lang_count" : "lang_endangered";
     return d.counts.filter((c) => c[k] !== undefined).map((c) => ({ entity_id: c.entity_id, value: c[k] as number, status: "E" }));
   }, [d, mode]);
+  const langs = useMemo(() => {
+    const items = (d?.languages ?? []).map((l) => ({ id: l.code, name: l.name }));
+    return [{ title: "Most spoken", items: top.map((l) => ({ id: l.code, name: l.name, note: people(l.speakers) })) }, { title: "A to Z", items }];
+  }, [d, top]);
   if (error) return <p className="error">{error}</p>;
   if (!d) return <p className="muted">Loading…</p>;
   if (!top.length && !d.counts.length) {
     return (<div><h1>Languages</h1><p>No language figures loaded yet. Run <code>.\refresh.bat</code>: they come from Unicode CLDR and Glottolog.</p></div>);
   }
-  const pick = (v: string) => {
-    const hit = d.languages.find((l) => l.name.toLowerCase() === v.toLowerCase() || l.code === v);
-    if (hit) { setLang(hit.code); setMode("share"); setTyped(""); }
-  };
   const table = mode === "share" ? d.map.slice(0, 40) : [];
   const first = top[0];
   const away = first?.home != null && first.speakers ? Math.round(100 * (1 - first.home / first.speakers)) : null;
@@ -114,9 +114,7 @@ function LanguagesPage() {
               <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
             ))}
           </div>
-          <label>Language <input list="lang-list" value={typed} placeholder={d.lang_name} onChange={(e) => { setTyped(e.target.value); pick(e.target.value); }}
-            aria-label="Pick a language" style={{ width: 160 }} /></label>
-          <datalist id="lang-list">{d.languages.map((l) => <option key={l.code} value={l.name} />)}</datalist>
+          <PickOne sections={langs} value={d.lang} onChange={(code) => { setLang(code); setMode("share"); }} label="Language" />
           {top.slice(0, 8).map((l) => <button key={l.code} className={`chip${l.code === d.lang ? " on" : ""}`} onClick={() => { setLang(l.code); setMode("share"); }}>{l.name}</button>)}
         </div>
         <div className="map-box">

@@ -150,6 +150,12 @@ def congestion_road_sites(west: float = -180, south: float = -90, east: float = 
     return roads.sites_geojson(west, south, east, north)
 
 
+@api.get("/congestion/roads/list")
+def congestion_road_list():
+    """Every counting site by name with its area (region or road) and vehicles a day, for the page's picker."""
+    return {"sites": roads.site_list()}
+
+
 @api.get("/congestion/roads/site/{site_id}")
 def congestion_road_site(site_id: str):
     """One counting site: vehicles each day, by hour of the day (weekdays and weekends) where

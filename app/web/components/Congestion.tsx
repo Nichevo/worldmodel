@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
 import EChart from "@/components/EChart";
 import Grid, { Guarded } from "@/components/Grid";
+import PickOne, { type Choice } from "@/components/PickOne";
 import WorldMap from "@/components/WorldMapLazy";
 import { openAsk } from "@/lib/ai";
 import { get, send } from "@/lib/api";
@@ -37,6 +38,7 @@ type RoadSite = {
   hours?: { weekday: (number | null)[]; weekend: (number | null)[]; weekday_mph: (number | null)[] | null; from: string | null; to: string | null };
   weekdays?: (number | null)[]; aadt?: (number | null)[];
 };
+type RoadPick = { id: string; name: string; area: string; vehicles: number | null };
 type RoadStatus = CollectorStatus & { tomtom_key: boolean; nsw_key: boolean; sources: Record<string, { name: string; country: string; link: string }> };
 type Feed = { id: string; name: string; operator: string; key: string; signup?: string; has_key: boolean; trains: number; read_at?: number; error?: string | null };
 type Network = { id: string; name: string; operator: string; on_time_minutes: number; days: string[];
@@ -241,9 +243,16 @@ function Roads({ initial }: { initial?: string }) {
   const [st, setSt] = useState<RoadStatus | null>(null);
   const [id, setId] = useState(initial ?? "");
   const [s, setS] = useState<RoadSite | null>(null);
-  const [typed, setTyped] = useState(initial ?? "");
   useEffect(() => { get<RoadStatus>("/congestion/roads/status").then(setSt).catch(() => setSt(null)); }, []);
   useEffect(() => { if (id) { setS(null); get<RoadSite>(`/congestion/roads/site/${encodeURIComponent(id)}`).then(setS).catch(() => setS(null)); } }, [id]);
+  const [list, setList] = useState<RoadPick[] | null>(null);
+  useEffect(() => { get<{ sites: RoadPick[] }>("/congestion/roads/list").then((x) => setList(x.sites)).catch(() => setList([])); }, []);
+  // Sites come in order of country and area, so the sections do too.
+  const sections = useMemo(() => {
+    const by = new Map<string, Choice[]>();
+    for (const x of list ?? []) by.set(x.area, [...(by.get(x.area) ?? []), { id: x.id, name: x.name, note: x.vehicles != null ? `${n0(x.vehicles)} a day` : "" }]);
+    return [...by].map(([title, items]) => ({ title, items }));
+  }, [list]);
   const read = () => send<{ started: boolean }>("POST", "/congestion/roads/fetch").then(() => get<RoadStatus>("/congestion/roads/status").then(setSt)).catch(() => {});
   return (
     <Grid className="two">
@@ -258,8 +267,7 @@ function Roads({ initial }: { initial?: string }) {
         <div className="card-head"><span className="small ink-2">{s ? `${s.name} (${s.source_name})` : "One counting site"}</span>
           {s ? <CardAsk onAsk={() => ask(`${s.name} traffic`, "Day, vehicles", s.daily.slice(-120).map((r) => `${dayText(r.day)}\t${r.vehicles}`).join("\n"))} /> : null}</div>
         <div className="chips-row small">
-          <input placeholder="Site id, e.g. nzta:01N00419" value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Counting site" />
-          <button onClick={() => setId(typed.trim())}>Show</button>
+          <PickOne sections={sections} fold value={id ?? ""} onChange={setId} label="Counting site" placeholder="Road, place or area" width={280} loading={!list} />
         </div>
         {s ? (
           <>
@@ -268,7 +276,7 @@ function Roads({ initial }: { initial?: string }) {
             <SiteCharts s={s} />
             <p className="caption">Source: <a href={s.link} target="_blank" rel="noreferrer">{s.source_name}</a>.</p>
           </>
-        ) : <p className="small muted">{id ? "Loading…" : "Click a site on the map (its card links here) or type its id."}</p>}
+        ) : <p className="small muted">{id ? "Loading…" : "Click a site on the map (its card links here) or pick one by area above."}</p>}
       </div>
     </Grid>
   );

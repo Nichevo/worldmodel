@@ -4,6 +4,7 @@
 // output, how fast they run down after their peak, New Zealand's official outlook, then every
 // named field with filters), the oil and gas sector pages' "Biggest fields" card, the steel and
 // cement pages' "Biggest plants" card, and a country's "Oil and gas fields" card.
+import CountryChoice from "@/components/CountryChoice";
 import type * as echarts from "echarts";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -251,8 +252,7 @@ export default function SectorFields({ kind, setKind }: { kind: string; setKind:
               <i className="dot-sw" style={{ background: fieldKindColour(k) }} />{n} <span className="muted">{(d?.counts[k] ?? 0) + (d?.counts.both ?? 0)}</span></button>))}
         </div>
         <div className="chips-row small">
-          <label>Country{" "}<select value={country} onChange={(e) => setCountry(e.target.value)}><option value="">Any</option>
-            {(d?.countries ?? []).map((c) => <option key={c.entity_id} value={c.entity_id}>{c.name}</option>)}</select></label>
+          <CountryChoice value={country} onChange={setCountry} placeholder="Any" optional among={(d?.countries ?? []).map((c) => ({ id: c.entity_id, name: c.name }))} />
           <label>Status{" "}<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any</option>
             {Object.entries(FIELD_STATUS_WORDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>Sort by{" "}<select value={sort} onChange={(e) => setSort(e.target.value)}>

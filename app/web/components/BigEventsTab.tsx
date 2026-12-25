@@ -3,6 +3,7 @@
 // Events > Big events: the events being checked now, past events with everything they saved (click one to open
 // its event screen as it was), news that might be an event, side-by-side comparison, and older events to collect.
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -79,8 +80,7 @@ export default function BigEventsTab() {
           {KINDS.filter((k) => all.some((r) => r.kind === k)).map((k) => (
             <button key={k} className={kinds.has(k) ? "on" : ""} aria-pressed={kinds.has(k)}
               onClick={() => setKinds((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; })}><Dot kind={k} />{KIND_NAME[k]}</button>))}
-          <select aria-label="Country" value={country} onChange={(e) => setCountry(e.target.value)}>
-            <option value="">Country: any</option>{countries.map((c) => <option key={c} value={c}>{names(c)}</option>)}</select>
+          <CountryChoice value={country} onChange={setCountry} placeholder="Any" optional among={countries} />
           <select aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
             <option value="">Any year</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
           <label className="small"><input type="checkbox" checked={bad} onChange={(e) => setBad(e.target.checked)} /> Yellow alert or M6.5+ only</label>

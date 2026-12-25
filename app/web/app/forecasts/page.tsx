@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -122,6 +123,8 @@ function Forecasts() {
     if (query !== window.location.search.slice(1)) window.history.replaceState(null, "", `?${query}`);
   }, [query]);
 
+  const wide = useMemo(() => countries.filter((c) => c.type !== "country")
+    .sort((a, b) => Number(b.type === "world") - Number(a.type === "world")).map((c) => ({ id: c.entity_id, name: c.short_name })), [countries]); // the world and continents, on top
   const nameOf = (id: string) => countries.find((c) => c.entity_id === id)?.short_name ?? id;
   const name = nameOf(entity);
   const others = vs.filter((v) => v !== entity).map((id) => ({ id, name: nameOf(id) }));
@@ -134,10 +137,7 @@ function Forecasts() {
   return (
     <ForecastFrame tab={tab} intro={INTRO[tab]}>
       <div className="controls">
-        <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Country">
-          {!countries.some((c) => c.entity_id === entity) && <option value={entity}>{entity}</option>}
-          {countries.map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name}</option>)}
-        </select>
+        <CountryChoice value={entity} onChange={setEntity} first={wide} />
         <Link className="small" href={`/entity/${entity}`}>Profile</Link>
         <span className="vs-picker small" role="group" aria-label="Compare with">
           <span className="muted">Compare with</span>
@@ -148,10 +148,8 @@ function Forecasts() {
             </span>
           ))}
           {others.length < MAX_VS && (
-            <select value="" onChange={(e) => e.target.value && setVs([...vs.filter((v) => v !== entity), e.target.value])} aria-label="Add a country to compare">
-              <option value="">{others.length ? "Add another…" : "Add a country…"}</option>
-              {countries.filter((c) => c.entity_id !== entity && !vs.includes(c.entity_id)).map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name}</option>)}
-            </select>
+            <CountryChoice value="" label="" placeholder={others.length ? "Add another" : "Add a country"} first={wide}
+              onChange={(id) => id !== entity && !vs.includes(id) && setVs([...vs.filter((v) => v !== entity), id])} />
           )}
         </span>
       </div>

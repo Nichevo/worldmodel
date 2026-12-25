@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from datetime import UTC, date, datetime, timedelta
@@ -283,6 +284,7 @@ def fetch_nsw(client: httpx.Client, today: date) -> int:
         if lat is None or lon is None:
             continue
         stations[str(p.get("station_key"))] = {"name": " ".join(str(p.get(k) or "") for k in ("road_name", "suburb")).strip() or p.get("name"),
+                                               "region": p.get("lga") or p.get("rms_region"),
                                                "lon": round(float(lon), 5), "lat": round(float(lat), 5)}
     if stations:
         _write("nsw_sites.json", stations)
@@ -435,6 +437,41 @@ def _features() -> list[dict]:
                                          "vehicles": round(now) if now else aadt, "vs_normal": vs,
                                          "latest": max(daily) if daily else None, "hourly": SOURCES[src]["hourly"]}})
     return feats
+
+
+_ROAD = re.compile(r"\b([AM]\d+(?:\(M\))?)")
+
+
+def _area(src: str, s: dict) -> str:
+    """Where a site is, for browsing: the NZTA region, the English road, or New South Wales' council area."""
+    if src == "nzta":
+        return "New Zealand, " + (re.sub(r"^\d+\s*-\s*", "", str(s.get("region") or "")).strip() or "region not given")
+    if src == "webtris":
+        road = _ROAD.search(f"{s.get('name') or ''} {s.get('description') or ''}")
+        return "England, " + (road.group(1) if road else "other roads")
+    return "New South Wales" + (f", {s['region']}" if s.get("region") else "")
+
+
+def _road_order(area: str) -> tuple:
+    """New Zealand first, then England (motorways by number, A roads, the rest), then New South Wales."""
+    m = re.search(r", ([AM])(\d+)", area)
+    place = 0 if area.startswith("New Zealand") else 1 if area.startswith("England") else 2
+    return (place, 2 if not m else 0 if m.group(1) == "M" else 1, int(m.group(2)) if m else 0, area)
+
+
+def site_list() -> list[dict]:
+    """Every site on the map by name, with its area and vehicles a day, for the page's picker: by area, then name."""
+    seen = {f["properties"]["id"]: f["properties"] for f in _all_features()}
+    out = []
+    for src, (sites, _) in _sources().items():
+        for sid, s in sites.items():
+            p = seen.get(f"{src}:{sid}")
+            if p:
+                name = s.get("name") or sid
+                if src == "webtris" and s.get("description") and s["description"] != name:
+                    name = f"{name}, {s['description']}"
+                out.append({"id": p["id"], "name": name, "area": _area(src, s), "vehicles": p["vehicles"]})
+    return sorted(out, key=lambda r: (_road_order(r["area"]), r["name"]))
 
 
 def site(site_id: str) -> dict | None:

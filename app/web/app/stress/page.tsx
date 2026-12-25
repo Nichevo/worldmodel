@@ -1,5 +1,6 @@
 "use client";
 
+import PickOne from "@/components/PickOne";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useEffect, useMemo, useState } from "react";
@@ -70,6 +71,7 @@ function StressPage() {
   }, [ahead, tries]);
   useEffect(() => { if (pick && d) document.getElementById(`stress-${pick}`)?.scrollIntoView({ block: "center" }); }, [pick, d]);
 
+  const sections = useMemo(() => blocs(groups), [groups]);
   const inRegion = (id: string) => { if (!region.trim()) return true; const g = groups.get(region.trim()); return g ? g.has(id) : true; };
   const sortVal = (r: StressRow, k: string): number | string => {
     if (k === "name") return r.name;
@@ -139,8 +141,7 @@ function StressPage() {
       {d && view !== "past" && <>
         <div className="row" style={{ gap: 10, flexWrap: "wrap", margin: "8px 0", alignItems: "center" }}>
           <input type="search" placeholder="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter countries" />
-          <input list="stress-groups" placeholder="Region or bloc" value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region or bloc" style={{ width: 170 }} />
-          <datalist id="stress-groups">{[...groups.keys()].sort().map((g) => <option key={g} value={g} />)}</datalist>
+          <PickOne sections={sections} value={region} onChange={setRegion} label="" placeholder="Region or bloc" any="Every region or bloc" />
           <select value={cause} onChange={(e) => setCause(e.target.value)} aria-label="Main cause">
             <option value="">Any main cause</option>{d.groups.map((g) => <option key={g.id} value={g.id}>Mostly {g.name.toLowerCase()}</option>)}</select>
           <label className="small">Score at least <input type="number" min={0} max={10} step={0.5} value={minScore} onChange={(e) => setMinScore(Number(e.target.value) || 0)} style={{ width: 60 }} aria-label="Lowest score" /></label>
@@ -217,12 +218,15 @@ function StressPage() {
   );
 }
 
+const blocs = (groups: Map<string, Set<string>>) => [{ title: "", items: [...groups].map(([name, who]) => ({ id: name, name, note: `${who.size} countries` })).sort((a, b) => a.name.localeCompare(b.name)) }];
+
 function PastView({ d, groups }: { d: StressWorld; groups: Map<string, Set<string>> }) {
   const [p, setP] = useState<StressPast | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [atLeast, setAtLeast] = useState(5);
   const [filter, setFilter] = useState("");
   const [region, setRegion] = useState("");
+  const sections = useMemo(() => blocs(groups), [groups]);
   const [sortK, setSortK] = useState("months_high");
   const [dir, setDir] = useState(-1);
   const [open, setOpen] = useState<string | null>(null);
@@ -248,8 +252,7 @@ function PastView({ d, groups }: { d: StressWorld; groups: Map<string, Set<strin
         the rest). Click a country, then any month in its strip, to see that month built up.</p>
       <div className="row" style={{ gap: 10, flexWrap: "wrap", margin: "8px 0", alignItems: "center" }}>
         <input type="search" placeholder="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter countries" />
-        <input list="stress-groups-past" placeholder="Region or bloc" value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region or bloc" style={{ width: 170 }} />
-        <datalist id="stress-groups-past">{[...groups.keys()].sort().map((x) => <option key={x} value={x} />)}</datalist>
+        <PickOne sections={sections} value={region} onChange={setRegion} label="" placeholder="Region or bloc" any="Every region or bloc" />
         <label className="small">Count months at <select value={atLeast} onChange={(e) => setAtLeast(Number(e.target.value))} aria-label="Months at or above">
           {[2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} or more</option>)}</select></label>
       </div>

@@ -2,6 +2,7 @@
 
 // Big mines by metal: the Sectors > Mines tab (how long new mines take, then every named mine
 // with filters), and the sector page's "Mines" card (its metal's lead time and biggest mines).
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import CardAsk from "@/components/CardAsk";
@@ -160,12 +161,7 @@ export default function SectorMines({ metal, setMetal }: { metal: string; setMet
           ))}
         </div>
         <div className="chips-row small">
-          <label>Country{" "}
-            <select value={country} onChange={(e) => setCountry(e.target.value)}>
-              <option value="">Any</option>
-              {(d?.countries ?? []).map((c) => <option key={c.entity_id} value={c.entity_id}>{c.name}</option>)}
-            </select>
-          </label>
+          <CountryChoice value={country} onChange={setCountry} placeholder="Any" optional among={(d?.countries ?? []).map((c) => ({ id: c.entity_id, name: c.name }))} />
           <label>Status{" "}
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">Any</option>

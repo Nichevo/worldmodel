@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -81,10 +82,7 @@ function Cities() {
       <Tabs page={CITY_VIEWS} tab={view} />
       {view === "largest" ? <LargestCities /> : view === "stress" ? <CityStress /> : <>
       <div className="chips-row small">
-        <select value={country} onChange={(e) => set("country", e.target.value)} aria-label="Country">
-          <option value="">Every country</option>
-          {countries.map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name}</option>)}
-        </select>
+        <CountryChoice value={country} onChange={(id) => set("country", id)} placeholder="Every country" optional />
         <input type="search" placeholder="Find a city" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 180 }} />
         <div className="seg" role="group" aria-label="Size">
           {SIZES.map(([v, label]) => <button key={v} className={min === v ? "on" : ""} onClick={() => set("min", String(v))}>{label}</button>)}
