@@ -257,8 +257,8 @@ class ERA5Monthly(Connector):
         got, failed, left = cds_run(self, raw_dir, queue, wanted, token, wait)
         if not got and not have:
             if left:
-                raise ConnectorError(f"era5_monthly: {len(left)} requests sent to the Copernicus queue and not ready yet; "
-                                     "the next refresh collects them (nothing to show until then)")
+                raise ConnectorError(f"era5_monthly: {len(left)} requests waiting at Copernicus (in its queue, or to send "
+                                     "when the queue has room); the next refresh carries on (nothing to show until then)")
             raise ConnectorError("era5_monthly: nothing fetched from the CDS: " + "; ".join(failed[:3]))
         if not got:
             # nothing new: keep the last vintage's files (keeps_files carries them) under a marker so the fetch is

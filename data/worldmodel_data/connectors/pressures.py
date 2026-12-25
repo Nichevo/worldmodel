@@ -150,6 +150,28 @@ def cds_reason(client: httpx.Client, jid: str, token: str) -> str:
     return " - ".join(dict.fromkeys(parts))
 
 
+def cds_cancel(client: httpx.Client, jid: str, token: str) -> None:
+    """Take a request no longer wanted out of the CDS queue, so it does not hold one of the few places the CDS
+    keeps per person and dataset. Best effort: a job already finished or gone needs nothing."""
+    try:
+        client.delete(f"{CDS}/retrieve/v1/jobs/{jid}", headers=_cds_headers(client, token), timeout=60)
+    except httpx.HTTPError:
+        pass
+
+
+QUEUE_FULL = "maximum number queued requests"  # the CDS's reason when too many of one person's requests wait
+
+
+def _queue_full(client: httpx.Client, job: dict, token: str) -> bool:
+    """Was this job rejected only because too many requests for its dataset were already waiting?"""
+    if job.get("status") != "rejected":
+        return False
+    detail = job.get("detail") or job.get("message") or job.get("title") or cds_reason(client, job.get("jobID") or job.get("id"), token)
+    if detail and not job.get("detail"):
+        job["detail"] = detail  # asked once; cds_collect reuses it if the job is a real failure
+    return QUEUE_FULL in str(detail).lower()
+
+
 def cds_collect(client: httpx.Client, dataset: str, job: dict, token: str, dest: Path) -> Path:
     """Save a finished job's file at dest (a .zip if the CDS sends one)."""
     jid = job.get("jobID") or job.get("id")
@@ -233,19 +255,38 @@ def cds_run(conn: Connector, raw_dir: Path, queue: CDSQueue, wanted: dict[str, t
             wait: float) -> tuple[list[str], list[str], list[str]]:
     """Send `wanted` (file name -> (dataset, inputs)) to the CDS queue, keeping requests sent earlier, then watch
     the queue for `wait` seconds collecting whatever is ready into raw_dir, and move on: a request still queued
-    stays in cds_jobs.json for a later refresh. Returns (collected, failed, still queued)."""
+    stays in cds_jobs.json for a later refresh. Returns (collected, failed, still queued).
+
+    The CDS keeps only a few requests per person and dataset waiting; one more is rejected with "Maximum number
+    queued requests ... reached". Such a request is not a failure: no more are sent this time, and it is sent
+    again by a later refresh, once the ones ahead of it are done (it is counted as still queued)."""
     sid = conn.source_id
-    # a request sent earlier for what is no longer wanted (held now, or the year so far has grown) is dropped
+    # a request sent earlier for what is no longer wanted (held now, or the year so far has grown) is dropped,
+    # and taken out of the CDS queue too, where it would hold a place
     for name in [n for n, j in queue.jobs.items() if wanted.get(n) != (j.get("dataset"), j.get("inputs"))]:
-        log.info("%s: no longer needs CDS request %s (%s)", sid, queue.jobs[name].get("jobID"), name)
-        queue.jobs.pop(name)
+        j = queue.jobs.pop(name)
+        log.info("%s: no longer needs CDS request %s (%s)", sid, j.get("jobID"), name)
+        if j.get("jobID") and j.get("status") not in DONE:
+            cds_cancel(conn.client, j["jobID"], token)
     got: list[str] = []
     failed: list[str] = []
+    later: list[str] = []  # not sent, or rejected, because the CDS queue for the dataset is full
     for name, (dataset, inputs) in wanted.items():
         if name in queue.jobs:
             continue
+        if later:
+            later.append(name)
+            continue
         try:
             job = cds_submit(conn.client, dataset, inputs, token)
+            if job.get("status") in ("accepted", "rejected"):
+                try:  # a request over the limit is rejected straight away: look once before sending the next
+                    job = {**job, **cds_status(conn.client, job["jobID"], token)}
+                except httpx.HTTPError:
+                    pass
+            if _queue_full(conn.client, job, token):
+                later.append(name)
+                continue
         except CDSError as exc:
             if "licen" in str(exc).lower() or "refused the key" in str(exc):
                 queue.save()
@@ -274,6 +315,9 @@ def cds_run(conn: Connector, raw_dir: Path, queue: CDSQueue, wanted: dict[str, t
             if j["status"] == "gone":
                 log.info("%s: the CDS no longer knows request %s (%s); it is sent again next time", sid, j["jobID"], name)
                 queue.jobs.pop(name)
+            elif j["status"] == "rejected" and _queue_full(conn.client, job, token):
+                queue.jobs.pop(name)
+                later.append(name)
             elif j["status"] in DONE:
                 try:
                     cds_collect(conn.client, j["dataset"], job, token, raw_dir / name)
@@ -286,7 +330,8 @@ def cds_run(conn: Connector, raw_dir: Path, queue: CDSQueue, wanted: dict[str, t
         left = queue.queued()
         spent = time.monotonic() - t0
         state = (f"{len(got)} of {sent} Copernicus requests collected"
-                 + (f", {len(left)} still in the CDS queue" if left else ""))
+                 + (f", {len(left)} still in the CDS queue" if left else "")
+                 + (f", {len(later)} to send next time (the CDS queue is full)" if later else ""))
         conn.note(state + (f" (watching {_minutes(spent)} of {_minutes(wait)})" if left and spent < wait else ""))
         if not left or spent >= wait:
             break
@@ -298,7 +343,10 @@ def cds_run(conn: Connector, raw_dir: Path, queue: CDSQueue, wanted: dict[str, t
         log.warning("%s: %d request%s still in the Copernicus queue (oldest sent %s); the next refresh "
                     "collects %s", sid, len(left), "" if len(left) == 1 else "s", oldest[:16].replace("T", " ") or "now",
                     "it" if len(left) == 1 else "them")
-    return got, failed, left
+    if later:
+        log.warning("%s: the Copernicus queue for this dataset is full (the CDS lets only a few requests per person "
+                    "wait); %d request%s sent by a later refresh", sid, len(later), "" if len(later) == 1 else "s")
+    return got, failed, left + later
 
 
 def drought_inputs(year: int, months: list[int], consolidated: bool) -> dict:
@@ -695,8 +743,8 @@ class ERA5Drought(Connector):
             self.get(COUNTRIES_URL, raw_dir / COUNTRIES_FILE)
         if not got and not have:
             if left:
-                raise ConnectorError(f"era5_drought: {len(left)} requests sent to the Copernicus queue and not ready yet; "
-                                     "the next refresh collects them (nothing to show until then)")
+                raise ConnectorError(f"era5_drought: {len(left)} requests waiting at Copernicus (in its queue, or to send "
+                                     "when the queue has room); the next refresh carries on (nothing to show until then)")
             raise ConnectorError("era5_drought: nothing fetched from the CDS: " + "; ".join(failed[:3]))
         waiting = f"; {len(left)} waiting in the CDS queue" if left else ""
         return f"Copernicus CDS ({', '.join(got) or 'nothing new'}{waiting})"

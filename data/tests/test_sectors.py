@@ -484,3 +484,22 @@ def test_sector_elements_are_valid():
     assert by["Sm"]["rule"] == "licence" and by["Y"]["rule"] == "licence" and by["Er"]["rule"] == "paused"
     assert set(sec.element_prices().values()) <= set(by)
     assert sec.elements("copper") is None
+
+
+def test_steel_rows_dropped_by_the_2026_fix_do_not_stop_the_build(tmp_path):
+    """worldsteel stage_version 3 stops reading the 2026 booklet's shares as tonnes, so its crude steel rows
+    go (USGS's are shown): that build must go live. The allowance ends with the next loader change."""
+    import duckdb
+
+    from worldmodel_data import gates
+
+    old = tmp_path / "old.duckdb"
+    with duckdb.connect(str(old)) as c:
+        c.execute("CREATE TABLE series (source_id VARCHAR, indicator_id VARCHAR)")
+        c.executemany("INSERT INTO series VALUES (?, ?)", [("worldsteel", "sp_crude_steel")] * 72)
+    now = duckdb.connect()
+    now.execute("CREATE TABLE series (source_id VARCHAR, indicator_id VARCHAR)")
+    status = lambda v: {c.check_id: c for c in gates.shrinkage(now, old, allow_shrink=False,  # noqa: E731
+                                                                 stage_versions={"worldsteel": v})}["shrinkage:worldsteel:sp_crude_steel"]
+    assert status(3).status == "warn" and "USGS" in status(3).detail
+    assert status(2).status == "fail" and status(4).status == "fail"
