@@ -348,7 +348,7 @@ def test_table_is_served_before_the_satellite_step(tmp_path):
     landuse._run("t-early", path, work)
     for _ in range(50):
         st = landuse._run("t-early", path, work)
-        if st.get("more"):
+        if st.get("more") and st.get("step"):  # the table comes first, the step's words a moment later
             break
         time.sleep(0.02)
     assert st["state"] == "done" and st["more"] and st["satellite"] is None
