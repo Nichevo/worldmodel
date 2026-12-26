@@ -150,7 +150,7 @@ def test_a_slow_agency_list_is_read_in_the_background(monkeypatch):
     release = threading.Event()
 
     def slow(source, client, old=None):
-        release.wait(5)
+        release.wait(30)
         return [cameras._cam(source, 1, "Slow cam", -36.9, 174.8)]
 
     monkeypatch.setattr(cameras, "read_list", slow)
@@ -159,7 +159,9 @@ def test_a_slow_agency_list_is_read_in_the_background(monkeypatch):
     cams = cameras.Cameras()
     started = time.monotonic()
     got = cams.get(165, -48, 180, -34)  # no client: lists read in the background
-    assert time.monotonic() - started < 2 and got["features"] == [] and got["retry_in"] == cameras.RETRY_SOON
+    # answered while the agency (30 s) is still being read; a busy computer may take a few seconds over it
+    assert time.monotonic() - started < 15 and cams.loading["nzta"].is_alive()
+    assert got["features"] == [] and got["retry_in"] == cameras.RETRY_SOON
     assert "Still reading" in got["note"]
     release.set()
     cams.loading["nzta"].join(5)
@@ -178,7 +180,7 @@ def test_lists_are_saved_and_shown_at_once_after_a_restart(monkeypatch, tmp_path
     release = threading.Event()
 
     def slow(source, client, old=None):
-        release.wait(5)
+        release.wait(30)
         return [cameras._cam(source, 1, "New cam", -36.9, 174.8)]
 
     monkeypatch.setattr(cameras, "read_list", slow)
@@ -186,7 +188,8 @@ def test_lists_are_saved_and_shown_at_once_after_a_restart(monkeypatch, tmp_path
     cams = cameras.Cameras()  # a restart
     started = time.monotonic()
     got = cams.get(165, -48, 180, -34)
-    assert time.monotonic() - started < 3  # no waiting for the slow read (5 s): the saved cameras show straight away (slow CI runners take over 1 s)
+    # no waiting for the slow read (30 s): the saved cameras show straight away (a busy computer may take a few seconds)
+    assert time.monotonic() - started < 15 and cams.loading["nzta"].is_alive()
     assert {c["properties"]["name"] for c in got["features"]} == {"SH1 Memorial Ave North", "SH1 Memorial Ave South"}
     assert got["checking"] == ["NZ Transport Agency Waka Kotahi"] and got["retry_in"] == cameras.RETRY_SOON
     release.set()

@@ -66,12 +66,15 @@ def test_night_work_waits_for_quiet_hours_but_not_for_ever():
 def test_activity_is_noted_and_does_not_count_as_a_change(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from worldmodel_api import main
+    from worldmodel_api import core, main
     from worldmodel_api.routes import upkeep as routes_upkeep
 
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
+    monkeypatch.setattr(core.CHANGES, "looked", 0.0)
+    core.CHANGES.look()  # the new user folder is itself a change, noticed at the next look (at most twice a second)
     client = TestClient(main.app)
+    monkeypatch.setattr(core.CHANGES, "looked", 0.0)  # so the call below looks again
     gen = routes_upkeep._TODO_GEN[0]
     assert client.post("/api/v1/activity").json() == {"ok": True}
     assert quiet.idle_for() < 5 and routes_upkeep._TODO_GEN[0] == gen

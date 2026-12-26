@@ -443,13 +443,13 @@ class Cameras:
                     (checking if kept else waiting).append(name)
                 elif failed and not (kept and kept[0] > failed[0]):
                     notes.append(failed[1] + (f" Showing its cameras as saved {_when(kept[0])}." if kept else ""))
-        own = client is None
-        wclient = client or httpx.Client(timeout=20, headers=UA, follow_redirects=True)
-        try:
-            web, why = self._windy(bx, wclient)
-        finally:
-            if own:
-                wclient.close()
+        if client is not None:
+            web, why = self._windy(bx, client)
+        elif (os.environ.get("WINDY_WEBCAMS_API_KEY") or "").strip():
+            with httpx.Client(timeout=20, headers=UA, follow_redirects=True) as own:
+                web, why = self._windy(bx, own)
+        else:
+            web, why = [], None  # without a key nothing is asked, so no connection is set up (seconds on a busy computer)
         seen = {(round(c["geometry"]["coordinates"][0], 3), round(c["geometry"]["coordinates"][1], 3)) for c in feats}
         feats += [c for c in web if (round(c["geometry"]["coordinates"][0], 3), round(c["geometry"]["coordinates"][1], 3)) not in seen]
         if why:
