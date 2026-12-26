@@ -27,6 +27,17 @@ def test_canals_and_ports():
     assert shipsize.port_limit({"name": "Nowhere"}) is None
 
 
+def test_ports_to_pick_by_name(monkeypatch):
+    from worldmodel_api import journeys
+    from worldmodel_api.routes import world
+
+    monkeypatch.setattr(journeys, "ports", lambda q: {"code": {
+        "NZTRG": {"name": "Tauranga", "country": "New Zealand", "locode": "NZTRG", "max_len": 348.0, "max_beam": 48.4, "max_draft": 14.5},
+        "AUBNE": {"name": "Brisbane", "country": "Australia", "locode": "AUBNE", "depth": 15.0}, "XXNON": {"name": "Nowhere"}}, "name": {}})
+    got = world.live_ship_port_limits()["ports"]
+    assert [p["code"] for p in got] == ["AUBNE", "NZTRG"] and got[0]["draught"] == 15.0 and got[1]["length"] == 348.0
+
+
 def test_exact_teu_wins(tmp_path):
     (tmp_path / "mine.csv").write_text("IMO,Name,TEU\n9811000,Ever Given,\"20,124\"\nbad,x,1\n")
     known = shipsize.KnownTeu(tmp_path)

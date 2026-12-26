@@ -2,14 +2,16 @@
 
 // Routes flown (OpenSky's daily list of every flight): the map's picker, a route's card, an airport's
 // destinations, the busiest-routes table and a plane's recent flights.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import CountryChoice from "@/components/CountryChoice";
+import PickOne, { byCountry } from "@/components/PickOne";
 import { get } from "@/lib/api";
 import {
   airportRoutes, planeFlights, ROUTE_DOMESTIC, ROUTE_INTL, routePair, routeTable, routesStatus, SCOPE_WORDS, setRoutesOpts, useRoutesOpts,
   type AirportRoutes, type PlaneFlights, type RoutePair, type RouteScope, type RouteTable, type RoutesStatus,
 } from "@/lib/routes";
 import { timeText, dayText } from "@/lib/format";
+import { KEY_COUNTRIES } from "@/lib/topics";
 
 const n1 = (v: number) => (v >= 10 ? Math.round(v).toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 1 }));
 const change = (p: number | null | undefined) => (p == null ? "" : `${p > 0 ? "+" : ""}${p.toFixed(0)}%`);
@@ -166,33 +168,24 @@ export function AirportRoutesCard({ code, onRoute }: { code: string; onRoute?: (
   );
 }
 
-// The map's picker for Routes flown: the period, one airport (typed or picked), and the smallest route shown.
+const airportCode = (t: string) => (/^[a-z0-9]{3,4}$/i.test(t) ? { id: t.toUpperCase(), name: `Airport code ${t.toUpperCase()}` } : null);
+
+// The map's picker for Routes flown: the period, one airport (by country, or typed), and the smallest route shown.
 export function RoutesBar() {
   const o = useRoutesOpts();
   const status = useStatus();
-  const [choices, setChoices] = useState<{ icao: string; iata?: string | null; name: string; country?: string | null; per_day: number }[]>([]);
-  const [text, setText] = useState(o.airport);
-  useEffect(() => setText(o.airport), [o.airport]);
+  const [choices, setChoices] = useState<{ icao: string; iata?: string | null; name: string; airport?: string | null; country?: string | null; per_day: number }[]>([]);
   useEffect(() => { get<typeof choices>(`/routes/airports?days=${o.days}`).then(setChoices).catch(() => setChoices([])); }, [o.days]);
-  const pick = (v: string) => {
-    const t = v.trim().toUpperCase();
-    if (!t) { setRoutesOpts({ airport: "" }); return; }
-    const hit = choices.find((c) => c.icao === t || (c.iata ?? "").toUpperCase() === t)
-      ?? choices.find((c) => `${c.name} (${c.iata ?? c.icao})`.toUpperCase() === t);
-    if (hit) setRoutesOpts({ airport: hit.icao });
-    else if (/^[A-Z0-9]{3,4}$/.test(t)) setRoutesOpts({ airport: t });
-  };
+  // Every airport with routes in the period, by country, the busiest first in each; a code not on the list can still be typed.
+  const sections = useMemo(() => byCountry(choices, (c) => c.country, (c) => ({ id: c.icao, name: `${c.name} (${c.iata ?? c.icao})`, also: `${c.icao} ${c.airport ?? ""}`, note: `${n1(c.per_day)} a day` }),
+    KEY_COUNTRIES.map((k) => k.name)), [choices]);
   return (
     <span className="routes-bar" style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }} onClick={(e) => e.stopPropagation()}>
       <b>Routes flown</b>
       <select value={o.days} onChange={(e) => setRoutesOpts({ days: +e.target.value })} aria-label="Over the last">
         <option value={1}>last day</option><option value={7}>last 7 days</option><option value={30}>last 30 days</option><option value={90}>last 90 days</option>
       </select>
-      <input list="wm-route-airports" value={text} placeholder="Airport (AKL, NZAA)" aria-label="Airport" style={{ width: 130 }}
-        onChange={(e) => { setText(e.target.value); if (choices.some((c) => `${c.name} (${c.iata ?? c.icao})` === e.target.value)) pick(e.target.value); }}
-        onKeyDown={(e) => { if (e.key === "Enter") pick(text); }} onBlur={() => pick(text)} />
-      <datalist id="wm-route-airports">{choices.map((c) => <option key={c.icao} value={`${c.name} (${c.iata ?? c.icao})`}>{c.country ?? ""} · {n1(c.per_day)} a day</option>)}</datalist>
-      {o.airport && <button type="button" className="link small" onClick={() => setRoutesOpts({ airport: "" })}>All airports</button>}
+      <PickOne sections={sections} fold value={o.airport} onChange={(id) => setRoutesOpts({ airport: id })} label="" placeholder="Airport, city or code" any="All airports" width={190} free={airportCode} />
       <select value={o.scope ?? "all"} onChange={(e) => setRoutesOpts({ scope: e.target.value as RouteScope })} aria-label="Which routes">
         {(Object.keys(SCOPE_WORDS) as RouteScope[]).map((k) => <option key={k} value={k}>{SCOPE_WORDS[k]}</option>)}
       </select>
@@ -233,8 +226,7 @@ export function RoutesTable() {
         <select value={compare} onChange={(e) => setCompare(e.target.value as typeof compare)} aria-label="Against">
           <option value="4w">against the 4 weeks before</option><option value="1y">against a year before</option></select>
         <ScopeButtons value={scope} onChange={setScope} />
-        {country ? <><CountryChoice value={country} onChange={setCountry} /><button className="link small" onClick={() => setCountry("")}>All countries</button></>
-          : <button className="link small" onClick={() => setCountry("NZL")}>Only one country…</button>}
+        <CountryChoice value={country} onChange={setCountry} placeholder="All countries" optional />
       </div>
       {err ? <p className="error">{err}</p> : !d ? <p className="small muted">Loading…</p> : !d.rows.length ? (
         <p className="small muted">No routes saved yet. The app asks OpenSky once a day for the day before&apos;s list of every flight

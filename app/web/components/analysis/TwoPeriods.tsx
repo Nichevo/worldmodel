@@ -110,7 +110,7 @@ export default function TwoPeriods({ entity, a, b, event, peers, set }: Props) {
             </select>
           </label>
         )}
-        <CountryChoice label="Rank among" value={peers || "oecd"} onChange={(id) => set({ peers: id })} />
+        <CountryChoice label="Rank among" groups="only" value={peers || "oecd"} onChange={(id) => set({ peers: id })} />
       </div>
       {error && <p className="error">{error}</p>}
       {got && (

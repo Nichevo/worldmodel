@@ -173,8 +173,18 @@ def test_road_sites_and_card(home):
     assert card["weekdays"][0] and not card.get("hours")
     with TestClient(main.app) as tc:
         assert tc.get("/api/v1/congestion/roads/site/nzta:1").json()["name"] == "SH1 Harbour Bridge"
+        assert tc.get("/api/v1/congestion/roads/list").json()["sites"] == [
+            {"id": "nzta:1", "name": "SH1 Harbour Bridge", "area": "New Zealand, region not given", "vehicles": card["vehicles_now"]}]
         tile = tc.get("/api/v1/congestion/traffic-tiles/3/7/4.png")  # no TomTom key: a see-through tile
         assert tile.status_code == 200 and tile.headers["X-Tile-Missing"] == "1"
+
+
+def test_road_sites_by_area():
+    assert roads._area("nzta", {"region": "01 - Northland"}) == "New Zealand, Northland"
+    assert roads._area("webtris", {"name": "M4/2295A", "description": "M4/2295A"}) == "England, M4"
+    assert roads._area("webtris", {"name": "5607/1", "description": "MIDAS site at A1(M)/3130B"}) == "England, A1(M)"
+    areas = ["New South Wales", "England, A1", "England, M25", "England, M4", "New Zealand, Waikato", "England, other roads"]
+    assert sorted(areas, key=roads._road_order) == ["New Zealand, Waikato", "England, M4", "England, M25", "England, A1", "England, other roads", "New South Wales"]
 
 
 # ----------------------------------------------------------------------------- trains

@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -276,12 +277,7 @@ function Coverage({ id, many, onPick }: { id: string; many: string; onPick: (k: 
       <h2 style={{ marginBottom: 0 }}>Blank spots</h2>
       <p className="small muted" style={{ margin: 0 }}>Towns of {fmt(g?.people ?? 100000)} people or more with none of the {many} on the map
         within {g?.km ?? 25} km: gaps inside a country.</p>
-      <label className="small">Country{" "}
-        <select value={where} onChange={(e) => setWhere(e.target.value)}>
-          <option value="">All countries</option>
-          {c.countries.slice().sort((a, b) => a.name.localeCompare(b.name)).map((r) => <option key={r.entity_id} value={r.entity_id}>{r.name}</option>)}
-        </select>
-      </label>
+      <span className="small"><CountryChoice value={where} onChange={setWhere} placeholder="All countries" optional among={c.countries.map((r) => ({ id: r.entity_id, name: r.name }))} /></span>
       {!g ? <p className="muted">Looking for gaps…</p> : g.note ? <p className="muted">{g.note}</p> : (
         <>
           <p className="small">{fmt(g.total ?? g.towns.length)} of {fmt(g.checked)} towns have none within {g.km} km.</p>

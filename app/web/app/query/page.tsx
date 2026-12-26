@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Grid from "@/components/Grid";
 import InsideCard from "@/components/maps/InsideCard";
 import Link from "next/link";
@@ -716,9 +717,7 @@ function CondEditor({ cond, spec, options, indicators, entities, onChange, onOr,
             <input type="number" className="query-num-input" value={typeof cond.value === "number" ? cond.value : ""} step="any"
               onChange={(e) => onChange({ ...cond, value: e.target.value === "" ? undefined : Number(e.target.value) })} />
           ) : vsKind === "entity" ? (
-            <select value={cond.vs.entity} onChange={(e) => onChange({ ...cond, vs: { ...cond.vs, entity: e.target.value } })}>
-              {entities.filter((e) => e.type === "country").map((e) => <option key={e.entity_id} value={e.entity_id}>{e.name}</option>)}
-            </select>
+            <CountryChoice value={cond.vs.entity ?? ""} label="" onChange={(id) => onChange({ ...cond, vs: { ...cond.vs, entity: id } })} />
           ) : (
             <select value={cond.vs.avg ?? cond.vs.median} onChange={(e) => onChange({ ...cond, vs: vsKind === "avg" ? { avg: e.target.value, times: cond.vs?.times } : { median: e.target.value, times: cond.vs?.times } })}>
               <option value="WLD">All countries</option>

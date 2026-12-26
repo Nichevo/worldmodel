@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import CountryChoice from "@/components/CountryChoice";
 import EChart from "@/components/EChart";
 import Grid from "@/components/Grid";
+import PickOne from "@/components/PickOne";
 import SureDot from "@/components/SureDot";
-import { api, type ComparedIndicator, type Divergence, type Entity, type SourceComparison } from "@/lib/api";
+import { api, type ComparedIndicator, type Divergence, type SourceComparison } from "@/lib/api";
 import { sourcesOption } from "@/lib/charts";
 import { formatValue } from "@/lib/format";
 import { logHistory } from "@/lib/history";
@@ -29,7 +31,6 @@ function Sources() {
   const [indicators, setIndicators] = useState<ComparedIndicator[] | null>(null);
   const [indicator, setIndicator] = useState(params.get("ind") ?? "");
   const [entity, setEntity] = useState(params.get("e") ?? "");
-  const [countries, setCountries] = useState<Entity[]>([]);
   const [cmp, setCmp] = useState<SourceComparison | null>(null);
   const [rows, setRows] = useState<Divergence[] | null>(null);
   const [onlyDiffering, setOnlyDiffering] = useState(params.get("all") !== "1");
@@ -40,7 +41,6 @@ function Sources() {
       setIndicators(l);
       setIndicator((cur) => (cur && l.some((i) => i.indicator_id === cur) ? cur : l.find((i) => i.indicator_id === "gdp_growth")?.indicator_id ?? l[0]?.indicator_id ?? ""));
     }).catch((e) => setError(String(e.message || e)));
-    api.entities("country").then((c) => setCountries(c.sort((a, b) => a.short_name.localeCompare(b.short_name)))).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -73,7 +73,8 @@ function Sources() {
   const differing = useMemo(() => [...new Set((cmp?.differences ?? []).filter((d) => d.flagged).map((d) => d.year))], [cmp]);
   const option = useMemo(() => (cmp && cmp.indicator === indicator ? () => sourcesOption(cmp.sources, differing, unit, decimals) : null),
     [cmp, differing, unit, decimals, indicator]);
-  const domains = useMemo(() => [...new Set((indicators ?? []).map((i) => i.domain))], [indicators]);
+  const figures = useMemo(() => [...new Set((indicators ?? []).map((i) => i.domain))].map((d) => ({ title: d[0].toUpperCase() + d.slice(1),
+    items: indicators!.filter((i) => i.domain === d).map((i) => ({ id: i.indicator_id, name: i.name, note: `${i.differing} of ${i.countries} differ` })) })), [indicators]);
 
   if (error) return <p className="error">{error}</p>;
   if (indicators && !indicators.length) {
@@ -94,18 +95,8 @@ function Sources() {
           the others are drawn dashed. Shaded years differ by more than 5% (or, for percentages, by more than a point and 10%).
         </p>
         <div className="src-row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <select value={indicator} onChange={(e) => setIndicator(e.target.value)} aria-label="Indicator" style={{ maxWidth: "100%" }}>
-            {domains.map((d) => (
-              <optgroup key={d} label={d[0].toUpperCase() + d.slice(1)}>
-                {indicators!.filter((i) => i.domain === d).map((i) => (
-                  <option key={i.indicator_id} value={i.indicator_id}>{i.name} ({i.differing} of {i.countries} differ)</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Country" style={{ maxWidth: "100%" }}>
-            {countries.map((c) => <option key={c.entity_id} value={c.entity_id}>{c.short_name}</option>)}
-          </select>
+          <PickOne sections={figures} value={indicator} onChange={setIndicator} label="Figure" width={300} loading={!indicators} />
+          <CountryChoice value={entity} onChange={setEntity} />
           {info && <span className="small ink-2">{info.sources.map((s) => s.name).join(" vs ")}</span>}
         </div>
       </div>

@@ -125,7 +125,7 @@ const VIEW_GROUPS: { label: string; views: View[] }[] = [
 // Below this width a compact panel's toolbar folds its view tabs into a list and its buttons into ⋯
 // (wider when the toolbar also holds a year slider).
 const NARROW_PANEL = 1000;
-const NARROW_WITH_YEAR = 1300;
+const NARROW_WITH_YEAR = 1386, SNUG = 1720;
 const VIEW_HINT: Partial<Record<View, string>> = {
   bands: "Every country as a tile, stacked in columns by value band",
   live: "Ships and planes now: the ships and planes tables, their counts and port schedules, beside the map",
@@ -173,6 +173,8 @@ export default function Panel({
   const plain = panel.view === "map" && panel.indicator === NO_INDICATOR;
   // Ships and planes, and Places in view: tables of their own, with no indicator or year.
   const tableOnly = panel.view === "live" || panel.view === "places" || panel.view === "landuse" || panel.view === "farm";
+  // One line up to here: the buttons used least go into the ⋯ menu, the slider and the figure's box give way.
+  const snug = compact && width >= NARROW_WITH_YEAR && width < SNUG && year !== null && !tableOnly && !plain && !(panel.view === "map" && isThen(panel.layers));
   const narrow = compact && width > 0 && width < (year !== null && !tableOnly && !plain ? NARROW_WITH_YEAR : NARROW_PANEL);
   // Option: the map's toolbar floats over its top edge and shrinks to a label when the pointer leaves.
   const floatHead = compact && settings.map_toolbar_float && panel.view === "map" && !layersOpen;
@@ -228,6 +230,13 @@ export default function Panel({
       setTimeout(() => { if (rec.current && !playing.on) playing.toggle(); }, 600);
     } catch (e) { toast(`Could not record: ${String((e as Error).message ?? e)}`); }
   };
+  // A copy of this panel beside it, 20 years earlier (or at the first year), with its own year slider.
+  const compareYears = () => {
+    if (!indicator || year === null || indicator.first_year === null || indicator.last_year === null) return;
+    let other = year - indicator.first_year >= 20 ? year - 20 : indicator.first_year;
+    if (other === year) other = indicator.last_year;
+    dispatch({ type: "duplicate", id: panel.id, patch: { year: other, links: { ...panel.links, year: false } } });
+  };
   const isProjection = indicator && year !== null && indicator.last_estimate_year !== null && year > indicator.last_estimate_year;
   const exporter = useRef<Exporter>({});
   const body = useRef<HTMLDivElement>(null);
@@ -248,7 +257,7 @@ export default function Panel({
   };
 
   return (
-    <section ref={section} className={`panel${narrow ? " narrow" : ""}${floatHead ? " float-head" : ""}`} style={style}
+    <section ref={section} className={`panel${narrow ? " narrow" : ""}${snug ? " snug" : ""}${floatHead ? " float-head" : ""}`} style={style}
       onMouseEnter={() => { pointerIn.current = true; }} onMouseLeave={() => { pointerIn.current = false; }}
       aria-label={`${indicator?.name ?? "Panel"} ${VIEW_LABEL[panel.view].toLowerCase()}`}>
       <header className="panel-head">
@@ -291,16 +300,11 @@ export default function Panel({
           <label className="year">
             <button className="play" aria-label={playing.on ? "Pause" : "Play through the years"} title={playing.on ? "Pause" : "Play"}
               onClick={(e) => { e.preventDefault(); playing.toggle(); }}>{playing.on ? "❚❚" : "▶"}</button>
-            {indicator.first_year !== null && indicator.last_year !== null && indicator.last_year > indicator.first_year ? (
+            {indicator.first_year !== null && indicator.last_year !== null && indicator.last_year > indicator.first_year && !snug ? (
               <button className="play" aria-label="Compare two years side by side" title="Compare two years: opens a copy of this panel beside it, set to an earlier year, with its own year slider"
-                onClick={(e) => {
-                  e.preventDefault();
-                  let other = year! - indicator.first_year! >= 20 ? year! - 20 : indicator.first_year!;
-                  if (other === year) other = indicator.last_year!;
-                  dispatch({ type: "duplicate", id: panel.id, patch: { year: other, links: { ...panel.links, year: false } } });
-                }}>⇆</button>
+                onClick={(e) => { e.preventDefault(); compareYears(); }}>⇆</button>
             ) : null}
-            {recOk && panel.view !== "table" ? (
+            {recOk && panel.view !== "table" && (!snug || recording) ? (
               <button className="play" aria-label={recording ? "Stop recording and save the video" : "Record a video playing through the years"}
                 title={recording ? "Stop and save the video" : "Record a video: plays through every year and saves it (MP4 or WebM)"}
                 style={recording ? { color: "var(--bad)" } : undefined}
@@ -330,7 +334,7 @@ export default function Panel({
         {compact ? (
           <>
             <LinksMenu panel={panel} dispatch={dispatch} short={narrow} />
-            {!narrow && (
+            {!narrow && !snug && (
               <div className="panel-actions">
                 <button title={maximised ? "Restore layout" : "Maximise panel"} aria-label={maximised ? "Restore layout" : "Maximise panel"}
                   onClick={() => dispatch({ type: "maximise", id: maximised ? null : panel.id })}>{maximised ? "⤡" : "⤢"}</button>
@@ -338,9 +342,15 @@ export default function Panel({
             )}
             <MoreMenu>
               {!tableOnly && <DownloadMenu exporter={exporter} panel={panel} indicator={panel.view === "pyramid" ? undefined : indicator} year={year} selection={selection} names={names} inline />}
+              {snug && indicator && <>
+                <div className="menu-head">Years</div>
+                {indicator.last_year !== null && indicator.first_year !== null && indicator.last_year > indicator.first_year && (
+                  <button className="link" title="Opens a copy of this panel beside it, set to an earlier year" onClick={compareYears}>⇆ Compare two years</button>)}
+                {recOk && panel.view !== "table" && <button className="link" title="Plays through every year and saves it (MP4 or WebM)" onClick={record}>⏺ Record a video</button>}
+              </>}
               <div className="menu-head">Panel</div>
               <button className="link" disabled={!canDuplicate} onClick={() => dispatch({ type: "duplicate", id: panel.id })}>⧉ Duplicate</button>
-              {narrow && (
+              {(narrow || snug) && (
                 <button className="link" onClick={() => dispatch({ type: "maximise", id: maximised ? null : panel.id })}>
                   {maximised ? "⤡ Restore layout" : "⤢ Maximise"}</button>
               )}

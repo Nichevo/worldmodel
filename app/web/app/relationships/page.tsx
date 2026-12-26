@@ -1,5 +1,6 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
@@ -243,9 +244,7 @@ function PairDetail({ x, y, close }: { x: string; y: string; close: () => void }
         <div>
           <div className="chips-row small">
             <span>Each dot is one country in one year.</span>
-            <label>Show <select value={country} onChange={(e) => setCountry(e.target.value)}>
-              {countries.map((c) => <option key={c} value={c}>{d.names[c] ?? c}</option>)}
-            </select></label>
+            <CountryChoice value={country} onChange={setCountry} label="Show" among={countries.map((c) => ({ id: c, name: d.names[c] ?? c }))} />
           </div>
           <EChart option={scatter} height={300} label={`${title}: yearly changes`} />
         </div>

@@ -111,15 +111,15 @@ export default function IndicatorSelect({ indicators, value, onChange, skip, lab
     return (
       <li key={i.indicator_id} className={`isel-row${child ? " isel-child" : ""}${i.indicator_id === value ? " on" : ""}${why ? " isel-hidden" : ""}`}
         onMouseEnter={() => setHover(i.indicator_id)} onFocus={() => setHover(i.indicator_id)}>
-        <button className="isel-star" aria-label={st ? `Unstar ${i.name}` : `Star ${i.name}`} title={st ? "Starred: always in the lists" : "Star: always keep in the lists"}
+        <button type="button" className="isel-star" aria-label={st ? `Unstar ${i.name}` : `Star ${i.name}`} title={st ? "Starred: always in the lists" : "Star: always keep in the lists"}
           aria-pressed={st} onClick={() => setStar(i.indicator_id, !st)}>{st ? "★" : "☆"}</button>
         {child && <span className="isel-kind" title={`${i.name} is ${{ part: "a part of", sex: "the women's or men's figure for", share: "a share of" }[i.part_of!.kind]} ${nameOf(i.part_of!.parent)}`}>{KIND_TAG[i.part_of!.kind]}</span>}
-        <button className="isel-pick" onClick={() => pick(i.indicator_id)}>
+        <button type="button" className="isel-pick" onClick={() => pick(i.indicator_id)}>
           {i.name}{why && <span className="muted small"> (hidden: {why})</span>}
           {orphan && <span className="muted small"> (under {nameOf(i.part_of!.parent)})</span>}
         </button>
         {n > 0 && (
-          <button className="isel-fold" aria-expanded={!folded[i.indicator_id]} title={`${n} indicator${n === 1 ? "" : "s"} under ${i.name}: show or hide them`}
+          <button type="button" className="isel-fold" aria-expanded={!folded[i.indicator_id]} title={`${n} indicator${n === 1 ? "" : "s"} under ${i.name}: show or hide them`}
             onClick={() => setFolded({ ...folded, [i.indicator_id]: !folded[i.indicator_id] })}>
             {folded[i.indicator_id] ? `▸ ${n}` : `▾ ${n}`}
           </button>
@@ -132,7 +132,7 @@ export default function IndicatorSelect({ indicators, value, onChange, skip, lab
 
   return (
     <div className={`isel${className ? ` ${className}` : ""}`} ref={box}>
-      <button className="isel-button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
+      <button type="button" className="isel-button" aria-haspopup="listbox" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>
         <span className="isel-name">{current?.name ?? (none && value === NO_INDICATOR ? none : placeholder)}</span>
         {current && sums.get(current.indicator_id) && (
           <YearStrip years={years?.[current.indicator_id]} first={current.first_year} last={current.last_year}
@@ -157,7 +157,7 @@ export default function IndicatorSelect({ indicators, value, onChange, skip, lab
             <span className="muted">{shownCount} of {list.length}</span>
           </div>
           <input ref={search} type="search" placeholder="Type to find any indicator" value={q} onChange={(e) => { setQ(e.target.value); setHover(null); }}
-            onKeyDown={(e) => { if (e.key === "Enter" && found[0]) pick(found[0].indicator_id); }} aria-label="Find an indicator" />
+            onKeyDown={(e) => { if (e.key !== "Enter") return; e.preventDefault(); if (found[0]) pick(found[0].indicator_id); }} aria-label="Find an indicator" />
           {strips && (
             <div className="isel-axis" aria-hidden>
               <span><span className="key-e" />history</span>
@@ -173,7 +173,7 @@ export default function IndicatorSelect({ indicators, value, onChange, skip, lab
             {none && !words.length && (
               <li className={`isel-row${value === NO_INDICATOR ? " on" : ""}`}>
                 <span className="isel-star" aria-hidden />
-                <button className="isel-pick" onClick={() => pick(NO_INDICATOR)} title="No colours: only the map's layers">{none}</button>
+                <button type="button" className="isel-pick" onClick={() => pick(NO_INDICATOR)} title="No colours: only the map's layers">{none}</button>
               </li>
             )}
             {starred.length > 0 && <li className="isel-head">Starred</li>}

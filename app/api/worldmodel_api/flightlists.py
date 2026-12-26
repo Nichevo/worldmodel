@@ -979,7 +979,7 @@ def plane_flights(q, icao24: str, days: int = 14) -> dict:
             "note": None if out else "No flights for this plane in OpenSky's daily lists saved here."}
 
 
-def airport_choices(q, days: int = 7, limit: int = 800) -> list[dict]:
+def airport_choices(q, days: int = 7, limit: int = 5000) -> list[dict]:
     """The airports with routes in the period, busiest first (for the map's airport picker)."""
     span = period(days)
     if not span:

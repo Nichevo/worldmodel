@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import PickOne, { byCountry } from "@/components/PickOne";
+import { KEY_COUNTRIES } from "@/lib/topics";
 import { CW_LABEL } from "@/components/CrisisWatchCard";
 import type { MapMark, MapNews, MapOutline, RasterTiles } from "@/components/WorldMap";
 import { GROUP_COLOUR, stressColour, stressMapValue, stressWorld, type StressWorld } from "@/lib/stress";
@@ -1403,31 +1405,39 @@ function ShipsTime({ ships, planes }: { ships: boolean; planes: boolean }) {
   );
 }
 
+type PortLimit = { code: string; name: string; country: string | null; length: number | null; beam: number | null; draught: number | null; note: string };
+
 // Map > Ships: show only ships too big for a canal, strait or port (by length, beam and draught now).
 function TooBigPicker() {
   const v = useShipsTooBig();
   const [canals, setCanals] = useState<Canal[]>([]);
-  const [port, setPort] = useState(v.startsWith("port:") ? v.slice(5) : "");
+  const [ports, setPorts] = useState<PortLimit[] | null>(null); // asked for when "a port" is picked
+  const [wantPort, setWantPort] = useState(v.startsWith("port:"));
   useEffect(() => {
     let live = true;
     get<{ canals: Canal[] }>("/live/ships/limits").then((x) => live && setCanals(x.canals)).catch(() => {});
     return () => { live = false; setShipsTooBig(""); };
   }, []);
-  const pick = v.startsWith("port:") ? "port" : v;
+  useEffect(() => { if (wantPort && !ports) get<{ ports: PortLimit[] }>("/live/ships/limits/ports").then((x) => setPorts(x.ports)).catch(() => setPorts([])); }, [wantPort, ports]);
+  const size = (x: { length: number | null; beam: number | null; draught: number | null }, sep = ", ") =>
+    [x.length ? `${x.length} m long` : "", x.beam ? `${x.beam} m wide` : "", x.draught ? `${x.draught} m draught` : ""].filter(Boolean).join(sep);
+  const sections = useMemo(() => byCountry(ports ?? [], (p) => p.country, (p) => ({ id: `port:${p.code}`, name: p.name, also: p.code, note: size(p, " · ") }), KEY_COUNTRIES.map((k) => k.name)), [ports]);
+  const chosen = ports?.find((p) => `port:${p.code}` === v);
+  const pick = wantPort ? "port" : v;
   return (
     <div className="row small" style={{ flexWrap: "wrap", gap: 6, margin: "4px 0" }}>
       <label>Too big for{" "}
-        <select value={pick} onChange={(e) => setShipsTooBig(e.target.value === "port" ? (port ? `port:${port}` : "") : e.target.value)}
+        <select value={pick} onChange={(e) => { setWantPort(e.target.value === "port"); setShipsTooBig(e.target.value === "port" ? "" : e.target.value); }}
           aria-label="Show only ships too big for">
           <option value="">(every ship)</option>
-          {canals.map((c) => <option key={c.id} value={c.id} title={`${[c.length ? `${c.length} m long` : "", c.beam ? `${c.beam} m wide` : "", `${c.draught} m draught`].filter(Boolean).join(", ")}. ${c.note}`}>{c.name}</option>)}
-          <option value="port">a port (UN/LOCODE)…</option>
+          {canals.map((c) => <option key={c.id} value={c.id} title={`${size(c)}. ${c.note}`}>{c.name}</option>)}
+          <option value="port">a port…</option>
         </select>
       </label>
       {pick === "port" && (
-        <input value={port} size={7} placeholder="NZAKL" aria-label="Port code"
-          onChange={(e) => { const c = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5); setPort(c); setShipsTooBig(c.length === 5 ? `port:${c}` : ""); }} />
+        <PickOne sections={sections} fold value={v} onChange={setShipsTooBig} label="" placeholder="Port, country or code" width={170} loading={!ports} />
       )}
+      {chosen && <span className="muted">{chosen.name}: {size(chosen)} ({chosen.note}).</span>}
       {v && <span className="muted">Ships over a limit by length, beam or draught now. Ships that have not sent their size are left out.</span>}
     </div>
   );

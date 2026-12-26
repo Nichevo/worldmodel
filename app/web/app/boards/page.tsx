@@ -1,8 +1,10 @@
 "use client";
 
+import CountryChoice from "@/components/CountryChoice";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import FigureChoice from "@/components/FigureChoice";
 import { CardGuard, Cards } from "@/components/Grid";
 import { CardView } from "@/components/whatsnew/BoardCards";
 import { api, type Indicator } from "@/lib/api";
@@ -101,8 +103,6 @@ function AddCard({ board, names, inds, onAdded }: { board: Board; names: Map<str
   const [entity, setEntity] = useState("NZL");
   const [err, setErr] = useState<string | null>(null);
   if (!open) return <p><button className="small" onClick={() => setOpen(true)}>Add a card</button></p>;
-  const indList = [...inds.values()].sort((a, b) => a.name.localeCompare(b.name));
-  const entList = [...names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const ind = inds.get(indicator);
@@ -115,13 +115,10 @@ function AddCard({ board, names, inds, onAdded }: { board: Board; names: Map<str
       <select value={kind} onChange={(e) => setKind(e.target.value as "figure")} aria-label="Kind of card">
         <option value="figure">A figure (latest value)</option><option value="chart">A chart</option><option value="country">A country</option></select>
       {kind !== "country" && <>
-        <input list="board-inds" placeholder="Measure…" value={inds.get(indicator)?.name ?? indicator}
-          onChange={(e) => { const hit = indList.find((i) => i.name === e.target.value); setIndicator(hit ? hit.indicator_id : e.target.value); }} required />
-        <datalist id="board-inds">{indList.map((i) => <option key={i.indicator_id} value={i.name} />)}</datalist>
+        <FigureChoice value={indicator} onChange={setIndicator} />
       </>}
-      <select value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Country">
-        {entList.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select>
-      <button type="submit">Add</button>
+      <CountryChoice value={entity} onChange={setEntity} label="For" groups="too" />
+      <button type="submit" disabled={kind !== "country" && !indicator}>Add</button>
       <button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>
       {err && <span className="error small">{err}</span>}
     </form>
