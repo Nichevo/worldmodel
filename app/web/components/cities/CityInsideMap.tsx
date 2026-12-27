@@ -25,6 +25,7 @@ type Props = {
 const STYLE = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`;
 const BUILDINGS_FROM = 13;   // building tiles start here; below it the suburbs stand up as blocks
 const BLOCKS_TO = 13;
+const KINDS_FROM = 14;       // Overture's building tiles only say what each building is (and how tall) from zoom 14
 
 function boxAround(lat: number, lon: number, km: number): [[number, number], [number, number]] {
   const dLat = km / 111.32, dLon = km / (111.32 * Math.cos((lat * Math.PI) / 180));
@@ -92,7 +93,7 @@ export default function CityInsideMap(p: Props) {
     if (m.getLayer("inside-buildings")) {
       m.setPaintProperty("inside-buildings", "fill-extrusion-height", tall(["coalesce", ["get", "render_height"], 6]));
       m.setPaintProperty("inside-buildings", "fill-extrusion-base", tall(["coalesce", ["get", "render_min_height"], 0]));
-      m.setLayoutProperty("inside-buildings", "visibility", useKinds ? "none" : "visible");
+      m.setLayerZoomRange("inside-buildings", BUILDINGS_FROM, useKinds ? KINDS_FROM : 24);
     }
     if (m.getLayer("inside-kinds")) {
       m.setPaintProperty("inside-kinds", "fill-extrusion-height",
@@ -109,7 +110,7 @@ export default function CityInsideMap(p: Props) {
     if (!el.current) return;
     const q = props.current;
     addPmtilesProtocol();
-    const start = q.from ?? { lon: q.lon, lat: q.lat, zoom: 13.2, bearing: -18, pitch: 58 };
+    const start = q.from ?? { lon: q.lon, lat: q.lat, zoom: 14.2, bearing: -18, pitch: 58 };
     const m = startMap({
       container: el.current, style: STYLE(q.dark), center: [start.lon, start.lat], zoom: start.zoom, pitch: start.pitch, bearing: start.bearing, maxPitch: 75,
       attributionControl: { compact: true, customAttribution: "Suburbs: Stats NZ / ONS (CC BY 4.0)" },
@@ -142,11 +143,12 @@ export default function CityInsideMap(p: Props) {
           } });
         if (q.kinds) {
           m.addSource("inside-overture", { type: "vector", url: `pmtiles://${q.kinds}`, attribution: "Buildings: Overture Maps Foundation (ODbL)" });
-          m.addLayer({ id: "inside-kinds", type: "fill-extrusion", source: "inside-overture", "source-layer": "building", minzoom: BUILDINGS_FROM,
+          m.addLayer({ id: "inside-kinds", type: "fill-extrusion", source: "inside-overture", "source-layer": "building", minzoom: KINDS_FROM,
+            filter: ["!=", ["get", "is_underground"], true],
             paint: {
               "fill-extrusion-color": buildingColour(q.dark),
               "fill-extrusion-height": 6,
-              "fill-extrusion-opacity": fade(BUILDINGS_FROM, BUILDINGS_FROM + 0.2, 0, 0.93),
+              "fill-extrusion-opacity": 0.93,
               "fill-extrusion-vertical-gradient": true,
             } });
           m.on("error", (e) => {
@@ -168,7 +170,7 @@ export default function CityInsideMap(p: Props) {
       ready.current = true;
       draw.current();
       // Came from the main map: tilt down into the city from where you were looking.
-      if (q.from) m.easeTo({ zoom: Math.max(q.from.zoom + 1.5, 13.2), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
+      if (q.from) m.easeTo({ zoom: Math.max(q.from.zoom + 1.5, 14.2), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
     };
     m.on("load", setup);
     m.on("click", (e) => {
@@ -187,7 +189,7 @@ export default function CityInsideMap(p: Props) {
   useEffect(() => { draw.current(); });
 
   const whole = () => map.current?.fitBounds(boxAround(p.lat, p.lon, p.km), { pitch: 50, bearing: -18, duration: 900 });
-  const centre = () => map.current?.easeTo({ center: [p.lon, p.lat], zoom: 13.2, pitch: 58, bearing: -18, duration: 900 });
+  const centre = () => map.current?.easeTo({ center: [p.lon, p.lat], zoom: 14.2, pitch: 58, bearing: -18, duration: 900 });
   return (
     <div style={{ position: "relative" }}>
       <div ref={el} className="inside-map" aria-label="The city in 3D, with its suburbs and counting places" />
