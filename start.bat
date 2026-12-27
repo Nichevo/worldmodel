@@ -28,6 +28,8 @@ for /l %%n in (1,1,120) do (
 echo The API has not answered after two minutes. Look in the "worldmodel API" window for an error;
 echo the web app starts anyway and its pages work once the API is up.
 :apiready
+rem Next.js renames its window "next-server"; this keeps the name "worldmodel web".
+set "NODE_OPTIONS=%NODE_OPTIONS% --require ./scripts/keep-title.cjs"
 if "%WEB%"=="prod" (
   start "worldmodel web" /d "%~dp0app\web" cmd /k npm run start
 ) else (
