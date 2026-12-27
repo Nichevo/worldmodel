@@ -64,6 +64,7 @@ export default function CityInsideMap(p: Props) {
   props.current = p;
   const draw = useRef<() => void>(() => {});
   const skySet = useRef<GeoJSON.FeatureCollection | null>(null);
+  const view = useRef<{ lon: number; lat: number; zoom: number; bearing: number; pitch: number } | null>(null);  // kept when dark/light redraws the map
   const [kindsFailed, setKindsFailed] = useState(false);
   const useKinds = !!p.kinds && !kindsFailed;
 
@@ -118,7 +119,7 @@ export default function CityInsideMap(p: Props) {
     if (!el.current) return;
     const q = props.current;
     addPmtilesProtocol();
-    const start = q.from ?? { lon: q.lon, lat: q.lat, zoom: 12.6, bearing: -18, pitch: 58 };
+    const start = view.current ?? q.from ?? { lon: q.lon, lat: q.lat, zoom: 12.6, bearing: -18, pitch: 58 };
     const m = startMap({
       container: el.current, style: STYLE(q.dark), center: [start.lon, start.lat], zoom: start.zoom, pitch: start.pitch, bearing: start.bearing, maxPitch: 75,
       attributionControl: { compact: true, customAttribution: "Suburbs: Stats NZ / ONS (CC BY 4.0)" },
@@ -169,16 +170,16 @@ export default function CityInsideMap(p: Props) {
           paint: { "circle-radius": ["case", ["get", "picked"], 22, 14], "circle-color": ["get", "colour"], "circle-blur": 1, "circle-opacity": 0.75 } });
         m.addLayer({ id: "inside-place-dot", type: "circle", source: "inside-places",
           paint: { "circle-radius": ["case", ["get", "picked"], 7, 5], "circle-color": ["get", "colour"],
-            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", ["get", "camera"], "#e9ecef", "rgba(0,0,0,0)"],
-            "circle-stroke-width": ["case", ["get", "picked"], 2.5, ["get", "camera"], 1.5, 0] } });
+            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", ["get", "camera"], props.current.dark ? "#e9ecef" : "#212529", props.current.dark ? "rgba(0,0,0,0)" : "#ffffff"],
+            "circle-stroke-width": ["case", ["get", "picked"], 2.5, ["get", "camera"], 1.5, props.current.dark ? 0 : 1.5] } });
         m.addLayer({ id: "inside-place-label", type: "symbol", source: "inside-places", filter: ["get", "picked"],
           layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
-          paint: { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.4 } });
+          paint: { "text-color": props.current.dark ? "#ffffff" : "#212529", "text-halo-color": props.current.dark ? "#000000" : "#ffffff", "text-halo-width": 1.4 } });
       }
       ready.current = true;
       draw.current();
       // Came from the main map: tilt down into the city from where you were looking.
-      if (q.from) m.easeTo({ zoom: Math.min(Math.max(q.from.zoom + 1.5, 11.5), 15.5), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
+      if (q.from && !view.current) m.easeTo({ zoom: Math.min(Math.max(q.from.zoom + 1.5, 11.5), 15.5), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
     };
     m.on("load", setup);
     m.on("click", (e) => {
@@ -191,7 +192,10 @@ export default function CityInsideMap(p: Props) {
       m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
     }
-    return () => { ready.current = false; m.remove(); map.current = null; };
+    return () => {
+      if (ready.current) { const at = m.getCenter(); view.current = { lon: at.lng, lat: at.lat, zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }; }
+      ready.current = false; skySet.current = null; m.remove(); map.current = null;
+    };
   }, [p.dark, p.kinds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { draw.current(); });

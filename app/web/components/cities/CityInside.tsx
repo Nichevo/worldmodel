@@ -91,12 +91,12 @@ function Squares({ d }: { d: PlaceDetail }) {
         <div key={r.day} className="inside-sq-row" role="row">
           <span className="inside-sq-day">{r.label}</span>
           {r.cells.map((c, i) => (
-            <span key={i} className={`inside-sq${c.odd ? " odd" : ""}`} style={{ background: busyColour(c.pct) }}
+            <span key={i} className={`inside-sq${c.odd ? " odd" : ""}`} style={{ background: c.pct === null ? "var(--inside-line)" : busyColour(c.pct) }}
               title={`${r.label} ${hourText(hours[i])}: ${c.v === null ? "no figure" : `${c.v} ${d.unit}`}, ${pctText(c.pct)} against its average${c.odd ? " (unusual for this hour)" : ""}`} />
           ))}
         </div>
       ))}
-      <p className="caption">Each square is that hour against this place&apos;s own weekday daytime average ({d.average ?? "?"} {d.unit}). A white ring marks an hour well off the same hour on other days.</p>
+      <p className="caption">Each square is that hour against this place&apos;s own weekday daytime average ({d.average ?? "?"} {d.unit}). A ring marks an hour well off the same hour on other days.</p>
     </div>
   );
 }

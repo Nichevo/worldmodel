@@ -39,7 +39,9 @@ export default function CityInsidePage() {
   const [measure, setMeasure] = useState("median_income");
   const [picked, setPicked] = useState<string[]>([]);
   const [suburb, setSuburb] = useState<string | null>(null);
-  const [dark, setDark] = useState(true);
+  const [dark, setDarkOnly] = useState(true);
+  useEffect(() => { setDarkOnly(localStorage.getItem("inside_look") !== "light"); }, []);
+  const setDark = (on: boolean) => { setDarkOnly(on); localStorage.setItem("inside_look", on ? "dark" : "light"); };
   const [hx, setHx] = useState(1.5);
   const [drawer, setDrawer] = useState<"list" | "trial" | "about" | null>(null);
   const [dayOpen, setDayOpen] = useState(true);
@@ -124,11 +126,12 @@ export default function CityInsidePage() {
   );
 
   return (
-    <div className={`inside-page inside-full${dark ? " dark" : ""}${dayOpen ? " day-open" : ""}`}>
+    <div className={`inside-page inside-full${dark ? " dark" : ""}${dayOpen ? " day-open" : ""}${drawer ? " drawer-open" : ""}`}>
       <div className="inside-stage">
         <CityInsideMap lat={c.lat} lon={c.lon} km={d.radius_km} dark={dark} hour={hour} hx={hx} kinds={kinds.url} from={from} outlines={shown} skyline={sky} onKinds={setKindsOk} suburbs={subs} suburbPct={suburbPct} colour={colour}
           places={places} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
 
+        <div className="inside-left">
         <div className="inside-top inside-float">
           <div>
             <p className="small" style={{ margin: 0 }}>
@@ -180,10 +183,11 @@ export default function CityInsidePage() {
             )}
           </div>
         )}
+        </div>
 
         {(picked.length > 0 || suburb) && (
-          <div className="inside-right">
-            {suburb && subs && <div className="inside-float"><SuburbCard s={subs} id={suburb} place={linkedPlace} onClose={() => setSuburb(null)} /></div>}
+          <div className={`inside-right${picked.length > 1 ? " pair" : ""}`}>
+            {suburb && subs && <div className="inside-float inside-suburb"><SuburbCard s={subs} id={suburb} place={linkedPlace} onClose={() => setSuburb(null)} /></div>}
             {picked.map((pid, i) => (
               <div key={pid} className="inside-float">
                 <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />
