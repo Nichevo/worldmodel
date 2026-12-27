@@ -23,6 +23,7 @@ from typing import Callable
 from worldmodel_contract import local
 
 GP_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP={group}&FORMAT=json"
+GP_NAME_URL = "https://celestrak.org/NORAD/elements/gp.php?NAME={name}&FORMAT=json"   # every satellite whose name has this in it
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 KEEP = 12 * 3600
 GROUPS = {  # id: (label, CelesTrak group, colour)
@@ -40,6 +41,9 @@ GROUPS = {  # id: (label, CelesTrak group, colour)
     "debris_c1408": ("Debris: Cosmos 1408 (2021 Russian test)", "cosmos-1408-debris", "#c92a2a"),
     "debris_ir33": ("Debris: Iridium 33 (2009 crash)", "iridium-33-debris", "#f76707"),
     "debris_c2251": ("Debris: Cosmos 2251 (2009 crash)", "cosmos-2251-debris", "#e8590c"),
+    # read by name for the Satellite page's Who watched here (not map groups: the map leaves out "by_" lists)
+    "by_sentinel": ("Sentinel satellites", "NAME=SENTINEL", "#f08c00"),
+    "by_landsat": ("Landsat satellites", "NAME=LANDSAT", "#f08c00"),
 }
 EARTH_R = 6378.137   # km (WGS84 equator)
 EARTH_F = 1 / 298.257223563
@@ -166,7 +170,8 @@ class Satellites:
             body = None
         if body is None:
             try:
-                body = self.fetch_json(GP_URL.format(group=GROUPS[group][1]))
+                src = GROUPS[group][1]
+                body = self.fetch_json(GP_NAME_URL.format(name=src[5:]) if src.startswith("NAME=") else GP_URL.format(group=src))
                 if not isinstance(body, list):
                     raise ValueError("not a list")
                 f.parent.mkdir(parents=True, exist_ok=True)

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import base64
 import io
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import math
@@ -626,16 +627,17 @@ def picture(lon: float, lat: float, zoom: int, size: int = 512, set_id: str = "s
     y0, y1 = max(0, math.floor(fy - half)), min(n - 1, math.floor(fy + half))
     canvas = Image.new("RGB", ((x1 - x0 + 1) * 256, (y1 - y0 + 1) * 256), (0, 0, 0))
     got = 0
-    for tx in range(x0, x1 + 1):
-        for ty in range(y0, y1 + 1):
-            tt = fetch(set_id, zoom, tx % n, ty, t)
-            if not tt:
-                continue
-            im = Image.open(io.BytesIO(tt[0])).convert("RGB")
-            if im.size != (256, 256):
-                im = im.resize((256, 256))
-            canvas.paste(im, ((tx - x0) * 256, (ty - y0) * 256))
-            got += 1
+    cells = [(tx, ty) for tx in range(x0, x1 + 1) for ty in range(y0, y1 + 1)]
+    with ThreadPoolExecutor(max_workers=min(8, len(cells))) as pool:   # the tiles at once: a 768 picture is 16 of them
+        tiles_got = list(pool.map(lambda c: fetch(set_id, zoom, c[0] % n, c[1], t), cells))
+    for (tx, ty), tt in zip(cells, tiles_got):
+        if not tt:
+            continue
+        im = Image.open(io.BytesIO(tt[0])).convert("RGB")
+        if im.size != (256, 256):
+            im = im.resize((256, 256))
+        canvas.paste(im, ((tx - x0) * 256, (ty - y0) * 256))
+        got += 1
     if not got:
         return None
     left = round((fx - x0) * 256 - size / 2)
