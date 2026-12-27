@@ -83,7 +83,13 @@ def test_todo_is_kept_until_a_change(client, monkeypatch):
     few seconds, and afresh after any change made through the API."""
     from worldmodel_api.routes import upkeep as routes_upkeep
 
+    from worldmodel_api import core
+
     monkeypatch.setattr(routes_upkeep, "TODO_KEEP", 60)
+    # This test's new user folder is itself a change, noticed at the next look (at most twice a second): on a slow
+    # computer that look came between the two calls below and worked the list out again. Look now, so it doesn't.
+    monkeypatch.setattr(core.CHANGES, "looked", 0.0)
+    core.CHANGES.look()
     routes_upkeep._forget_todo()
     made = []
     real = routes_upkeep._todo_items
