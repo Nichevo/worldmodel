@@ -22,6 +22,7 @@ dependencies = [
     "h5py>=3.10",  # night lights: reads NASA Black Marble tiles (HDF5)
     "rasterio>=1.4",  # Maxar Open Data: cuts map tiles from Maxar's cloud-optimised GeoTIFFs (the wheels carry GDAL, Windows too)
     "onnxruntime>=1.20",  # city view camera trial: counts vehicles in camera pictures on the CPU (YOLOv10n)
+    "mapbox-vector-tile>=2.1",  # city view: reads map tiles for a city's taller buildings seen from far out
     "searoute>=1.4",  # ships: the way by sea to the next port (shipping lanes, straits, canals)  # weather: reads NOAA GFS GRIB2 files (the wheels carry the library, Windows too)
 ]
 

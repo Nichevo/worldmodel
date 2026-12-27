@@ -47,6 +47,7 @@ export const insideApi = {
   place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean } = {}) =>
     get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined }),
   trial: () => get<Trial>("/camtrial"),
+  skyline: (id: string) => get<{ state?: "working" | "failed" | "off"; error?: string; retry_in?: number; features?: GeoJSON.Feature[] }>(`/cities/${encodeURIComponent(id)}/skyline`),
   buildings: () => get<{ url: string | null; release?: string | null; note?: string | null }>("/cities/inside/buildings"),
   startTrial: (id: string) => send<Trial>("POST", `/cities/${encodeURIComponent(id)}/camtrial`),
   stopTrial: () => send<Trial>("POST", "/camtrial/stop"),

@@ -64,7 +64,7 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
             {cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: <b style={{ color: busyColour(now) }}>{pctText(now)}</b> against
             its counting places&apos; usual daytime level ({places} place{places === 1 ? "" : "s"} counting by the hour, each against its own average).
           </p>
-          <EChart option={option} height={110} label="The whole city's day against its usual level" />
+          <EChart option={option} height={80} label="The whole city's day against its usual level" />
         </>
       ) : (
         <p className="small inside-muted" style={{ margin: "6px 0 0" }}>

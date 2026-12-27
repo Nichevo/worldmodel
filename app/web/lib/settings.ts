@@ -350,6 +350,7 @@ export const DEFAULT_SETTINGS: Settings = {
   airport_gates_fetch: true,
   airport_delays_fetch: true,
   city_suburbs_fetch: true,
+  city_skyline: true,
   city_building_kinds: true,
   cam_trial: true,
   cam_trial_cameras: 4,
