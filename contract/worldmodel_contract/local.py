@@ -324,6 +324,7 @@ SETTINGS: dict[str, object] = {
     "airport_gates_fetch": True,         # count gates and aircraft stands at those airports from OpenStreetMap (Overpass, once a month)
     "airport_delays_fetch": True,        # EUROCONTROL's monthly delay files (Europe, once a week) and the FAA's airport status (US, when asked)
     "city_suburbs_fetch": True,          # city view: read a city's suburbs and their census figures (Stats NZ, ONS) the first time it is opened
+    "city_skyline": True,                # city view: read a city's buildings 8 m or taller once (map tiles), so they stand up from far out
     "city_building_kinds": True,         # city view: colour buildings by what they are (Overture Maps' building tiles, read by the browser)
     "cam_trial": True,                   # city view: allow the camera counting trial (it only runs when started on the page)
     "cam_trial_cameras": 4,              # ... how many NZTA cameras it picks at random in the city

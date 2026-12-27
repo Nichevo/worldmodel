@@ -3,7 +3,7 @@
 // The city in 3D: OpenFreeMap's streets with buildings raised to their heights (Overture Maps' buildings coloured
 // by what they are, or the map detail's buildings coloured by height) and lit from where the sun is at the hour
 // shown; suburbs coloured by a census figure or by how busy their nearest counting place is against its own
-// average, and stood up as blocks (by people per km²) when zoomed out; the counting places as glowing dots.
+// average; the counting places as glowing dots.
 
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
@@ -16,23 +16,25 @@ export type MapColour = { kind: "busy" } | { kind: "measure"; id: string; breaks
 export type Camera = { lon: number; lat: number; zoom: number; bearing: number; pitch: number };
 
 type Props = {
-  lat: number; lon: number; km: number; dark: boolean; hour: number; hx: number; kinds: string | null; from: Camera | null;
+  lat: number; lon: number; km: number; dark: boolean; hour: number; hx: number; kinds: string | null; from: Camera | null; outlines: boolean; skyline: GeoJSON.FeatureCollection | null;
   suburbs: Suburbs | null; suburbPct: Record<string, number | null>; colour: MapColour;
   places: (Place & { pct: number | null; colour: string })[]; picked: string[]; suburb: string | null;
   onSuburb: (id: string) => void; onPlace: (id: string) => void; onKinds?: (ok: boolean) => void;
 };
 
 const STYLE = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? "dark" : "positron"}`;
-const BUILDINGS_FROM = 13;   // building tiles start here; below it the suburbs stand up as blocks
-const BLOCKS_TO = 13;
-const KINDS_FROM = 14;       // Overture's building tiles only say what each building is (and how tall) from zoom 14
+// Building tiles carry buildings with heights only at zoom 14 (the map detail and Overture alike). Further out the
+// city's skyline (its buildings 8 m or taller within 10 km, read once by the server from those tiles) stands in, so
+// a whole city centre is 3D from about zoom 10.
+const SKYLINE_FROM = 9.5;
+const DETAIL_FROM = 14;
+const KINDS_FROM = 14;
 
 function boxAround(lat: number, lon: number, km: number): [[number, number], [number, number]] {
   const dLat = km / 111.32, dLon = km / (111.32 * Math.cos((lat * Math.PI) / 180));
   return [[lon - dLon, lat - dLat], [lon + dLon, lat + dLat]];
 }
 
-const fade = (from: number, to: number, a: number, b: number) => ["interpolate", ["linear"], ["zoom"], from, a, to, b] as unknown as maplibregl.ExpressionSpecification;
 
 function light(m: maplibregl.Map, hour: number, lat: number, dark: boolean) {
   const sun = sunAt(hour + 0.5, lat);
@@ -43,13 +45,14 @@ function light(m: maplibregl.Map, hour: number, lat: number, dark: boolean) {
     color: up ? (sun.altitude < 12 ? "#ffc58a" : "#fff6e6") : "#8fa6ff",
     intensity: up ? (dark ? 0.55 : 0.45) : 0.25,
   });
-  if (m.getLayer("inside-buildings")) {
+  for (const id of ["inside-buildings", "inside-buildings-tall"]) {
+    if (!m.getLayer(id)) continue;
     // Taller buildings lighter, so the centre stands out; warm at sunrise and sunset, lit windows at night.
     const [low, high] = up
       ? (sun.altitude < 12 ? (dark ? ["#5a4a44", "#ffc58a"] : ["#d8c8b8", "#f2a65a"]) : (dark ? ["#4a5263", "#c9d6ee"] : ["#d6d3cd", "#8fa6c8"]))
       : (dark ? ["#262c44", "#f2c46d"] : ["#a7adbd", "#5b6a8f"]);
-    m.setPaintProperty("inside-buildings", "fill-extrusion-color",
-      ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 6], 0, low, 40, high]);
+    m.setPaintProperty(id, "fill-extrusion-color",
+      ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], ["get", "h"], 6], 0, low, 40, high]);
   }
 }
 
@@ -60,6 +63,8 @@ export default function CityInsideMap(p: Props) {
   const props = useRef(p);
   props.current = p;
   const draw = useRef<() => void>(() => {});
+  const skySet = useRef<GeoJSON.FeatureCollection | null>(null);
+  const view = useRef<{ lon: number; lat: number; zoom: number; bearing: number; pitch: number } | null>(null);  // kept when dark/light redraws the map
   const [kindsFailed, setKindsFailed] = useState(false);
   const useKinds = !!p.kinds && !kindsFailed;
 
@@ -85,16 +90,20 @@ export default function CityInsideMap(p: Props) {
       m.setPaintProperty("inside-suburb-fill", "fill-color", fill as maplibregl.ExpressionSpecification);
       m.setPaintProperty("inside-suburb-fill", "fill-opacity", c.kind === "none" ? 0 : c.kind === "busy" ? 0.32 : 0.55);
       m.setPaintProperty("inside-suburb-line", "line-color", q.dark ? "#8892a6" : "#5b6270");
-      m.setPaintProperty("inside-blocks", "fill-extrusion-color", (c.kind === "none" ? (q.dark ? "#59606e" : "#c9c4bb") : fill) as maplibregl.ExpressionSpecification);
-      m.setPaintProperty("inside-blocks", "fill-extrusion-height",
-        ["*", q.hx, 10, ["sqrt", ["max", 0, ["coalesce", ["to-number", ["get", "density"]], 0]]]] as unknown as maplibregl.ExpressionSpecification);
+      m.setLayoutProperty("inside-suburb-line", "visibility", q.outlines ? "visible" : "none");
     }
     const tall = (h: unknown) => ["*", q.hx, h] as unknown as maplibregl.ExpressionSpecification;
     if (m.getLayer("inside-buildings")) {
       m.setPaintProperty("inside-buildings", "fill-extrusion-height", tall(["coalesce", ["get", "render_height"], 6]));
       m.setPaintProperty("inside-buildings", "fill-extrusion-base", tall(["coalesce", ["get", "render_min_height"], 0]));
-      m.setLayerZoomRange("inside-buildings", BUILDINGS_FROM, useKinds ? KINDS_FROM : 24);
     }
+    if (m.getLayer("inside-buildings-tall")) {
+      m.setPaintProperty("inside-buildings-tall", "fill-extrusion-height", tall(["get", "h"]));
+      m.setPaintProperty("inside-buildings-tall", "fill-extrusion-base", tall(["get", "b"]));
+      const sky = m.getSource("inside-skyline") as GeoJSONSource | undefined;
+      if (sky && q.skyline && skySet.current !== q.skyline) { sky.setData(q.skyline); skySet.current = q.skyline; }
+    }
+    if (m.getLayer("inside-buildings")) m.setLayerZoomRange("inside-buildings", DETAIL_FROM, useKinds ? KINDS_FROM : 24);
     if (m.getLayer("inside-kinds")) {
       m.setPaintProperty("inside-kinds", "fill-extrusion-height",
         tall(["coalesce", ["get", "height"], ["*", 3.2, ["coalesce", ["get", "num_floors"], 2]]]));
@@ -110,7 +119,7 @@ export default function CityInsideMap(p: Props) {
     if (!el.current) return;
     const q = props.current;
     addPmtilesProtocol();
-    const start = q.from ?? { lon: q.lon, lat: q.lat, zoom: 14.2, bearing: -18, pitch: 58 };
+    const start = view.current ?? q.from ?? { lon: q.lon, lat: q.lat, zoom: 12.6, bearing: -18, pitch: 58 };
     const m = startMap({
       container: el.current, style: STYLE(q.dark), center: [start.lon, start.lat], zoom: start.zoom, pitch: start.pitch, bearing: start.bearing, maxPitch: 75,
       attributionControl: { compact: true, customAttribution: "Suburbs: Stats NZ / ONS (CC BY 4.0)" },
@@ -129,16 +138,16 @@ export default function CityInsideMap(p: Props) {
         m.addLayer({ id: "inside-suburb-fill", type: "fill", source: "inside-suburbs", paint: { "fill-color": "rgba(0,0,0,0)", "fill-opacity": 0.4 } }, firstLabel);
         m.addLayer({ id: "inside-suburb-line", type: "line", source: "inside-suburbs",
           paint: { "line-color": "#8892a6", "line-width": ["case", ["get", "picked"], 3, 0.6], "line-opacity": ["case", ["get", "picked"], 1, 0.55] } }, firstLabel);
-        // Zoomed out, each suburb stands up as a block, taller where more people live on each km² (by its square root, so the centre doesn't dwarf the rest); the blocks
-        // fade out as the buildings come in.
-        m.addLayer({ id: "inside-blocks", type: "fill-extrusion", source: "inside-suburbs", maxzoom: BLOCKS_TO,
-          paint: { "fill-extrusion-color": "#59606e", "fill-extrusion-height": 0, "fill-extrusion-opacity": fade(11.5, BLOCKS_TO, 0.85, 0) } });
-        m.addLayer({ id: "inside-buildings", type: "fill-extrusion", source: src, "source-layer": "building", minzoom: BUILDINGS_FROM,
+        m.addSource("inside-skyline", { type: "geojson", data: q.skyline ?? { type: "FeatureCollection", features: [] } });
+        m.addLayer({ id: "inside-buildings-tall", type: "fill-extrusion", source: "inside-skyline", minzoom: SKYLINE_FROM, maxzoom: DETAIL_FROM,
+          paint: { "fill-extrusion-color": "#59606e", "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
+            "fill-extrusion-opacity": 0.92, "fill-extrusion-vertical-gradient": true } });
+        m.addLayer({ id: "inside-buildings", type: "fill-extrusion", source: src, "source-layer": "building", minzoom: DETAIL_FROM,
           paint: {
             "fill-extrusion-color": "#59606e",
             "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
             "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-            "fill-extrusion-opacity": fade(BUILDINGS_FROM, BUILDINGS_FROM + 0.2, 0, 0.92),
+            "fill-extrusion-opacity": 0.92,
             "fill-extrusion-vertical-gradient": true,
           } });
         if (q.kinds) {
@@ -161,16 +170,16 @@ export default function CityInsideMap(p: Props) {
           paint: { "circle-radius": ["case", ["get", "picked"], 22, 14], "circle-color": ["get", "colour"], "circle-blur": 1, "circle-opacity": 0.75 } });
         m.addLayer({ id: "inside-place-dot", type: "circle", source: "inside-places",
           paint: { "circle-radius": ["case", ["get", "picked"], 7, 5], "circle-color": ["get", "colour"],
-            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", ["get", "camera"], "#e9ecef", "rgba(0,0,0,0)"],
-            "circle-stroke-width": ["case", ["get", "picked"], 2.5, ["get", "camera"], 1.5, 0] } });
+            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", ["get", "camera"], props.current.dark ? "#e9ecef" : "#212529", props.current.dark ? "rgba(0,0,0,0)" : "#ffffff"],
+            "circle-stroke-width": ["case", ["get", "picked"], 2.5, ["get", "camera"], 1.5, props.current.dark ? 0 : 1.5] } });
         m.addLayer({ id: "inside-place-label", type: "symbol", source: "inside-places", filter: ["get", "picked"],
           layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
-          paint: { "text-color": "#ffffff", "text-halo-color": "#000000", "text-halo-width": 1.4 } });
+          paint: { "text-color": props.current.dark ? "#ffffff" : "#212529", "text-halo-color": props.current.dark ? "#000000" : "#ffffff", "text-halo-width": 1.4 } });
       }
       ready.current = true;
       draw.current();
       // Came from the main map: tilt down into the city from where you were looking.
-      if (q.from) m.easeTo({ zoom: Math.max(q.from.zoom + 1.5, 14.2), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
+      if (q.from && !view.current) m.easeTo({ zoom: Math.min(Math.max(q.from.zoom + 1.5, 11.5), 15.5), pitch: 58, bearing: q.from.bearing || -18, duration: 2600 });
     };
     m.on("load", setup);
     m.on("click", (e) => {
@@ -183,15 +192,18 @@ export default function CityInsideMap(p: Props) {
       m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
     }
-    return () => { ready.current = false; m.remove(); map.current = null; };
+    return () => {
+      if (ready.current) { const at = m.getCenter(); view.current = { lon: at.lng, lat: at.lat, zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }; }
+      ready.current = false; skySet.current = null; m.remove(); map.current = null;
+    };
   }, [p.dark, p.kinds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { draw.current(); });
 
   const whole = () => map.current?.fitBounds(boxAround(p.lat, p.lon, p.km), { pitch: 50, bearing: -18, duration: 900 });
-  const centre = () => map.current?.easeTo({ center: [p.lon, p.lat], zoom: 14.2, pitch: 58, bearing: -18, duration: 900 });
+  const centre = () => map.current?.easeTo({ center: [p.lon, p.lat], zoom: 12.6, pitch: 58, bearing: -18, duration: 900 });
   return (
-    <div style={{ position: "relative" }}>
+    <div style={{ position: "absolute", inset: 0 }}>
       <div ref={el} className="inside-map" aria-label="The city in 3D, with its suburbs and counting places" />
       <span className="seg sub inside-view-btns">
         <button onClick={centre}>Centre in 3D</button>

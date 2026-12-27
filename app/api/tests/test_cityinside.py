@@ -270,3 +270,43 @@ def test_near_city_route(home, monkeypatch):
     assert got["city"]["name"] == "Auckland" and got["city"]["km"] == 3.2 and got["city"]["suburbs"]
     monkeypatch.setattr(cityinside, "rows", lambda sql, params: [])
     assert c.get("/api/v1/cities/inside/near", params={"lat": 0, "lon": 0}).json() == {"city": None}
+
+
+# ----------------------------------------------------------------------------- the skyline (far-out buildings)
+def _tile_bytes():
+    import mapbox_vector_tile
+
+    sq = lambda x, y, s: f"POLYGON (({x} {y}, {x + s} {y}, {x + s} {y + s}, {x} {y + s}, {x} {y}))"
+    return mapbox_vector_tile.encode([{"name": "building", "features": [
+        {"geometry": sq(100, 100, 50), "properties": {"render_height": 120, "render_min_height": 0}},
+        {"geometry": sq(300, 300, 20), "properties": {"render_height": 5}},
+        {"geometry": sq(500, 500, 20), "properties": {}}]}], default_options={"y_coord_down": True})
+
+
+def test_skyline_keeps_tall_buildings_in_place():
+    from worldmodel_api import skyline
+
+    x, y = skyline.tile_of(-36.85, 174.76)
+    got = skyline.buildings_in(_tile_bytes(), skyline.ZOOM, x, y)
+    assert len(got) == 1 and got[0]["properties"] == {"h": 120, "b": 0}
+    lon, lat = got[0]["geometry"]["coordinates"][0][0]
+    assert abs(lon - 174.76) < 0.03 and abs(lat + 36.85) < 0.03
+    assert len(skyline.tiles_round(-36.85, 174.76, 2)) >= 4
+
+
+def test_skyline_read_in_background_then_kept(home):
+    import time as _t
+
+    from worldmodel_api import skyline
+
+    body = _tile_bytes()
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"tiles": ["https://t.test/{z}/{x}/{y}.pbf"]})
+                                                        if r.url.host == "tiles.openfreemap.org" else httpx.Response(200, content=body)))
+    first = skyline.for_city(dict(CITY, population=20_000), client=client)
+    assert first["state"] == "working"
+    for _ in range(50):
+        if skyline.path_for(CITY["city_id"]).exists():
+            break
+        _t.sleep(0.1)
+    kept = skyline.for_city(dict(CITY, population=20_000), client=client)
+    assert kept["features"] and kept["min_height"] == skyline.MIN_HEIGHT

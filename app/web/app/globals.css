@@ -3683,9 +3683,9 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .inside-muted { color: var(--inside-muted); }
 .inside-stage { position: relative; }
-.inside-map { height: min(68vh, 640px); min-height: 380px; width: 100%; border-radius: 8px; overflow: hidden; }
-.inside-note { position: absolute; left: 12px; top: 12px; margin: 0; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; max-width: 60%; }
-.inside-legend { position: absolute; left: 12px; bottom: 28px; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; width: 190px; }
+
+
+
 .inside-legend div { display: flex; margin: 4px 0 2px; }
 .inside-legend i { flex: 1; height: 10px; }
 .inside-panel { background: var(--inside-panel); border: 1px solid var(--inside-line); border-radius: 8px; padding: 10px 12px; }
@@ -3710,19 +3710,63 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-sq-row { display: grid; grid-template-columns: 52px repeat(16, minmax(14px, 1fr)); gap: 2px; margin-bottom: 2px; }
 .inside-sq { height: 16px; border-radius: 2px; }
 .inside-sq.odd { outline: 2px solid #fff; outline-offset: -2px; }
+.inside-page:not(.dark) .inside-sq.odd { outline-color: #212529; }
 .inside-sq-h, .inside-sq-day { font-size: 0.7rem; color: var(--inside-muted); }
 .inside-table { max-height: 420px; overflow-y: auto; }
 .inside-table tr.on td { background: rgba(255,146,43,0.18); }
 .inside-weekbars { display: flex; gap: 6px; align-items: end; height: 70px; }
 .inside-weekbars span { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--inside-muted); justify-content: end; }
 .inside-weekbars i { display: block; width: 18px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
-.inside-view-btns { position: absolute; right: 52px; top: 10px; }
+
 
 /* Satellite > Who watched here: map beside the pictures, one above the other on narrow screens */
 @media (max-width: 900px) { .watched-split { grid-template-columns: minmax(0, 1fr) !important; } }
 .city-dive { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; padding: 6px 14px; border-radius: 18px;
   background: #12151c; color: #fff !important; font-weight: 600; font-size: 0.9rem; box-shadow: 0 2px 10px rgba(0,0,0,0.35); text-decoration: none; }
 .city-dive:hover { background: #ff922b; color: #12151c !important; }
-.inside-bkey { position: absolute; right: 12px; bottom: 28px; max-width: 280px; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px;
-  border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; }
+
 .inside-bkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+/* The city view fills the window; everything else floats over the map. */
+.inside-full { padding: 0; }
+.inside-full .inside-stage { position: relative; height: calc(100vh - 130px); min-height: 560px; border-radius: 8px; overflow: hidden; }
+.inside-map { height: 100%; width: 100%; }
+.inside-float { background: rgba(18,21,28,0.88); color: #e9ecef; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.35); backdrop-filter: blur(4px); }
+.inside-page:not(.dark) .inside-float { background: rgba(255,255,255,0.93); color: var(--ink); border-color: var(--border); }
+.inside-float .inside-panel { background: transparent; border: 0; }
+.inside-left { position: absolute; left: 10px; top: 10px; bottom: 80px; width: min(420px, 44vw); z-index: 2; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.inside-left > * { pointer-events: auto; }
+.day-open .inside-left { bottom: 230px; }
+.inside-top { padding: 8px 10px; display: grid; gap: 6px; flex: none; }
+.inside-drawer-btns { justify-self: start; }
+.inside-drawer { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 4px 4px; }
+.inside-drawer > .inside-close { position: sticky; top: 4px; right: auto; display: block; margin: 4px 6px -4px auto; }
+.inside-drawer .inside-table td { white-space: nowrap; }
+.inside-drawer .inside-table td:first-child { white-space: normal; }
+/* The keys step aside while a panel is open on the left. */
+.drawer-open .inside-keys { margin-left: calc(min(420px, 44vw) + 8px); }
+@media (max-width: 1250px) { .drawer-open .inside-keys { display: none; } }
+.inside-close { position: absolute; right: 8px; top: 6px; z-index: 1; }
+.inside-drawer .inside-table { max-height: none; }
+.inside-right { position: absolute; right: 54px; top: 50px; bottom: 80px; width: min(460px, 42vw); z-index: 2; overflow-y: auto; display: grid; gap: 8px; align-content: start; }
+/* Two places side by side where there is room, so their hours line up. */
+@media (min-width: 1300px) { .inside-page:not(.drawer-open) .inside-right.pair { width: min(820px, 58vw); grid-template-columns: 1fr 1fr; align-items: start; } .inside-right.pair .inside-suburb { grid-column: 1 / -1; } }
+.day-open .inside-right { bottom: 230px; }
+.inside-right .inside-pic img { max-height: 170px; }
+.inside-view-btns { position: absolute; right: 52px; top: 10px; z-index: 1; }
+.inside-lower { position: absolute; left: 10px; right: 10px; bottom: 26px; z-index: 2; display: grid; gap: 6px; pointer-events: none; }
+.inside-lower > * { pointer-events: auto; }
+.inside-keys { display: flex; align-items: end; gap: 8px; pointer-events: none; }
+.inside-keys > * { pointer-events: auto; }
+.inside-legend { padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; width: 190px; }
+.inside-bkey { max-width: 310px; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; }
+.inside-day { position: relative; }
+.inside-day > .inside-close { top: -26px; right: 0; padding: 2px 10px; border-radius: 6px 6px 0 0; background: rgba(18,21,28,0.88); }
+.inside-page:not(.dark) .inside-day > .inside-close, .inside-page:not(.dark) .inside-bkey, .inside-page:not(.dark) .inside-legend { background: rgba(255,255,255,0.93); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+.inside-page:not(.dark) .inside-day > .inside-close { color: var(--link, #1864ab); }
+.inside-day .inside-daybar { background: transparent; border: 0; padding: 8px 12px 4px; }
+.inside-day-open { justify-self: start; }
+.inside-note { position: absolute; left: 50%; transform: translateX(-50%); top: 10px; z-index: 2; margin: 0; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.88); color: #e9ecef; max-width: 50%; }
+.inside-page:not(.dark) .inside-note { background: rgba(255,255,255,0.95); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+@media (max-width: 900px) { .inside-right { width: calc(100% - 64px); top: auto; height: 45%; } .inside-left { width: calc(100% - 20px); } }

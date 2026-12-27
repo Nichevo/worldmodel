@@ -7,7 +7,7 @@ import httpx
 from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 
-from worldmodel_api import camtrial, cityactivity, suburbs
+from worldmodel_api import camtrial, cityactivity, skyline, suburbs
 from worldmodel_api.cameras import CAMERAS
 from worldmodel_api.routes.cities import DIST_KM, _city
 from worldmodel_contract import local
@@ -63,6 +63,19 @@ def city_suburbs(city_id: str, fresh: bool = False):
         raise HTTPException(404, str(exc))
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(502, f"Could not read the suburbs ({exc.__class__.__name__}: {str(exc)[:160]}). Try again later.")
+
+
+@api.get("/cities/{city_id}/skyline")
+def city_skyline(city_id: str):
+    """The city's buildings 8 m or taller within 10 km of its centre (from the map detail's close-in tiles), for
+    the 3D view from far out. Read once (a minute or so, in the background: the answer says working until then),
+    kept 90 days."""
+    if not local.load_settings().get("city_skyline", True):
+        return {"state": "off", "features": []}
+    try:
+        return skyline.for_city(_with_people(_city(city_id)))
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"Could not read the map tiles ({exc.__class__.__name__}).")
 
 
 @api.get("/cities/inside/buildings")
