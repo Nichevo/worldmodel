@@ -3671,3 +3671,49 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .port-browse-list { width: 100%; }
 .port-browse-list tr.on td { font-weight: 600; }
 .port-browse-list td .link { padding: 0; text-align: left; }
+
+/* Inside a city (app/city/[id]/inside): a dark, Bangkok-style city view. */
+.inside-page { display: grid; gap: 12px; }
+.inside-page.dark { --inside-bg: #12151c; --inside-panel: #1b2029; --inside-ink: #e9ecef; --inside-muted: #9aa3b2; --inside-line: #2c3340; }
+.inside-page:not(.dark) { --inside-bg: var(--page); --inside-panel: var(--surface); --inside-ink: var(--ink); --inside-muted: var(--ink-2); --inside-line: var(--border); }
+.inside-page { background: var(--inside-bg); color: var(--inside-ink); padding: 12px; border-radius: 8px; }
+.inside-page a, .inside-page .link { color: #74c0fc; }
+.inside-page:not(.dark) a, .inside-page:not(.dark) .link { color: var(--link, #1864ab); }
+.inside-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px; }
+.inside-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inside-muted { color: var(--inside-muted); }
+.inside-stage { position: relative; }
+.inside-map { height: min(68vh, 640px); min-height: 380px; width: 100%; border-radius: 8px; overflow: hidden; }
+.inside-note { position: absolute; left: 12px; top: 12px; margin: 0; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; max-width: 60%; }
+.inside-legend { position: absolute; left: 12px; bottom: 28px; padding: 6px 10px; border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; width: 190px; }
+.inside-legend div { display: flex; margin: 4px 0 2px; }
+.inside-legend i { flex: 1; height: 10px; }
+.inside-panel { background: var(--inside-panel); border: 1px solid var(--inside-line); border-radius: 8px; padding: 10px 12px; }
+.inside-panel .summary-table td, .inside-panel .summary-table th { border-color: var(--inside-line); color: inherit; }
+.inside-panel .caption { color: var(--inside-muted); }
+.inside-page select, .inside-page input[type="search"] { background: var(--inside-panel); color: var(--inside-ink); border: 1px solid var(--inside-line); border-radius: 4px; padding: 2px 6px; }
+.inside-page.dark .seg button { background: var(--inside-panel); color: var(--inside-muted); }
+.inside-page.dark .seg button.on { background: #2f3847; color: #fff; }
+.inside-page.dark .chip-btn { background: var(--inside-panel); color: var(--inside-ink); border-color: var(--inside-line); }
+.inside-page.dark .chip-btn.on { background: #ff922b; color: #12151c; border-color: #ff922b; }
+.inside-clock { font-variant-numeric: tabular-nums; font-size: 1.15rem; min-width: 52px; }
+.inside-key { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; color: var(--inside-muted); }
+.inside-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.inside-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 900px) { .inside-grid { grid-template-columns: 1fr; } }
+.inside-col { display: grid; gap: 12px; }
+.inside-h { margin: 0; font-size: 1.05rem; }
+.inside-slot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #ff922b; color: #12151c; font-size: 0.8rem; margin-right: 4px; }
+.inside-pic { margin: 0 0 6px; }
+.inside-pic img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 6px; background: #000; }
+.inside-squares { overflow-x: auto; margin: 4px 0; }
+.inside-sq-row { display: grid; grid-template-columns: 52px repeat(16, minmax(14px, 1fr)); gap: 2px; margin-bottom: 2px; }
+.inside-sq { height: 16px; border-radius: 2px; }
+.inside-sq.odd { outline: 2px solid #fff; outline-offset: -2px; }
+.inside-sq-h, .inside-sq-day { font-size: 0.7rem; color: var(--inside-muted); }
+.inside-table { max-height: 420px; overflow-y: auto; }
+.inside-table tr.on td { background: rgba(255,146,43,0.18); }
+.inside-weekbars { display: flex; gap: 6px; align-items: end; height: 70px; }
+.inside-weekbars span { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--inside-muted); justify-content: end; }
+.inside-weekbars i { display: block; width: 18px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
+.inside-view-btns { position: absolute; right: 52px; top: 10px; }

@@ -756,6 +756,15 @@ export default function SettingsPage() {
           note="OpenSky asks for a learned airport's whole-day arrivals or departures (from the same flights allowance as Routes flown, which always goes first; they wait while fewer than 800 are left). A week of one airport is 7 to 14 asks, so 100 a day covers China's 200 or so airports in about two months, then starts again. 0: only the flights already in the daily list."
           save={(v) => save({ inferred_asks_day: v })} />
       </Sec>
+      <Sec id="cityinside" title="Inside a city">
+        <Toggle k="city_suburbs_fetch" label="Suburbs in the city view" hint="When you open a city's Inside the city page the first time, read its suburbs and their 2023 census figures (New Zealand: Stats NZ's SA2 areas, a few seconds and under 1 MB a city; England and Wales: the ONS's MSOAs). Kept 90 days in var\cities\suburbs. Off: suburbs already read still show; no new city gets them."
+          on={s.city_suburbs_fetch} set={(v) => save({ city_suburbs_fetch: v })} />
+        <Toggle k="cam_trial" label="Camera counting trial" hint="Lets you start, from a New Zealand city's Inside the city page, a short trial that reads a few NZTA traffic camera pictures every few minutes and counts the vehicles in them on this PC's processor (a 9 MB model, downloaded once to var\models). It only runs after you press Start, ends by itself, and shows what it used (pictures, downloads, counting time, disk). Off: the trial can't be started and a running one does not carry on after a restart."
+          on={s.cam_trial} set={(v) => save({ cam_trial: v })} />
+        <NumberField k="cam_trial_cameras" label="… cameras, picked at random in the city" unit="cameras" value={s.cam_trial_cameras} min={1} max={20} step={1} save={(v) => save({ cam_trial_cameras: v })} />
+        <NumberField k="cam_trial_hours" label="… runs for" unit="hours" value={s.cam_trial_hours} min={1} max={168} step={1} save={(v) => save({ cam_trial_hours: v })} />
+        <NumberField k="cam_trial_every_min" label="… a picture of each camera every" unit="minutes" value={s.cam_trial_every_min} min={5} max={120} step={1} save={(v) => save({ cam_trial_every_min: v })} />
+      </Sec>
       <Sec id="congestion" title="Congestion: airports, roads and trains">
         <Toggle k="airport_hours_fetch" label="Airport busy hours" hint="Once a day, count each airport's arrivals and departures of the days just gone (from the Routes flown list when that is on, else two OpenSky requests per airport) and count them by the airport's local hour (Transport › Congestion, and the map's Airport busy hours layer). Every New Zealand airport with scheduled flights and the large airports of Australia and the UK: about 50 airports, two requests each a day, two seconds apart, using your OpenSky API client when set in Settings › Keys. Kept in var\congestion\airports. Off: nothing new is counted."
           on={s.airport_hours_fetch} set={(v) => save({ airport_hours_fetch: v })} />

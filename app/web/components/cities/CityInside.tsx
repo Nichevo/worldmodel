@@ -1,0 +1,332 @@
+"use client";
+
+// The panels of a city's Inside the city page: the day bar (play the day, the whole city's curve), a counting
+// place's card (picture, now against its own average, the last week's squares, the quiet-time finder), the
+// suburb card and table, and the camera counting trial with what it has used.
+
+import type * as echarts from "echarts";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import AskButton from "@/components/AskButton";
+import EChart from "@/components/EChart";
+import {
+  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, insideApi, LAST_HOUR, pctText, placeAt, trialPicture,
+  type Inside, type Place, type PlaceDetail, type Suburbs, type Trial,
+} from "@/lib/cityinside";
+import { formatValue } from "@/lib/format";
+
+export type View = "hour" | "ampm" | "peak";
+
+// ----------------------------------------------------------------------------- the day bar
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName }: {
+  hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
+  curve: Inside["activity"]["curve"]; places: number; cityName: string;
+}) {
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    const t = setInterval(() => setHour(hour >= LAST_HOUR ? FIRST_HOUR : hour + 1), 800);
+    return () => clearInterval(t);
+  }, [playing, hour, setHour]);
+  const line = weekend ? curve.weekend : curve.weekday;
+  const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
+  const option = useCallback((): echarts.EChartsOption => ({
+    grid: { left: 36, right: 10, top: 10, bottom: 22 },
+    xAxis: { type: "category", data: hours.map((h) => String(h).padStart(2, "0")), axisLabel: { color: "#adb5bd", fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { color: "#adb5bd", fontSize: 10, formatter: (v: number) => `${v > 0 ? "+" : ""}${v}%` },
+      splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
+    tooltip: { trigger: "axis", valueFormatter: (v) => pctText(typeof v === "number" ? v : null) },
+    series: [{ type: "line", data: line, smooth: true, symbol: "none", lineStyle: { color: "#ff922b", width: 2.5 },
+      areaStyle: { color: "rgba(255,146,43,0.18)" },
+      markLine: { symbol: "none", silent: true, lineStyle: { color: "#ffffff", type: "solid", width: 1.5 },
+        label: { show: false }, data: [{ xAxis: String(hour).padStart(2, "0") }] } }],
+  }), [line, hour]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = line[hour - FIRST_HOUR];
+  return (
+    <section className="inside-panel inside-daybar">
+      <div className="inside-row">
+        <button className="chip-btn on" onClick={() => setPlaying(!playing)} aria-pressed={playing}>{playing ? "Pause" : "Play the day"}</button>
+        <b className="inside-clock">{hourText(hour)}</b>
+        <input type="range" min={FIRST_HOUR} max={LAST_HOUR} value={hour} onChange={(e) => { setPlaying(false); setHour(Number(e.target.value)); }}
+          aria-label="Hour of the day" style={{ flex: 1 }} />
+        <span className="seg sub">
+          <button className={!weekend ? "on" : ""} onClick={() => setWeekend(false)}>Weekdays</button>
+          <button className={weekend ? "on" : ""} onClick={() => setWeekend(true)}>Weekend</button>
+        </span>
+        <span className="seg sub">
+          <button className={view === "hour" ? "on" : ""} onClick={() => setView("hour")}>By hour</button>
+          <button className={view === "ampm" ? "on" : ""} onClick={() => setView("ampm")}>AM or PM</button>
+          <button className={view === "peak" ? "on" : ""} onClick={() => setView("peak")}>Peak hour</button>
+        </span>
+      </div>
+      {places ? (
+        <>
+          <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
+            {cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: <b style={{ color: busyColour(now) }}>{pctText(now)}</b> against
+            its counting places&apos; usual daytime level ({places} place{places === 1 ? "" : "s"} counting by the hour, each against its own average).
+          </p>
+          <EChart option={option} height={110} label="The whole city's day against its usual level" />
+        </>
+      ) : (
+        <p className="small inside-muted" style={{ margin: "6px 0 0" }}>
+          No counting place here counts by the hour yet, so the day curve and the hour colours are empty. New Zealand&apos;s state highway
+          counts are daily totals only: the camera counting trial below gives a first day of hourly figures.
+        </p>
+      )}
+      <div className="inside-key small">{BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div>
+    </section>
+  );
+}
+
+// ----------------------------------------------------------------------------- one counting place
+function Squares({ d }: { d: PlaceDetail }) {
+  if (!d.rows?.length) return <p className="small inside-muted">No hour-by-hour days yet.</p>;
+  const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
+  return (
+    <div className="inside-squares" role="table" aria-label="The last week hour by hour">
+      <div className="inside-sq-row" role="row">
+        <span />
+        {hours.map((h) => <span key={h} className="inside-sq-h">{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>)}
+      </div>
+      {d.rows.map((r) => (
+        <div key={r.day} className="inside-sq-row" role="row">
+          <span className="inside-sq-day">{r.label}</span>
+          {r.cells.map((c, i) => (
+            <span key={i} className={`inside-sq${c.odd ? " odd" : ""}`} style={{ background: busyColour(c.pct) }}
+              title={`${r.label} ${hourText(hours[i])}: ${c.v === null ? "no figure" : `${c.v} ${d.unit}`}, ${pctText(c.pct)} against its average${c.odd ? " (unusual for this hour)" : ""}`} />
+          ))}
+        </div>
+      ))}
+      <p className="caption">Each square is that hour against this place&apos;s own weekday daytime average ({d.average ?? "?"} {d.unit}). A white ring marks an hour well off the same hour on other days.</p>
+    </div>
+  );
+}
+
+function Quiet({ id, weekend }: { id: string; weekend: boolean }) {
+  const [need, setNeed] = useState(2);
+  const [start, setStart] = useState(7);
+  const [end, setEnd] = useState(18);
+  const [rows, setRows] = useState<PlaceDetail["quiet"] | null>(null);
+  useEffect(() => {
+    let live = true;
+    insideApi.place(id, { need, start, end, weekend }).then((d) => live && setRows(d.quiet)).catch(() => live && setRows([]));
+    return () => { live = false; };
+  }, [id, need, start, end, weekend]);
+  const pick = (v: number, set: (n: number) => void, lo: number, hi: number, label: string) => (
+    <select value={v} onChange={(e) => set(Number(e.target.value))} aria-label={label}>
+      {Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((h) => <option key={h} value={h}>{label === "Hours needed" ? `${h} h` : hourText(h)}</option>)}
+    </select>
+  );
+  return (
+    <div className="inside-quiet">
+      <p className="small" style={{ margin: "6px 0 4px" }}>
+        <b>Quietest time</b> for {pick(need, setNeed, 1, 6, "Hours needed")} between {pick(start, setStart, 0, 22, "From")} and {pick(end, setEnd, 1, 24, "Until")}
+        {weekend ? " at the weekend" : " on weekdays"}
+      </p>
+      {rows === null ? <p className="small inside-muted">Working out…</p> : rows.length === 0 ? <p className="small inside-muted">Not enough days yet.</p> : (
+        <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
+          {rows.map((r) => (
+            <li key={r.from}><b>{hourText(r.from)}–{hourText(r.to)}</b> · {pctText(r.pct)} against its average · quieter than the rest of that day on {r.held} of {r.of} days</li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; slot: "A" | "B"; hour: number; weekend: boolean; onClear: () => void }) {
+  const [d, setD] = useState<PlaceDetail | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setD(null); setErr(null);
+    insideApi.place(id).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
+    return () => { live = false; };
+  }, [id]);
+  if (err) return <section className="inside-panel"><p className="small">{err}</p></section>;
+  if (!d) return <section className="inside-panel"><p className="small inside-muted">Loading…</p></section>;
+  const pct = d.hourly ? placeAt(d, hour, weekend) : null;
+  const camera = d.kind === "camera";
+  return (
+    <section className="inside-panel inside-place">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}><span className="inside-slot">{slot}</span> {d.name ?? d.id}</h3>
+        <span>
+          <AskButton title={`${d.name ?? d.id}: busy hours`} parts={() => [{ key: "place", kind: "data", label: `${d.name}: hours against its own average`, text: [
+            `Place,${d.name}`, `Source,${d.source}`, `Unit,${d.unit}`, `Own weekday daytime average,${d.average}`,
+            `Hour,Weekday %,Weekend %`, ...(d.weekday ?? []).map((v, i) => `${FIRST_HOUR + i},${v ?? ""},${d.weekend?.[i] ?? ""}`),
+            ...(d.rows ?? []).map((r) => `${r.day},${r.cells.map((c) => c.pct ?? "").join(" ")}`)].join("\n") }]} />
+          {" · "}<button className="link small" onClick={onClear}>Remove</button>
+        </span>
+      </div>
+      <p className="small inside-muted" style={{ margin: "2px 0 6px" }}>{d.source}{d.about ? ` · ${d.about}` : ""}{d.days ? ` · ${d.days} days kept` : ""}</p>
+      {camera && (
+        <figure className="inside-pic">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={trialPicture(d.id.slice(4), hour)} alt={`${d.name} camera, around ${hourText(hour)}`} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
+          <figcaption className="caption">The kept picture nearest {hourText(hour)}. Counts are vehicles in view in a still picture (parked ones too), not vehicles passing.</figcaption>
+        </figure>
+      )}
+      {d.hourly ? (
+        <>
+          <p style={{ margin: "4px 0" }}>
+            At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
+            {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
+          </p>
+          <Squares d={d} />
+          <Quiet id={d.id} weekend={weekend} />
+        </>
+      ) : (
+        <div>
+          <p className="small">Counts by the day only, so no hour squares. Average by day of the week:</p>
+          <div className="inside-weekbars">
+            {(d.by_weekday ?? []).map((v, i) => {
+              const top = Math.max(1, ...(d.by_weekday ?? []).map((x) => x ?? 0));
+              return <span key={i} title={`${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}: ${v ?? "no figure"}`}>
+                <i style={{ height: `${Math.round(((v ?? 0) / top) * 48)}px` }} />{["M", "T", "W", "T", "F", "S", "S"][i]}</span>;
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ----------------------------------------------------------------------------- suburbs
+const fmt = (v: unknown, m?: { unit: string; decimals: number }) =>
+  typeof v === "number" ? `${formatValue(v, "", m?.decimals ?? 0)}${m?.unit === "%" ? "%" : m?.unit === "NZ$" ? " NZ$" : ""}` : "–";
+
+export function SuburbCard({ s, id, place, onClose }: { s: Suburbs; id: string; place?: Place | null; onClose: () => void }) {
+  const f = s.features.find((x) => x.properties.id === id);
+  if (!f) return null;
+  const p = f.properties;
+  return (
+    <section className="inside-panel">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>{p.name}</h3>
+        <span>
+          <AskButton title={`${p.name}: suburb figures`} parts={() => [{ key: "suburb", kind: "data", label: `${p.name} against the city`, text: [
+            "Figure,Suburb,City,Unit", ...Object.entries(s.measures).map(([k, m]) => `${m.name},${p[k] ?? ""},${s.city[k] ?? ""},${m.unit}`)].join("\n") }]} />
+          {" · "}<button className="link small" onClick={onClose}>Close</button>
+        </span>
+      </div>
+      <table className="summary-table small">
+        <thead><tr><th>Figure</th><th className="num">Here</th><th className="num">City</th></tr></thead>
+        <tbody>
+          {Object.entries(s.measures).filter(([k]) => k !== "people_2018").map(([k, m]) => (
+            <tr key={k} title={m.about}><td>{m.name}</td><td className="num"><b>{fmt(p[k], m)}</b></td><td className="num inside-muted">{fmt(s.city[k], m)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="caption">{s.level} from {s.source}. {place ? `Busy colour from ${place.name}, the nearest counting place.` : "No counting place close enough to colour it by busy hours."}</p>
+    </section>
+  );
+}
+
+export function SuburbTable({ s, measure, setMeasure, picked, onPick }: {
+  s: Suburbs; measure: string; setMeasure: (m: string) => void; picked: string | null; onPick: (id: string) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [desc, setDesc] = useState(true);
+  const m = s.measures[measure];
+  const rows = useMemo(() => {
+    const want = q.trim().toLowerCase();
+    const r = s.features.map((f) => f.properties).filter((p) => !want || p.name.toLowerCase().includes(want));
+    return r.sort((a, b) => {
+      const x = typeof a[measure] === "number" ? (a[measure] as number) : -Infinity, y = typeof b[measure] === "number" ? (b[measure] as number) : -Infinity;
+      return desc ? y - x : x - y;
+    });
+  }, [s, q, measure, desc]);
+  return (
+    <section className="inside-panel">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>{s.features.length} suburbs</h3>
+        <AskButton title={`Suburbs by ${m?.name}`} parts={() => [{ key: "suburbs", kind: "data", label: `Suburbs by ${m?.name}`, text: [
+          `Suburb,${Object.values(s.measures).map((x) => `${x.name} (${x.unit})`).join(",")}`,
+          ...rows.map((p) => `${p.name},${Object.keys(s.measures).map((k) => p[k] ?? "").join(",")}`)].join("\n") }]} />
+      </div>
+      <div className="inside-row" style={{ margin: "6px 0" }}>
+        <input type="search" placeholder="Find a suburb" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a suburb" />
+        <select value={measure} onChange={(e) => setMeasure(e.target.value)} aria-label="Figure">
+          {Object.entries(s.measures).map(([k, x]) => <option key={k} value={k}>{x.name}</option>)}
+        </select>
+        <button className="link small" onClick={() => setDesc(!desc)}>{desc ? "Highest first" : "Lowest first"}</button>
+      </div>
+      <div className="inside-table">
+        <table className="summary-table small">
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id} className={p.id === picked ? "on" : ""} onClick={() => onPick(p.id)} style={{ cursor: "pointer" }}>
+                <td>{p.name}</td><td className="num"><b>{fmt(p[measure], m)}</b></td>
+                <td className="num inside-muted">{fmt(p.people, s.measures.people)} people</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {m && <p className="caption">{m.about}</p>}
+    </section>
+  );
+}
+
+// ----------------------------------------------------------------------------- the camera trial
+const when = (t?: number) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "–");
+
+export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
+  cityId: string; nz: boolean; trial: Trial; settings: Inside["trial_settings"]; onChange: (t: Trial) => void; onPick: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (trial.state !== "running") return;
+    const t = setInterval(() => insideApi.trial().then(onChange).catch(() => {}), 60_000);
+    return () => clearInterval(t);
+  }, [trial.state, onChange]);
+  const u = trial.used ?? {};
+  const here = trial.city_id === cityId;
+  const per = u.pictures ? (u.count_seconds ?? 0) / u.pictures : null;
+  const n = settings.cam_trial_cameras ?? 4, hours = settings.cam_trial_hours ?? 24, every = settings.cam_trial_every_min ?? 15;
+  const planned = Math.round((n * hours * 60) / every);
+  const act = (f: () => Promise<Trial>) => { setBusy(true); setErr(null); f().then(onChange).catch((e) => setErr(String(e.message || e))).finally(() => setBusy(false)); };
+  return (
+    <section className="inside-panel">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>Camera counting trial</h3>
+        <span className="small inside-muted">{trial.state === "none" ? "not run yet" : `${trial.state}${trial.city && !here ? ` in ${trial.city}` : ""}`}</span>
+      </div>
+      <p className="small" style={{ margin: "6px 0" }}>
+        {n} NZTA cameras picked at random in the city, a picture of each every {every} minutes for {hours} hours (about {planned} pictures),
+        vehicles counted on this PC&apos;s processor with a small model (9 MB, downloaded once). One small picture per camera per hour is kept.
+        Change these in Settings › Inside a city.
+      </p>
+      {trial.state !== "none" && (
+        <>
+          <table className="summary-table small">
+            <tbody>
+              <tr><td>Started · ends</td><td className="num">{when(trial.started)} · {when(trial.ends)}</td></tr>
+              <tr><td>Pictures counted</td><td className="num"><b>{u.pictures ?? 0}</b>{u.failed ? ` (${u.failed} could not be read)` : ""}</td></tr>
+              <tr><td>Downloaded</td><td className="num">{bytesText(u.bytes_down)}{u.model_bytes ? ` (model ${bytesText(u.model_bytes)})` : ""}</td></tr>
+              <tr><td>Counting time on the processor</td><td className="num">{Math.round(u.count_seconds ?? 0)} s{per !== null ? ` · ${per.toFixed(2)} s a picture` : ""}</td></tr>
+              <tr><td>Disk used</td><td className="num">{bytesText(u.disk_bytes)}</td></tr>
+              <tr><td>Graphics card</td><td className="num">not used</td></tr>
+              {per !== null && <tr><td>At this rate, all ~300 NZ cameras every 15 min</td><td className="num">about {Math.round((29000 * per) / 60)} min of counting a day</td></tr>}
+            </tbody>
+          </table>
+          {trial.error && <p className="small error">{trial.error}</p>}
+          {trial.cameras && here && (
+            <p className="small" style={{ margin: "6px 0 0" }}>Cameras: {trial.cameras.map((c, i) => (
+              <span key={c.id}>{i ? ", " : ""}<button className="link small" onClick={() => onPick(`cam:${c.id}`)}>{c.name ?? c.id}</button></span>))}</p>
+          )}
+        </>
+      )}
+      <div className="inside-row" style={{ marginTop: 8 }}>
+        {trial.state === "running" ? (
+          <button className="chip-btn" disabled={busy} onClick={() => act(insideApi.stopTrial)}>Stop the trial</button>
+        ) : nz ? (
+          <button className="chip-btn on" disabled={busy} onClick={() => act(() => insideApi.startTrial(cityId))}>
+            {trial.state === "none" ? "Start the trial here" : "Start a new trial here"}</button>
+        ) : <span className="small inside-muted">The trial uses NZTA&apos;s cameras, so it runs in New Zealand cities.</span>}
+      </div>
+      {err && <p className="small error">{err}</p>}
+    </section>
+  );
+}
