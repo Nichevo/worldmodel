@@ -30,7 +30,11 @@ GROUPS = {  # id: (label, CelesTrak group, colour)
     "gnss": ("Navigation (GPS, Galileo, GLONASS, BeiDou)", "gnss", "#1c7ed6"),
     "weather": ("Weather", "weather", "#0ca678"),
     "resource": ("Earth imaging", "resource", "#f08c00"),
+    "planet": ("Earth imaging (Planet's small satellites)", "planet", "#f08c00"),
     "starlink": ("Starlink", "starlink", "#868e96"),
+    # every active satellite (about 15,000 with Starlink; Settings > Map > "...every active satellite", off by default);
+    # a satellite also in one of the groups above keeps that group's colour
+    "active": ("Other active satellites", "active", "#adb5bd"),
     # debris from the biggest breakups (Settings > Map > "...debris from the biggest breakups", off by default)
     "debris_fy1c": ("Debris: Fengyun-1C (2007 Chinese test)", "fengyun-1c-debris", "#e0432b"),
     "debris_c1408": ("Debris: Cosmos 1408 (2021 Russian test)", "cosmos-1408-debris", "#c92a2a"),
@@ -209,7 +213,8 @@ class Satellites:
             wait: bool = False) -> dict:
         at = at or datetime.now(UTC)
         jd, fr = jday(at)
-        feats, pending = [], []
+        feats, pending, seen = [], [], set()
+        groups = sorted(groups, key=lambda g: g == "active")  # the named groups first, so they keep their colours
         for g in groups:
             if g not in GROUPS:
                 continue
@@ -218,6 +223,10 @@ class Satellites:
                 pending.append(g)
                 continue
             for o, sat in got:
+                nid = o.get("NORAD_CAT_ID")
+                if nid in seen or (g == "active" and "starlink" not in groups and str(o.get("OBJECT_NAME") or "").startswith("STARLINK")):
+                    continue
+                seen.add(nid)
                 err, r, v = sat.sgp4(jd, fr)
                 if err:
                     continue

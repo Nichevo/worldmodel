@@ -283,7 +283,7 @@ def thennow_timelapses():
 
 @api.post("/thennow/timelapse")
 def thennow_timelapse_create(body: dict = Body(...)):
-    """Make a Landsat timelapse of a box ({"bbox": [w, s, e, n], "name", "summers"}), in the background."""
+    """Make a timelapse of a box ({"bbox": [w, s, e, n], "name", "summers", "source": "landsat" or "s2"}), in the background."""
     try:
         return thennow.timelapse_create(body)
     except ValueError as exc:

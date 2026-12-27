@@ -575,6 +575,8 @@ export type Settings = {
   satellites_on: boolean; // Satellites now layer and the passes card (CelesTrak)
   satellites_starlink: boolean; // ...Starlink too
   satellites_debris: boolean; // ...debris from the biggest breakups
+  satellites_all: boolean; // ...every other active satellite
+  who_watched_on: boolean; // Satellite > Who watched here
   radio_on: boolean; // the map's World radio layer (Radio Browser)
   watch_dark_ships: boolean; // radar ship spots (Global Fishing Watch) and ships gone silent at sea
   watch_optical_ships: boolean; // ...also Sentinel-2 optical ship spots

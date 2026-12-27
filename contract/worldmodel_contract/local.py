@@ -315,6 +315,8 @@ SETTINGS: dict[str, object] = {
     "satellites_on": True,               # the map's Satellites now layer and the passes card on /space read CelesTrak's orbit elements twice a day
     "satellites_starlink": False,        # ...Starlink too (about 9,000 satellites)
     "satellites_debris": False,          # ...and the debris from the four biggest breakups (several thousand pieces)
+    "satellites_all": False,             # ...and every other active satellite (about 15,000 dots with Starlink; a 7 MB list)
+    "who_watched_on": True,              # Satellite > Who watched here: passes over a place worked out from the orbit lists, pictures searched on Planetary Computer
     "radio_on": True,                    # the map's World radio layer reads Radio Browser's station list once a week; nothing plays until you press play
     # Congestion (the API's airbusy.py, roads.py, trains.py; Transport > Congestion)
     "airport_hours_fetch": True,         # count each airport's flights by hour once a day (OpenSky flight lists, about 150 airports)

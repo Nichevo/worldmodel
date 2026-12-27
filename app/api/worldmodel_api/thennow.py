@@ -41,7 +41,8 @@ import httpx
 from worldmodel_contract import local
 from worldmodel_contract.thennow import (EOX_YEARS, LANDSAT_FIRST, LINZ_KEY_ENV, LANDSAT_INDEX, LANDSAT_RGB, LINZ_BASE, LINZ_CATALOG,
                                          NZ_PLACES, PC_ITEM_TILE, PC_STAC, S2_ITEM, ESRI_META_FIELDS, TIMELAPSE_ATTRIBUTION, TIMELAPSE_MAX_KM,
-                                         TIMELAPSE_MAX_TILES, WAYBACK_CONFIG, WAYBACK_TILEMAP, WAYBACK_ZOOM, ai_ok,
+                                         TIMELAPSE_MAX_TILES, S2_FIRST, S2_RGB, S2_TIMELAPSE_ATTRIBUTION, S2_TIMELAPSE_MAX_KM,
+                                         S2_TIMELAPSE_MAX_TILES, S2_TIMELAPSE_MAX_ZOOM, TIMELAPSE_SOURCES, s2_index, WAYBACK_CONFIG, WAYBACK_TILEMAP, WAYBACK_ZOOM, ai_ok,
                                          in_nz, landsat_platforms, layer_ok, linz_layer, summer_months)
 from worldmodel_api import tiles
 from worldmodel_contract.aerials import NAIP_ITEM, maxar_src_ok
@@ -529,9 +530,9 @@ def box_km(bbox) -> tuple[float, float]:
     return (e - w) * 111.32 * math.cos(mid), (n - s) * 111.32
 
 
-def tile_zoom(bbox, most: int = TIMELAPSE_MAX_TILES) -> int:
-    """The closest zoom (12 at most, about 30 m) at which the box fits in `most` tiles."""
-    for z in range(12, 4, -1):
+def tile_zoom(bbox, most: int = TIMELAPSE_MAX_TILES, top: int = 12) -> int:
+    """The closest zoom (12 at most, about 30 m; 14 for Sentinel-2's 10 m) at which the box fits in `most` tiles."""
+    for z in range(top, 4, -1):
         if sum(1 for _ in tiles.tiles_in(tuple(bbox), z)) <= most:
             return z
     return 5
@@ -541,19 +542,28 @@ def timelapse_create(req: dict) -> dict:
     bbox = [float(v) for v in req.get("bbox") or []]
     if len(bbox) != 4 or not (bbox[0] < bbox[2] and bbox[1] < bbox[3]):
         raise ValueError("give a box: west, south, east, north")
+    src = str(req.get("source") or "landsat")
+    if src not in TIMELAPSE_SOURCES:
+        raise ValueError("source must be landsat or s2")
+    s2 = src == "s2"
     wkm, hkm = box_km(bbox)
-    if max(wkm, hkm) > TIMELAPSE_MAX_KM:
-        raise ValueError(f"the box is {max(wkm, hkm):.0f} km across; zoom in to {TIMELAPSE_MAX_KM} km or less")
-    if max(wkm, hkm) < 1:
-        raise ValueError("the box is under 1 km across; Landsat's 30 m pixels would show very little")
+    most_km = S2_TIMELAPSE_MAX_KM if s2 else TIMELAPSE_MAX_KM
+    if max(wkm, hkm) > most_km:
+        raise ValueError(f"the box is {max(wkm, hkm):.0f} km across; zoom in to {most_km} km or less"
+                         + (" (Sentinel-2's 10 m pictures are read closer in; Landsat takes up to 120 km)" if s2 else ""))
+    if max(wkm, hkm) < (0.5 if s2 else 1):
+        raise ValueError("the box is under 1 km across; Landsat's 30 m pixels would show very little" if not s2 else
+                         "the box is under 500 m across; Sentinel-2's 10 m pixels would show very little")
     name = str(req.get("name") or "").strip()[:80] or f"{(bbox[1] + bbox[3]) / 2:.2f}, {(bbox[0] + bbox[2]) / 2:.2f}"
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:30] or "box"
     tid = f"{slug}-{uuid.uuid4().hex[:6]}"
     s = local.load_settings()
     meta = {"id": tid, "name": name, "bbox": [round(v, 5) for v in bbox], "km": [round(wkm, 1), round(hkm, 1)],
-            "zoom": tile_zoom(bbox), "summers": bool(req.get("summers", s.get("timelapse_summers", True))),
+            "zoom": tile_zoom(bbox, S2_TIMELAPSE_MAX_TILES, S2_TIMELAPSE_MAX_ZOOM) if s2 else tile_zoom(bbox), "source": src,
+            "summers": bool(req.get("summers", s.get("timelapse_summers", True))),
             "created": datetime.now(timezone.utc).isoformat(timespec="seconds"), "state": "queued",
-            "years": [], "done": 0, "total": date.today().year - LANDSAT_FIRST + 1, "attribution": TIMELAPSE_ATTRIBUTION}
+            "years": [], "done": 0, "total": date.today().year - (S2_FIRST if s2 else LANDSAT_FIRST) + 1,
+            "attribution": S2_TIMELAPSE_ATTRIBUTION if s2 else TIMELAPSE_ATTRIBUTION}
     _write(_tl_meta_path(tid), meta)
     _tl_kick()
     return meta
@@ -645,18 +655,20 @@ def pick_scene(features: list[dict], bbox) -> dict | None:
     return feats[0] if feats else None
 
 
-def find_scene(year: int, bbox, summers: bool, post=None) -> dict | None:
+def find_scene(year: int, bbox, summers: bool, post=None, source: str = "landsat") -> dict | None:
     lat = (bbox[1] + bbox[3]) / 2
-    body = {"collections": ["landsat-c2-l2"], "bbox": bbox, "datetime": season(year, lat, summers), "limit": 30,
-            "query": {"eo:cloud_cover": {"lt": 40}, "platform": {"in": landsat_platforms(year)}},
-            "sortby": [{"field": "eo:cloud_cover", "direction": "asc"}]}
+    query = {"eo:cloud_cover": {"lt": 40}}
+    if source == "landsat":
+        query["platform"] = {"in": landsat_platforms(year)}
+    body = {"collections": [TIMELAPSE_SOURCES[source]], "bbox": bbox, "datetime": season(year, lat, summers), "limit": 30 if source == "landsat" else 60,
+            "query": query, "sortby": [{"field": "eo:cloud_cover", "direction": "asc"}]}
     r = (post or (lambda u, j: _http().post(u, json=j, timeout=60)))(PC_STAC, body)
     if r.status_code != 200:
         raise RuntimeError(f"Planetary Computer's search answered {r.status_code}")
     return pick_scene(r.json().get("features") or [], bbox)
 
 
-def _mosaic(item: str, query: str, z: int, bbox, get: Get):
+def _mosaic(item: str, query: str, z: int, bbox, get: Get, collection: str = "landsat-c2-l2"):
     """The box's picture from one scene, put together from the data API's tiles (RGBA; clear where no data)."""
     from PIL import Image
 
@@ -667,7 +679,7 @@ def _mosaic(item: str, query: str, z: int, bbox, get: Get):
 
     def one(xy):
         x, y = xy
-        r = get(PC_ITEM_TILE.format(z=z, x=x, y=y, item=item, query=query))
+        r = get(PC_ITEM_TILE.format(z=z, x=x, y=y, item=item, query=query, collection=collection))
         if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"):
             return xy, None
         return xy, Image.open(io.BytesIO(r.content)).convert("RGBA")
@@ -715,7 +727,9 @@ def run_timelapse(tid: str, get: Get | None = None, post=None) -> dict:
     lat = (bbox[1] + bbox[3]) / 2
     have = {y["year"] for y in m.get("years", [])}
     fails = 0
-    for year in range(LANDSAT_FIRST, date.today().year + 1):
+    src = m.get("source", "landsat")
+    coll = TIMELAPSE_SOURCES[src]
+    for year in range(S2_FIRST if src == "s2" else LANDSAT_FIRST, date.today().year + 1):
         cur = _read(_tl_meta_path(tid), None)
         if not cur or cur.get("state") != "running":
             return cur or m
@@ -723,13 +737,14 @@ def run_timelapse(tid: str, get: Get | None = None, post=None) -> dict:
             continue
         row: dict = {"year": year}
         try:
-            f = find_scene(year, bbox, m["summers"], post)
+            f = find_scene(year, bbox, m["summers"], post, source=src)
             if f is None:
                 row["missing"] = "no cloud-free picture that year"
             else:
                 props = f.get("properties") or {}
-                rgb = _mosaic(f["id"], LANDSAT_RGB, z, bbox, get)
-                idx = _mosaic(f["id"], LANDSAT_INDEX, z, bbox, get)
+                day = str(props.get("datetime", ""))[:10]
+                rgb = _mosaic(f["id"], S2_RGB if src == "s2" else LANDSAT_RGB, z, bbox, get, coll)
+                idx = _mosaic(f["id"], s2_index(day) if src == "s2" else LANDSAT_INDEX, z, bbox, get, coll)
                 frame = rgb.convert("RGB")
                 buf = io.BytesIO()
                 frame.save(buf, "JPEG", quality=82)

@@ -709,6 +709,13 @@ export default function WorldMap({
       then.href = `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${Math.max(12, Math.min(17, Math.round(m.getZoom() + 2)))}`;
       then.textContent = "Then and now: older pictures of this place";
       box.appendChild(then);
+      // Satellite > Who watched here: the satellites that passed over this spot this week and the pictures they left.
+      const watched = document.createElement("a");
+      watched.className = "small";
+      watched.href = `/spotting?tab=watched&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}`;
+      watched.textContent = "Who watched here? Satellites this week";
+      box.appendChild(document.createElement("br"));
+      box.appendChild(watched);
       // The Query page, limited to 50 km around this point or to what the map shows now.
       const around = document.createElement("a");
       around.className = "small";

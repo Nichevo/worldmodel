@@ -159,10 +159,55 @@ export const pairDownload = (lon: number, lat: number, zoom: number, a: Source, 
 // ----------------------------------------------------------------------------- timelapses
 export type TimelapseYear = { year: number; scene?: string; date?: string; cloud?: number; platform?: string;
   water?: number; green?: number; built?: number; seen?: number; missing?: string };
-export type Timelapse = { id: string; name: string; bbox: number[]; km: number[]; zoom: number; summers: boolean; created: string;
+export type Timelapse = { id: string; name: string; bbox: number[]; km: number[]; zoom: number; summers: boolean; created: string; source?: "landsat" | "s2";
   state: "queued" | "running" | "done" | "error" | "stopped"; years: TimelapseYear[]; done: number; total: number; error?: string; attribution: string };
 export const timelapses = () => get<{ running: string | null; timelapses: Timelapse[] }>("/thennow/timelapse");
-export const makeTimelapse = (bbox: number[], name: string, summers: boolean) => send<Timelapse>("POST", "/thennow/timelapse", { bbox, name, summers });
+export const makeTimelapse = (bbox: number[], name: string, summers: boolean, source: "landsat" | "s2" = "landsat") =>
+  send<Timelapse>("POST", "/thennow/timelapse", { bbox, name, summers, source });
+
+// A timelapse's frames played into a WebM video in the browser (MediaRecorder on a canvas), each year
+// for `ms` milliseconds with the year written in a corner. Resolves to the video, or null where the browser cannot record.
+export async function timelapseVideo(id: string, frames: { year: number }[], name: string, ms = 700): Promise<Blob | null> {
+  if (typeof MediaRecorder === "undefined" || !frames.length) return null;
+  const imgs = await Promise.all(frames.map((f) => new Promise<HTMLImageElement | null>((ok) => {
+    const im = new Image();
+    im.onload = () => ok(im);
+    im.onerror = () => ok(null);
+    im.src = frameUrl(id, f.year);
+  })));
+  const first = imgs.find((x) => x);
+  if (!first) return null;
+  const w = first.naturalWidth - (first.naturalWidth % 2), h = first.naturalHeight - (first.naturalHeight % 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const c = canvas.getContext("2d")!;
+  const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!type) return null;
+  const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 6_000_000 });
+  const parts: Blob[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  const done = new Promise<void>((ok) => { rec.onstop = () => ok(); });
+  const draw = (i: number) => {
+    const im = imgs[i];
+    c.fillStyle = "#111"; c.fillRect(0, 0, w, h);
+    if (im) c.drawImage(im, 0, 0, w, h);
+    const size = Math.max(16, Math.round(h / 14));
+    c.font = `600 ${size}px system-ui, sans-serif`;
+    c.fillStyle = "rgba(0,0,0,0.55)"; c.fillRect(8, 8, c.measureText(String(frames[i].year)).width + 16, size + 12);
+    c.fillStyle = "#fff"; c.fillText(String(frames[i].year), 16, 8 + size + 2);
+    c.font = `${Math.round(size * 0.45)}px system-ui, sans-serif`;
+    c.fillStyle = "rgba(255,255,255,0.85)"; c.fillText(name, 10, h - 10);
+  };
+  draw(0);
+  rec.start();
+  for (let i = 0; i < frames.length; i++) {
+    draw(i);
+    await new Promise((ok) => setTimeout(ok, ms));
+  }
+  rec.stop();
+  await done;
+  return new Blob(parts, { type: "video/webm" });
+}
 export const deleteTimelapse = (id: string) => send<{ ok: boolean }>("DELETE", `/thennow/timelapse/${id}`);
 export const frameUrl = (id: string, year: number) => `/api/v1/thennow/timelapse/${id}/${year}.jpg`;
 

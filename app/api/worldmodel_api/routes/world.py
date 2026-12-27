@@ -1392,6 +1392,8 @@ def live_satellites(west: float, south: float, east: float, north: float, groups
         want = [g for g in want if g != "starlink"]
     if not s.get("satellites_debris", False):
         want = [g for g in want if not g.startswith("debris_")]
+    if not s.get("satellites_all", False):
+        want = [g for g in want if g != "active"]
     return satellites.SATS.now(want, west, south, east, north)
 
 

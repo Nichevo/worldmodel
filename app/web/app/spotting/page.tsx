@@ -33,6 +33,7 @@ import MeetingsTab from "@/components/MeetingsTab";
 import FlaresMinesTab from "@/components/FlaresMinesTab";
 import NightLightsTab from "@/components/NightLightsTab";
 import TimelapseView from "@/components/TimelapseView";
+import WhoWatched from "@/components/WhoWatched";
 import { placeDates, type Survey } from "@/lib/thennow";
 import SideTabs from "@/components/SideTabs";
 import { useView } from "@/lib/tab";
@@ -43,7 +44,7 @@ import { timeText, dayText } from "@/lib/format";
 // Satellite (was Spotting): What changed? first, the watches' finds by the question you came with,
 // then the tools, as one grouped list down the left side (lib/views.ts SATELLITE_VIEWS, components/SideTabs).
 
-type Tab = "home" | "thennow" | "timelapse" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects" | "shipyards" | "lidar";
+type Tab = "home" | "thennow" | "timelapse" | "watched" | "change" | "water" | "ask" | "scans" | "darkships" | "events" | "land" | "fields" | "regions" | "meetings" | "lights" | "extract" | "zones" | "projects" | "shipyards" | "lidar";
 const NZ_SCAN_PLACES: Record<string, number[]> = {
   "Christchurch": [172.50, -43.62, 172.78, -43.42], "Rolleston and Lincoln": [172.33, -43.66, 172.50, -43.57], "Hamilton": [175.20, -37.84, 175.36, -37.71],
   "Tauranga": [176.05, -37.76, 176.35, -37.60], "Wellington": [174.70, -41.35, 174.95, -41.10], "Queenstown": [168.60, -45.06, 168.78, -44.97],
@@ -52,7 +53,8 @@ const NZ_SCAN_PLACES: Record<string, number[]> = {
 const INTRO: Record<Tab, string> = {
   home: "Things that changed lately near the places you care about, seen in satellite pictures or in ship tracking. Each one is a possibility to check, not a fact: its card shows what to look at and asks one question you can answer by looking.",
   thennow: "Two pictures of the same place from different years, wiped with a slider, side by side or flicking between them. In New Zealand every LINZ aerial survey of the spot is offered, back to the 1930s in places; everywhere, Esri's archive of versions since 2014 (for looking only) and Sentinel-2 at 10 m each year since 2016. What changed? gives both pictures to your local AI.",
-  timelapse: "One Landsat picture a year since 1984 for a box you choose, played as a film, with the water, green land and built-up or bare land measured from the same pictures each year. Made once on this PC and kept.",
+  watched: "Every imaging, weather and radar satellite that passed over a place in the last 7 days (or will in the next 3), worked out from CelesTrak's public orbit lists, and the public pictures they left: Sentinel-2, Landsat and Sentinel-1 radar from Microsoft Planetary Computer, each matched to the pass that took it and checked for cloud at the place itself. Each pass is marked: a picture was published; the camera was on but nothing was published; a steerable or commercial camera could have pointed here; or it only passed overhead. Weather satellites over the equator that watch the place all week are listed apart. The idea comes from the open-source Watched app.",
+  timelapse: "One Landsat picture a year since 1984 (or one Sentinel-2 picture a year since 2016, sharper) for a box you choose, played as a film, with the water, green land and built-up or bare land measured from the same pictures each year. Made once on this PC and kept.",
   change: "Land whose cover changed between two years, read pixel by pixel from the land cover maps (Esri 10 m every year since 2017, or ESA 300 m since 1992). A change only counts if it already held the year before the last year, and specks of a pixel or two are dropped, because the yearly maps flicker. Map layer 8 shows the same.",
   water: "Water that appeared or disappeared between 1984-1999 and 2000-2021, from every Landsat picture (EC Joint Research Centre, Global Surface Water, 30 m). Blue is water gained, red is water lost, orange and yellow are lakes that became seasonal or all-year. Map layer 9 shows the same.",
   ask: "Right-click any place on any map in the app (or this one) and pick \"What is here?\". Your local AI gets the satellite picture, what the land cover map says is there, and the app's own places nearby, so it can name what it sees rather than guess.",
@@ -746,6 +748,7 @@ function SpottingView() {
       {tab === "thennow" && <ThenNow start={at} after={params.get("pick")}
         pair={params.get("before") && params.get("pick") ? [params.get("before")!, params.get("pick")!] : null} model={models?.ask} onTimelapse={(bbox, name) => { setTlStart({ bbox, name }); router.push(viewHref(SATELLITE_VIEWS, "timelapse"), { scroll: false }); }} />}
       {tab === "timelapse" && <TimelapseView start={tlStart} />}
+      {tab === "watched" && <WhoWatched start={at ? { lon: at.lon, lat: at.lat } : undefined} />}
       {tab === "change" && <ChangeTab terms={terms} />}
       {tab === "water" && <WaterTab terms={terms} />}
       {tab === "ask" && <AskTab models={models} />}
