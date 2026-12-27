@@ -41,6 +41,8 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
     : { lon: PLACES[0][1], lat: PLACES[0][2], name: PLACES[0][0] });
   const [mode, setMode] = useState<"past" | "next">("past");
   const [data, setData] = useState<Watched | null>(null);
+  const [at, setAt] = useState(place);          // the place the shown answer is for (the old one stays up while a new one is worked out)
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [marks, setMarks] = useState<Mark[]>([...MARK_ORDER]);
   const [kind, setKind] = useState("all");
@@ -53,9 +55,9 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
   useEffect(() => { if (start) setPlace({ ...start, name: `${start.lat.toFixed(3)}, ${start.lon.toFixed(3)}` }); }, [start?.lon, start?.lat]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let live = true;
-    setData(null); setErr(null); setReplay(null);
-    whoWatched(place.lon, place.lat, mode).then((d) => { if (live) setData(d); })
-      .catch((e) => { if (live) setErr(String((e as Error).message || e).replace(/^\d+: /, "")); });
+    setErr(null); setReplay(null); setBig(null); setLoading(true);
+    whoWatched(place.lon, place.lat, mode).then((d) => { if (live) { setData(d); setAt(place); setLoading(false); } })
+      .catch((e) => { if (live) { setErr(String((e as Error).message || e).replace(/^\d+: /, "")); setLoading(false); } });
     return () => { live = false; };
   }, [place.lon, place.lat, mode]);
 
@@ -111,13 +113,13 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
             onClick={() => { setPlace({ lon: f.lon, lat: f.lat, name: f.name }); setFound(null); setQ(""); }}>{f.name}{f.detail ? ` (${f.detail})` : ""}</button>)}</div>)
           : <p className="small muted">Nothing found by that name. You can also click the map below to pick a spot.</p>)}
         {err && <p className="small warn-text">{err}</p>}
-        {!data && !err && <p className="small muted">Working out every pass over {place.name} {mode === "past" ? "in the last 7 days" : "in the next 3 days"} (a few seconds; longer the first time, while the orbit lists are read)…</p>}
+        {loading && !err && <p className="small muted">{data ? `Looking at ${place.name}…` : `Working out every pass over ${place.name}`} {mode === "past" ? "in the last 7 days" : "in the next 3 days"} (a few seconds; longer the first time, while the orbit lists are read)…</p>}
         {data && (
           <>
             <h2 style={{ margin: "6px 0 2px" }}>
               {mode === "past"
-                ? `In the last 7 days, ${data.satellites.toLocaleString()} satellites passed over ${place.name}. ${data.pictures.length ? `${data.pictures.length} public picture${data.pictures.length === 1 ? " was" : "s were"} made of it, ${data.pictures_clear} clear here.` : "No public picture of it was found."}`
-                : `In the next 3 days, ${data.satellites.toLocaleString()} satellites will pass over ${place.name}.`}
+                ? `In the last 7 days, ${data.satellites.toLocaleString()} satellites passed over ${at.name}. ${data.pictures.length ? `${data.pictures.length} public picture${data.pictures.length === 1 ? " was" : "s were"} made of it, ${data.pictures_clear} clear here.` : "No public picture of it was found."}`
+                : `In the next 3 days, ${data.satellites.toLocaleString()} satellites will pass over ${at.name}.`}
             </h2>
             <p className="caption" style={{ marginTop: 0 }}>Times in your computer&apos;s time zone. {data.searched.toLocaleString()} satellites searched (imaging, weather, radar, Planet, the space stations).
               Click the map to look at another spot, or right-click any map in the app and pick &quot;Who watched here?&quot; to open this for that spot.</p>
@@ -135,7 +137,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
         <div className="card">
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1fr)", gap: 14 }} className="watched-split">
             <PassMap lon={place.lon} lat={place.lat} name={place.name} replay={replay} onPick={pick} satellite={tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year, land_cover_year: s.land_cover_year })} />
-            <div>
+            <div style={{ opacity: loading ? 0.45 : 1, transition: "opacity .2s" }}>
               <h3 style={{ marginTop: 0 }}>Pictures of this spot</h3>
               {mode === "next" && <p className="small muted">Pictures come after the passes: switch to the last 7 days.</p>}
               {mode === "past" && !pics.length && <p className="small muted">None found in Sentinel-2, Landsat or Sentinel-1 this week{data.errors.some((e) => e.startsWith("Picture")) ? " (an archive did not answer; see below)" : ""}. Archives publish hours to days after a picture is taken.</p>}
@@ -146,7 +148,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
                     <div key={p.id} style={{ flex: "0 0 150px", scrollSnapAlign: "start", border: "1px solid var(--border)", borderRadius: 6, overflow: "hidden", fontSize: 13 }}>
                       <button className="link" onClick={() => setBig(p)} style={{ display: "block", padding: 0, width: "100%" }} aria-label={`Open the ${ARCHIVE_NAME[p.archive]} picture of ${when(p.at)}`}>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={pictureUrl(p, place.lon, place.lat, 256)} alt="" loading="lazy" style={{ width: "100%", height: 110, objectFit: "cover", display: "block", background: "#20262c" }} />
+                        <img src={pictureUrl(p, at.lon, at.lat, 256)} alt="" loading="lazy" style={{ width: "100%", height: 110, objectFit: "cover", display: "block", background: "#20262c" }} />
                       </button>
                       <div style={{ padding: "4px 6px" }}>
                         <b>{p.platform.replace(/^landsat-/i, "Landsat ")}</b>{p === best ? <span className="muted"> · closest look</span> : null}<br />
@@ -177,7 +179,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
         </div>
       )}
 
-      {big && data && <PictureViewer pics={pics} pic={big} place={place} onPick={setBig} onClose={() => setBig(null)}
+      {big && data && <PictureViewer pics={pics} pic={big} place={at} onPick={setBig} onClose={() => setBig(null)}
         base={tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year, land_cover_year: s.land_cover_year })} />}
 
       {data && (
@@ -363,7 +365,7 @@ function PassMap({ lon, lat, name, replay, satellite, onPick }: { lon: number; l
 
 // One archive picture full screen: the whole scene as map tiles you can zoom and drag, over today's satellite map,
 // with a fader between the two, the next and previous pictures, and the square around the place as a JPEG to save.
-function PictureViewer({ pics, pic, place, base, onPick, onClose }: { pics: WatchedPicture[]; pic: WatchedPicture; place: { lon: number; lat: number; name: string };
+export function PictureViewer({ pics, pic, place, base, onPick, onClose }: { pics: WatchedPicture[]; pic: WatchedPicture; place: { lon: number; lat: number; name: string };
   base: string; onPick: (p: WatchedPicture) => void; onClose: () => void }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
