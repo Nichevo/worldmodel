@@ -39,7 +39,7 @@ LISTS = {"resource": [S2C, L9, S1A, WV], "weather": [NOAA21, HIMAWARI], "planet"
 def store(tmp_path):
     def fetch(url):
         for g, rows in LISTS.items():
-            if f"GROUP={g}&" in url:
+            if f"GROUP={g}&" in url or (g == "resource" and "NAME=SENTINEL&" in url):
                 return rows
         return []
     return S.Satellites(folder=tmp_path, fetch_json=fetch)
@@ -53,6 +53,8 @@ def test_profiles():
     assert W.profile_for("ICEYE-X27").kind == "steer_radar"
     assert W.profile_for("FLOCK 4Y-12").kind == "camera"
     assert W.profile_for("SOMETHING NEW").kind == "steer"
+    assert W.profile_for("SENTINEL-1B").kind == "science" and W.profile_for("SENTINEL-1D").kind == "radar"
+    assert W.profile_for("JASON-3").kind == "science" and W.profile_for("SENTINEL-5P").kind == "weather"
     assert W.profile_for("ISS (ZARYA)", 25544).kind == "crew"
     assert W.platform_key("Sentinel-2C") == W.platform_key("SENTINEL-2C")
     assert W.platform_key("landsat-9") == W.platform_key("LANDSAT 9")
@@ -107,6 +109,7 @@ def test_marks():
     assert watched.mark_for({"profile": W.profile_for("ICEYE-X2")}, False, False) == "could"
     assert watched.mark_for({"profile": W.profile_for("NOAA 21")}, True, False) == "picture"   # NASA's daily picture
     assert watched.mark_for({"profile": W.CREW}, True, True) == "passed"
+    assert watched.mark_for({"profile": W.profile_for("SENTINEL-6A")}, True, False) == "passed"
 
 
 def test_match_picture_to_pass():
@@ -138,7 +141,7 @@ def test_cloud_here():
     seen = []
     watched.cloud_here(pic, *TAURANGA, get=lambda u: seen.append(u) or Resp(200, {"values": [4]}))
     assert "assets=SCL" in seen[0] and "176.18000,-37.65000" in seen[0]
-    ls = {"archive": "landsat", "id": "LC09_L2SP_072086_20261225_20261226_02_T1"}
+    ls = {"archive": "landsat", "id": "LC09_L2SP_072086_20261225_02_T1"}
     assert watched.cloud_here(ls, *TAURANGA, get=lambda u: Resp(200, {"values": [21824]})) == "clear"     # clear land
     assert watched.cloud_here(ls, *TAURANGA, get=lambda u: Resp(200, {"values": [1 << 3 | 1 << 6]})) == "cloudy"
     assert watched.cloud_here({"archive": "s1", "id": "x"}, *TAURANGA) == "radar sees through cloud"
@@ -162,7 +165,7 @@ def fake_archive(passes_at):
                 continue
             plat = {"SENTINEL-2C": "Sentinel-2C", "LANDSAT 9": "landsat-9", "SENTINEL-1A": "SENTINEL-1A"}[name]
             ids = {"SENTINEL-2C": "S2C_MSIL2A_20261223T221551_R029_T60HUD_20261224T001122",
-                   "LANDSAT 9": "LC09_L2SP_072086_20261225_20261226_02_T1",
+                   "LANDSAT 9": "LC09_L2SP_072086_20261225_02_T1",
                    "SENTINEL-1A": "S1A_IW_GRDH_1SDV_20261224T073000_20261224T073025_056000_06E000_ABCD"}
             feats.append({"id": ids[name], "properties": {"datetime": (at - timedelta(minutes=2)).isoformat().replace("+00:00", "Z"),
                                                           "platform": plat, "eo:cloud_cover": 12.5}})

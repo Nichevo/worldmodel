@@ -191,7 +191,7 @@ def find_passes(sats: list[tuple[dict, object]], lon: float, lat: float, start: 
 
 def mark_for(p: dict, daylight: bool, has_picture: bool) -> str:
     prof: W.Profile = p["profile"]
-    if prof.kind == "crew":
+    if prof.kind in ("crew", "science"):
         return "passed"
     if has_picture:
         return "picture"

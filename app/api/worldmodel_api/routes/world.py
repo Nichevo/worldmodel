@@ -1387,7 +1387,7 @@ def live_satellites(west: float, south: float, east: float, north: float, groups
     s = local.load_settings()
     if not s.get("satellites_on", True):
         return {"type": "FeatureCollection", "features": [], "error": "Satellites are switched off in Settings > Map."}
-    want = [g for g in (groups.split(",") if groups else satellites.GROUPS) if g in satellites.GROUPS]
+    want = [g for g in (groups.split(",") if groups else satellites.GROUPS) if g in satellites.GROUPS and not g.startswith("by_")]
     if not s.get("satellites_starlink", False):
         want = [g for g in want if g != "starlink"]
     if not s.get("satellites_debris", False):

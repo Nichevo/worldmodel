@@ -22,8 +22,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-# CelesTrak groups read for the pass search (orbit elements, one file each, read at most every 12 hours).
-PASS_GROUPS = ("resource", "weather", "planet", "stations")
+# CelesTrak groups read for the pass search (orbit elements, one file each, read at most every 12 hours), and
+# by name the satellites whose pictures are searched, as new ones (Sentinel-1C, 1D) can be missing from the groups.
+PASS_GROUPS = ("resource", "weather", "planet", "stations", "by_sentinel", "by_landsat")
 # Only these from the space stations group: the ISS and China's Tiangong (their core modules).
 CREW_IDS = {25544: "ISS", 48274: "Tiangong"}
 
@@ -45,7 +46,7 @@ MARKS = {
 class Profile:
     """What one satellite (or family, by name) carries and sees."""
     pattern: str              # matched against CelesTrak's OBJECT_NAME (upper case, search)
-    kind: str                 # camera | radar | weather | crew | steer | steer_radar
+    kind: str                 # camera | radar | weather | crew | steer | steer_radar | science
     carries: str              # in plain words, for the table
     res_m: float              # sharpest pixel, metres
     swath_km: float = 0.0     # fixed strip width (camera, radar, weather)
@@ -58,16 +59,24 @@ class Profile:
 
 
 PROFILES: tuple[Profile, ...] = (
+    Profile(r"^SENTINEL-1B", "science", "Radar, out of service since December 2021", 0, swath_km=50, daylight=False),
     Profile(r"^SENTINEL-2[A-Z]", "camera", "Camera, 10 m, 290 km strip", 10, swath_km=290, archive="s2"),
     Profile(r"^LANDSAT [89]\b", "camera", "Camera, 30 m (15 m grey), 185 km strip", 30, swath_km=185, archive="landsat"),
-    # Sentinel-1 looks to one side; its usual (IW) strip lies about 200 to 450 km off the track, either side here.
-    Profile(r"^SENTINEL-1[A-Z]", "radar", "Radar, 20 m, sees through cloud and at night", 20, swath_km=900, archive="s1", daylight=False),
+    # Sentinel-1 looks to one side; its strips (IW, and the wider EW) lie up to about 600 km off the track, either side here.
+    Profile(r"^SENTINEL-1[A-Z]", "radar", "Radar, 20 m, sees through cloud and at night", 20, swath_km=1200, archive="s1", daylight=False),
     Profile(r"^SENTINEL-3[A-Z]", "weather", "Ocean and land colour camera, 300 m, 1,270 km strip", 300, swath_km=1270),
     Profile(r"^(SUOMI NPP|NOAA 2[0-9]|JPSS)", "weather", "VIIRS camera, 375 m, 3,000 km strip (NASA's daily world picture)", 375,
             swath_km=3040, archive="viirs"),
     Profile(r"^(TERRA|AQUA)$", "weather", "MODIS camera, 250 m, 2,330 km strip (NASA's daily world picture)", 250, swath_km=2330, archive="modis"),
     Profile(r"^(METOP|NOAA 1[5-9]|FENGYUN 3|FY-3|METEOR-M)", "weather", "Weather camera (infrared too), about 1 km, 2,900 km strip", 1000,
             swath_km=2900, daylight=False),
+    Profile(r"^SENTINEL-5P", "weather", "Air-quality camera (gases), 5 km, 2,600 km strip", 5500, swath_km=2600),
+    Profile(r"^(DMSP|WSF-M|HAIYANG-1)", "weather", "Weather or ocean-colour camera, 0.5-1 km, wide strip", 600, swath_km=2500, daylight=False),
+    # Science satellites: measure sea and ice height, soil moisture, gravity, gases or the air, with no camera.
+    Profile(r"^(SENTINEL-6|JASON|SWOT|ICESAT|SMAP|SMOS|GOSAT|MICROCARB|CRYOSAT|GRACE|AURA|SARAL|GPM|TIANMU|IONOSFERA|BIOMASS|SCATSAT|OCO|CALIPSO|"
+            r"CLOUDSAT|AEOLUS|EARTHCARE|HAIYANG-2|CFOSAT|COSMIC|SPIRE|LEMUR|PROJECT SUNCATCHER)", "science",
+            "Science instruments (sea and ice height, soil moisture, gases, the air), no camera", 0, swath_km=50, daylight=False),
+    Profile(r"^YAOGAN", "steer", "Chinese military reconnaissance (camera or radar), not public", 1, point_deg=35, daylight=False),
     Profile(r"^(FLOCK|DOVE|SUPERDOVE)", "camera", "Planet camera, 3 m, about 25 km strip (pictures sold, not public)", 3, swath_km=25),
     Profile(r"^(SKYSAT|PELICAN|TANAGER)", "steer", "Planet SkySat or Pelican, steerable, 0.5-1 m", 0.5, point_deg=30),
     Profile(r"^(WORLDVIEW|GEOEYE|LEGION|WV LEGION)", "steer", "Vantor (Maxar) steerable camera, 0.3 m", 0.3, point_deg=35),
@@ -106,7 +115,7 @@ ARCHIVES = {
     "landsat": {"collection": "landsat-c2-l2", "set": "lsscene", "zoom": 12, "res": "30 m", "platforms": ["landsat-8", "landsat-9"]},
     "s1": {"collection": "sentinel-1-grd", "set": "s1scene", "zoom": 12, "res": "20 m"},
 }
-LANDSAT_ITEM = r"^L[CE]0[89]_L2SP_\d{6}_\d{8}_\d{8}_\d{2}_T[12]$"
+LANDSAT_ITEM = r"^L[CE]0[89]_L2SP_\d{6}_\d{8}_(\d{8}_)?\d{2}_T[12]$"   # Planetary Computer: LC09_L2SP_160043_20261221_02_T1
 S1_ITEM = r"^S1[A-D]_[A-Z0-9]{2}_GRD[A-Z]_[A-Z0-9_]+$"
 # Landsat scene tiles in true colour (the same look as the Landsat timelapse) and Sentinel-1 radar in grey.
 PC_ITEM = "https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection={collection}&item={item}&{query}"

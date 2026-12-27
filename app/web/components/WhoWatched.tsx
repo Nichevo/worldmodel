@@ -13,7 +13,7 @@ import { quietMapErrors } from "@/lib/basemap";
 import { tileUrl } from "@/lib/maplook";
 import { useSettings } from "@/lib/settings";
 import { startMap } from "@/lib/startmap";
-import { ARCHIVE_NAME, type Mark, passTrack, pictureBox, pictureUrl, type Track, type Watched, type WatchedPass, type WatchedPicture,
+import { ARCHIVE_NAME, type Mark, passTrack, pictureBox, pictureUrl, sceneMaxZoom, sceneTiles, type Track, type Watched, type WatchedPass, type WatchedPicture,
   whoWatched } from "@/lib/watched";
 
 type FoundPlace = { name: string; detail: string; lon: number; lat: number };
@@ -63,9 +63,24 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
     if (!q.trim()) return;
     try {
       const r = await get<{ places: FoundPlace[] }>("/thennow/find", { q, lon: place.lon.toFixed(2), lat: place.lat.toFixed(2) });
-      if (r.places.length === 1) { setPlace({ lon: r.places[0].lon, lat: r.places[0].lat, name: r.places[0].name }); setFound(null); }
-      else setFound(r.places.slice(0, 8));
+      if (r.places.length >= 1) { setPlace({ lon: r.places[0].lon, lat: r.places[0].lat, name: r.places[0].name }); setFound(null); setQ(""); }
+      else setFound([]);
     } catch (e) { setErr(String((e as Error).message || e)); }
+  };
+  // places suggested while typing (the app's own cities first, then OpenStreetMap), after a short pause
+  useEffect(() => {
+    const t = q.trim();
+    if (t.length < 3) { setFound(null); return; }
+    let live = true;
+    const timer = setTimeout(() => {
+      get<{ places: FoundPlace[] }>("/thennow/find", { q: t, lon: place.lon.toFixed(2), lat: place.lat.toFixed(2) })
+        .then((r) => { if (live) setFound(r.places.slice(0, 8)); }).catch(() => undefined);
+    }, 450);
+    return () => { live = false; clearTimeout(timer); };
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (lon: number, lat: number) => {
+    const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
+    setPlace({ lon: wrapped, lat: Math.max(-85, Math.min(85, lat)), name: `the spot you picked (${lat.toFixed(3)}, ${wrapped.toFixed(3)})` });
   };
 
   const kinds = useMemo(() => [...new Set((data?.passes ?? []).map((p) => p.kind))], [data]);
@@ -82,19 +97,19 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
       <div className="card">
         <div className="chips-row small" style={{ alignItems: "center" }}>
           <form onSubmit={(e) => { e.preventDefault(); void find(); }} style={{ display: "flex", gap: 6 }}>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="A place, or lat, lon" aria-label="Place" style={{ width: 220 }} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a town, suburb or address" aria-label="Place" style={{ width: 260 }} />
             <button type="submit">Find</button>
           </form>
           <select value={mode} onChange={(e) => setMode(e.target.value as "past" | "next")} aria-label="When">
             <option value="past">Last 7 days</option><option value="next">Next 3 days</option>
           </select>
-          <span className="muted">Try</span>
+          <span className="muted">or click the map. Try</span>
           {PLACES.map(([n, lon, lat]) => <button key={n} className="link small" onClick={() => setPlace({ lon, lat, name: n })}>{n}</button>)}
         </div>
         {found && (found.length ? (
           <div className="chips-row small">{found.map((f) => <button key={`${f.lon},${f.lat}`} className="link small"
-            onClick={() => { setPlace({ lon: f.lon, lat: f.lat, name: f.name }); setFound(null); }}>{f.name}{f.detail ? ` (${f.detail})` : ""}</button>)}</div>)
-          : <p className="small muted">Nothing found by that name.</p>)}
+            onClick={() => { setPlace({ lon: f.lon, lat: f.lat, name: f.name }); setFound(null); setQ(""); }}>{f.name}{f.detail ? ` (${f.detail})` : ""}</button>)}</div>)
+          : <p className="small muted">Nothing found by that name. You can also click the map below to pick a spot.</p>)}
         {err && <p className="small warn-text">{err}</p>}
         {!data && !err && <p className="small muted">Working out every pass over {place.name} {mode === "past" ? "in the last 7 days" : "in the next 3 days"} (a few seconds; longer the first time, while the orbit lists are read)…</p>}
         {data && (
@@ -105,7 +120,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
                 : `In the next 3 days, ${data.satellites.toLocaleString()} satellites will pass over ${place.name}.`}
             </h2>
             <p className="caption" style={{ marginTop: 0 }}>Times in your computer&apos;s time zone. {data.searched.toLocaleString()} satellites searched (imaging, weather, radar, Planet, the space stations).
-              Right-click any map in the app and pick &quot;Who watched here?&quot; to open this for that spot.</p>
+              Click the map to look at another spot, or right-click any map in the app and pick &quot;Who watched here?&quot; to open this for that spot.</p>
             {data.note && <p className="small warn-text">{data.note}</p>}
             <div className="chips-row small">
               {MARK_ORDER.map((m) => (
@@ -119,7 +134,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
       {data && (
         <div className="card">
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1fr)", gap: 14 }} className="watched-split">
-            <PassMap lon={place.lon} lat={place.lat} name={place.name} replay={replay} satellite={tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year, land_cover_year: s.land_cover_year })} />
+            <PassMap lon={place.lon} lat={place.lat} name={place.name} replay={replay} onPick={pick} satellite={tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year, land_cover_year: s.land_cover_year })} />
             <div>
               <h3 style={{ marginTop: 0 }}>Pictures of this spot</h3>
               {mode === "next" && <p className="small muted">Pictures come after the passes: switch to the last 7 days.</p>}
@@ -142,7 +157,7 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
                     </div>);
                 })}
               </div>
-              <p className="caption">Clear or cloudy is read at this spot from the picture&apos;s own cloud layer, not the whole scene. Sentinel-2 pictures open in Then and now.</p>
+              <p className="caption">Clear or cloudy is read at this spot from the picture&apos;s own cloud layer, not the whole scene. Click a picture to open the whole scene full screen and zoom in.</p>
               {data.geostationary.length > 0 && (
                 <>
                   <h3>Watching all week</h3>
@@ -159,21 +174,11 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
               )}
             </div>
           </div>
-          {big && (
-            <div className="card" style={{ marginTop: 10 }}>
-              <div className="chips-row small">
-                <b>{ARCHIVE_NAME[big.archive]} · {big.platform} · {when(big.at, { year: "numeric" })}</b>
-                {big.archive === "s2" && <Link className="small" href={`/spotting?tab=thennow&lon=${place.lon.toFixed(5)}&lat=${place.lat.toFixed(5)}&z=14&pick=${encodeURIComponent(`s2:${big.id}`)}`}>Open in Then and now</Link>}
-                <button className="link small" onClick={() => setBig(null)}>Close</button>
-              </div>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pictureUrl(big, place.lon, place.lat, 768)} alt={`${ARCHIVE_NAME[big.archive]} picture of ${place.name}`} style={{ maxWidth: "100%", display: "block", margin: "0 auto" }} />
-              <p className="caption">{big.archive === "s1" ? "Radar: brightness is how strongly the ground echoes (rough ground and buildings bright, calm water dark), not light."
-                : `${big.res} a pixel: big buildings, roads, fields and ships show; people and cars do not.`} Scene {big.id}.</p>
-            </div>
-          )}
         </div>
       )}
+
+      {big && data && <PictureViewer pics={pics} pic={big} place={place} onPick={setBig} onClose={() => setBig(null)}
+        base={tileUrl("satellite", { map_tiles: s.map_tiles, night_year: s.night_year, land_cover_year: s.land_cover_year })} />}
 
       {data && (
         <div className="card">
@@ -216,7 +221,10 @@ export default function WhoWatched({ start }: { start?: { lon: number; lat: numb
 
 // The place on a satellite picture; a pass's strip and track, the satellite flying along it, and its picture filling in
 // line by line in the direction of flight, the way the camera recorded it.
-function PassMap({ lon, lat, name, replay, satellite }: { lon: number; lat: number; name: string; replay: { pass: WatchedPass; pic: WatchedPicture | null } | null; satellite: string }) {
+function PassMap({ lon, lat, name, replay, satellite, onPick }: { lon: number; lat: number; name: string; replay: { pass: WatchedPass; pic: WatchedPicture | null } | null; satellite: string;
+  onPick: (lon: number, lat: number) => void }) {
+  const pickRef = useRef(onPick);
+  pickRef.current = onPick;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -236,6 +244,8 @@ function PassMap({ lon, lat, name, replay, satellite }: { lon: number; lat: numb
     quietMapErrors(m);
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.current = m;
+    m.getCanvas().style.cursor = "crosshair";
+    m.on("click", (e) => pickRef.current(e.lngLat.lng, e.lngLat.lat));
     m.on("load", () => {
       m.addSource("strip", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       m.addLayer({ id: "strip", type: "fill", source: "strip", filter: ["==", ["get", "part"], "strip"], paint: { "fill-color": "#ff5c8a", "fill-opacity": 0.16 } });
@@ -260,7 +270,7 @@ function PassMap({ lon, lat, name, replay, satellite }: { lon: number; lat: numb
     const m = map.current;
     if (!m || !ready) return;
     (m.getSource("dots") as GeoJSONSource).setData(dots());
-    m.jumpTo({ center: [lon, lat], zoom: 6 });
+    m.easeTo({ center: [lon, lat], zoom: Math.max(m.getZoom(), 6) });
     setTrack(null);
   }, [lon, lat, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -349,4 +359,82 @@ function PassMap({ lon, lat, name, replay, satellite }: { lon: number; lat: numb
       {note && <p className="small warn-text">{note}</p>}
     </div>
   );
+}
+
+// One archive picture full screen: the whole scene as map tiles you can zoom and drag, over today's satellite map,
+// with a fader between the two, the next and previous pictures, and the square around the place as a JPEG to save.
+function PictureViewer({ pics, pic, place, base, onPick, onClose }: { pics: WatchedPicture[]; pic: WatchedPicture; place: { lon: number; lat: number; name: string };
+  base: string; onPick: (p: WatchedPicture) => void; onClose: () => void }) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<maplibregl.Map | null>(null);
+  const [ready, setReady] = useState(false);
+  const [fade, setFade] = useState(1);
+  const at = pics.findIndex((p) => p.id === pic.id);
+  const go = (d: number) => { const n = pics[at + d]; if (n) onPick(n); };
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "ArrowLeft") go(-1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }); // every render: go() must see the current picture
+
+  useEffect(() => {
+    if (!el.current) return;
+    const m = startMap({
+      container: el.current,
+      style: { version: 8, sources: { base: { type: "raster", tiles: [base], tileSize: 256, maxzoom: 15, attribution: "Today's map: Sentinel-2 cloudless by EOX" } },
+        layers: [{ id: "bg", type: "background", paint: { "background-color": "#111" } }, { id: "base", type: "raster", source: "base" }] },
+      center: [place.lon, place.lat], zoom: Math.min(pic.zoom, sceneMaxZoom(pic)), maxZoom: 17, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true },
+    });
+    if (!m) return;
+    quietMapErrors(m);
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+    map.current = m;
+    m.on("load", () => {
+      m.addSource("dot", { type: "geojson", data: { type: "Point", coordinates: [place.lon, place.lat] } });
+      setReady(true);
+    });
+    return () => { m.remove(); map.current = null; setReady(false); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    if (m.getLayer("scene")) m.removeLayer("scene");
+    if (m.getLayer("dot")) m.removeLayer("dot");
+    if (m.getSource("scene")) m.removeSource("scene");
+    m.addSource("scene", { type: "raster", tiles: [sceneTiles(pic)], tileSize: 256, maxzoom: sceneMaxZoom(pic),
+      attribution: pic.archive === "landsat" ? "Landsat (USGS, Microsoft Planetary Computer)" : "Copernicus Sentinel data (Microsoft Planetary Computer)" });
+    m.addLayer({ id: "scene", type: "raster", source: "scene", paint: { "raster-opacity": fade, "raster-fade-duration": 0 } });
+    m.addLayer({ id: "dot", type: "circle", source: "dot", paint: { "circle-radius": 7, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+  }, [pic.id, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { const m = map.current; if (m && ready && m.getLayer("scene")) m.setPaintProperty("scene", "raster-opacity", fade); }, [fade, ready]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Picture, full screen" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#111", display: "flex", flexDirection: "column" }}>
+      <div className="chips-row small" style={{ padding: "8px 12px", color: "#eee", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+        <b>{ARCHIVE_NAME[pic.archive]} · {pic.platform.replace(/^landsat-/i, "Landsat ")} · {when(pic.pass_at ?? pic.at, { year: "numeric" })}</b>
+        <span>{pic.res} a pixel · {cloudText(pic)}</span>
+        <button onClick={() => go(-1)} disabled={at <= 0} aria-label="Newer picture">◀ Newer</button>
+        <span>{at + 1} of {pics.length}</span>
+        <button onClick={() => go(1)} disabled={at >= pics.length - 1} aria-label="Older picture">Older ▶</button>
+        <label style={{ display: "flex", alignItems: "center", gap: 6 }}>Today&apos;s map
+          <input type="range" min={0} max={1} step={0.05} value={fade} onChange={(e) => setFade(Number(e.target.value))} aria-label="Fade between this picture and today's map" />
+          This picture</label>
+        <a href={pictureUrl(pic, place.lon, place.lat, 768)} target="_blank" rel="noreferrer" style={{ color: "#8cc8ff" }}>Save the square round the spot (JPEG)</a>
+        {pic.archive === "s2" && <Link href={`/spotting?tab=thennow&lon=${place.lon.toFixed(5)}&lat=${place.lat.toFixed(5)}&z=14&pick=${encodeURIComponent(`s2:${pic.id}`)}`} style={{ color: "#8cc8ff" }}>Compare in Then and now</Link>}
+        <button onClick={onClose} style={{ marginLeft: "auto" }} aria-label="Close (Esc)">Close ✕</button>
+      </div>
+      <div ref={el} style={{ flex: 1, minHeight: 0 }} />
+      <p className="small" style={{ color: "#bbb", margin: 0, padding: "6px 12px" }}>
+        {pic.archive === "s1" ? "Radar: brightness is how strongly the ground echoes (rough ground and buildings bright, calm water dark), not light. "
+          : `${pic.res} a pixel: big buildings, roads, fields and ships show; people and cars do not. `}
+        Drag and zoom to look round the whole scene; past zoom {sceneMaxZoom(pic)} the picture is only enlarged. Scene {pic.id}. Esc closes, arrow keys step through the pictures.</p>
+    </div>);
 }

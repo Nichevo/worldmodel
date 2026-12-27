@@ -29,6 +29,11 @@ export const passTrack = (p: WatchedPass, lon: number, lat: number) =>
 export const pictureUrl = (p: WatchedPicture, lon: number, lat: number, size = 320) =>
   `/api/v1/watch/watched/picture?set=${p.set}&t=${encodeURIComponent(p.id)}&lon=${lon.toFixed(4)}&lat=${lat.toFixed(4)}&zoom=${p.zoom}&size=${size}`;
 
+// The whole scene as map tiles, for the full-size viewer (Landsat and radar stop at zoom 13, Sentinel-2 at 15).
+export const sceneTiles = (p: WatchedPicture) =>
+  `${typeof location !== "undefined" ? location.origin : ""}/api/v1/tiles/${p.set}/{z}/{x}/{y}?t=${encodeURIComponent(p.id)}`;
+export const sceneMaxZoom = (p: WatchedPicture) => (p.set === "s2scene" ? 15 : 13);
+
 // The box (west, south, east, north) a size x size picture cut at a zoom round a point covers (Web Mercator).
 export function pictureBox(lon: number, lat: number, zoom: number, size: number): [number, number, number, number] {
   const n = 2 ** zoom;
