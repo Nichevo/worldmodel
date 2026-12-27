@@ -707,6 +707,11 @@ export type Settings = {
   airport_hours_world: boolean; // ... the world's busiest airports too
   airport_gates_fetch: boolean; // gates and stands from OpenStreetMap, monthly
   airport_delays_fetch: boolean; // EUROCONTROL delays (Europe), FAA status (US)
+  city_suburbs_fetch: boolean; // city view: read suburbs and census figures the first time a city is opened
+  cam_trial: boolean; // city view: allow the camera counting trial
+  cam_trial_cameras: number; // cameras the trial picks
+  cam_trial_hours: number; // how long the trial runs
+  cam_trial_every_min: number; // minutes between pictures
   road_counts_fetch: boolean; // roadside traffic counts weekly (NZTA, WebTRIS, NSW)
   road_traffic_live: boolean; // the map's Road traffic now layer (TomTom tiles, not saved)
   trains_live: boolean; // the map's Trains now layer

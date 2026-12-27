@@ -79,6 +79,9 @@ export default function CityPage() {
           {c.timezone && <div><b>Time zone</b>{c.timezone.replace(/_/g, " ")}</div>}
           <div><b>Location</b>{c.lat.toFixed(2)}, {c.lon.toFixed(2)}</div>
         </div>
+        <p style={{ margin: "6px 0 0" }}>
+          <Link className="chip-btn" href={`/city/${c.city_id}/inside`}>Inside the city: 3D view, suburbs and busy hours</Link>
+        </p>
       </div>
 
       <div className="card about">

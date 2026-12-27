@@ -100,6 +100,10 @@ def _start_background() -> wiki.Background:
 
         flightpatterns.LEARNER.start(local.load_settings, rows)
         roads.COLLECTOR.start(local.load_settings)
+        if local.load_settings().get("cam_trial", True):
+            from worldmodel_api import camtrial
+
+            threading.Thread(target=camtrial.TRIAL.resume, daemon=True, name="camera-trial-resume").start()
         trains.TRAINS.start(local.load_settings)
         from worldmodel_api import gpsjam
 

@@ -1,0 +1,119 @@
+"""Inside a city: its suburbs with their census figures, how busy its counting places are through the day,
+and the camera counting trial."""
+
+from __future__ import annotations
+
+import httpx
+from fastapi import HTTPException, Query
+from fastapi.responses import FileResponse
+
+from worldmodel_api import camtrial, cityactivity, suburbs
+from worldmodel_api.cameras import CAMERAS
+from worldmodel_api.routes.cities import _city
+from worldmodel_contract import local
+from worldmodel_contract import suburbs as S
+from worldmodel_api.core import api
+
+
+def _people(c: dict) -> float | None:
+    return c.get("population") or c.get("geonames_population")
+
+
+def _with_people(c: dict) -> dict:
+    return dict(c, population=_people(c))
+
+
+def _kept_suburbs(c: dict) -> dict | None:
+    return suburbs.kept(c["city_id"])
+
+
+def _trial_public(st: dict) -> dict:
+    if not st:
+        return {"state": "none"}
+    keep = ("city_id", "city", "started", "ends", "every_min", "state", "error", "last_round", "finished", "stopped", "used", "running")
+    out = {k: st.get(k) for k in keep if k in st}
+    out["cameras"] = [{k: c.get(k) for k in ("id", "name", "about", "lat", "lon")} for c in st.get("cameras") or []]
+    return out
+
+
+@api.get("/cities/{city_id}/inside")
+def city_inside(city_id: str):
+    """What the city view needs first: the city, how far its suburbs reach, its counting places with their
+    average weekday and weekend, the whole city's day, and the camera trial's state."""
+    c = _with_people(_city(city_id))
+    km = S.radius_km(c["population"])
+    kept = _kept_suburbs(c)
+    act = cityactivity.city(float(c["lat"]), float(c["lon"]), km, (kept or {}).get("features"))
+    s = local.load_settings()
+    return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()),
+            "suburbs_covered": S.covered(c["country_id"]), "suburbs_on": bool(s.get("city_suburbs_fetch", True)),
+            "trial_settings": {k: s.get(k) for k in ("cam_trial_cameras", "cam_trial_hours", "cam_trial_every_min")}}
+
+
+@api.get("/cities/{city_id}/suburbs")
+def city_suburbs(city_id: str, fresh: bool = False):
+    """The city's suburbs (New Zealand SA2s, England and Wales MSOAs) as map outlines with their census
+    figures, read from Stats NZ or the ONS the first time (a few seconds) and kept 90 days."""
+    c = _with_people(_city(city_id))
+    if not local.load_settings().get("city_suburbs_fetch", True) and not _kept_suburbs(c):
+        raise HTTPException(409, "Suburbs are switched off in Settings > Cities > Suburbs in the city view.")
+    try:
+        return suburbs.for_city(c, fresh=fresh)
+    except suburbs.NotCovered as exc:
+        raise HTTPException(404, str(exc))
+    except (httpx.HTTPError, ValueError) as exc:
+        raise HTTPException(502, f"Could not read the suburbs ({exc.__class__.__name__}: {str(exc)[:160]}). Try again later.")
+
+
+@api.get("/cities/inside/place/{place_id:path}")
+def city_place(place_id: str, need: int = Query(2, ge=1, le=8), start: int = Query(7, ge=0, le=23),
+               end: int = Query(18, ge=1, le=24), weekend: bool = False):
+    """One counting place: its last seven days hour by hour against its own average (unusual hours marked),
+    its average weekday and weekend, and its quietest stretches of `need` hours between `start` and `end`."""
+    site = cityactivity.site(place_id)
+    if not site:
+        raise HTTPException(404, "No such counting place")
+    out = cityactivity.squares(site) if site.get("hourly") else cityactivity.summary(site)
+    out["quiet"] = cityactivity.quiet(site, need, start, end, weekend) if site.get("hourly") else []
+    return out
+
+
+@api.get("/camtrial")
+def camtrial_state():
+    """The camera counting trial: which cameras, when it ends, and what it has used so far."""
+    return _trial_public(camtrial.TRIAL.state())
+
+
+@api.post("/cities/{city_id}/camtrial")
+def camtrial_start(city_id: str):
+    """Start the camera counting trial in a city: the number of cameras, hours and minutes between pictures
+    come from Settings > Cities. New Zealand cities only (NZTA's cameras)."""
+    c = _with_people(_city(city_id))
+    if not local.load_settings().get("cam_trial", True):
+        raise HTTPException(409, "The camera counting trial is switched off in Settings > Cities.")
+    if c["country_id"] != "NZL":
+        raise HTTPException(422, "The counting trial uses NZTA's cameras, so it runs in New Zealand cities only.")
+    with httpx.Client(timeout=30, follow_redirects=True) as client:
+        cams, err = CAMERAS._source("nzta", client)
+    if not cams:
+        raise HTTPException(502, err or "Could not read NZTA's camera list.")
+    try:
+        return _trial_public(camtrial.TRIAL.start(c, local.load_settings(), cams))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@api.post("/camtrial/stop")
+def camtrial_stop():
+    return _trial_public(camtrial.TRIAL.stop())
+
+
+@api.get("/camtrial/picture")
+def camtrial_picture(cam: str, hour: str = ""):
+    """A kept picture from the trial: the camera's picture in that local hour (YYYY-MM-DD-HH, or just HH for the
+    latest such), else its latest."""
+    p = camtrial.picture(cam, hour)
+    if not p:
+        raise HTTPException(404, "No picture kept for that camera yet")
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=300"})
+
