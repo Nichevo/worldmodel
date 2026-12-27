@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Worldmodel: a globe with a rising data line, on the app's accent blue. -->
+  <rect width="64" height="64" rx="14" fill="#174a9c"/>
+  <g fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round">
+    <circle cx="32" cy="32" r="21"/>
+    <ellipse cx="32" cy="32" rx="9" ry="21"/>
+    <path d="M12.5 24h39M12.5 40h39"/>
+  </g>
+  <path d="M9 47l13-9 9 5 12-14 12-8" fill="none" stroke="#174a9c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9 47l13-9 9 5 12-14 12-8" fill="none" stroke="#f2b21c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
