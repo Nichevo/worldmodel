@@ -4,13 +4,13 @@
 // suburb figures and the camera counting trial.
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
-import CityInsideMap, { type MapColour } from "@/components/cities/CityInsideMap";
+import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
 import { DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
 import {
-  AMPM_COLOURS, breaks, busyColour, insideApi, peakColour, placeAt, RAMP, type Inside, type Suburbs, type Trial,
+  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, insideApi, peakColour, placeAt, rampFor, type Inside, type Suburbs, type Trial,
 } from "@/lib/cityinside";
 import { useTabName } from "@/lib/tabname";
 
@@ -37,6 +37,15 @@ export default function CityInsidePage() {
   const [picked, setPicked] = useState<string[]>([]);
   const [suburb, setSuburb] = useState<string | null>(null);
   const [dark, setDark] = useState(true);
+  const [hx, setHx] = useState(1.5);
+  const [kinds, setKinds] = useState<{ url: string | null; note?: string | null } | null>(null);
+  const [kindsOk, setKindsOk] = useState(true);
+  const search = useSearchParams();
+  const from: Camera | null = useMemo(() => {
+    const v = (search.get("from") ?? "").split(",").map(Number);
+    return v.length === 5 && v.every(Number.isFinite) ? { lon: v[0], lat: v[1], zoom: v[2], bearing: v[3], pitch: v[4] } : null;
+  }, [search]);
+  useEffect(() => { insideApi.buildings().then(setKinds).catch(() => setKinds({ url: null })); }, []);
   useTabName(d && `Inside ${d.city.name}`);
 
   useEffect(() => {
@@ -79,7 +88,7 @@ export default function CityInsidePage() {
   }, [colourBy, subs]);
 
   if (err) return <div className="card"><p>{err}</p><p><Link href={`/city/${id}`}>Back to the city</Link></p></div>;
-  if (!d) return <p className="muted">Loading…</p>;
+  if (!d || !kinds) return <p className="muted">Loading…</p>;
   const c = d.city;
   const linkedPlace = suburb ? places.find((p) => p.id === d.activity.suburb_place[suburb]) : null;
   const legend = colour.kind === "measure" && subs ? subs.measures[colour.id] : null;
@@ -101,6 +110,10 @@ export default function CityInsidePage() {
               <option value="none">Nothing</option>
             </select>
           </label>
+          <label className="small" title="Buildings and suburb blocks drawn taller than life, so the city stands out">Height ×
+            <input type="range" min={1} max={3} step={0.25} value={hx} onChange={(e) => setHx(Number(e.target.value))} style={{ width: 80, verticalAlign: "middle" }} aria-label="Height" />
+            {hx.toFixed(2).replace(/\.?0+$/, "")}
+          </label>
           <span className="seg sub">
             <button className={dark ? "on" : ""} onClick={() => setDark(true)}>Dark</button>
             <button className={!dark ? "on" : ""} onClick={() => setDark(false)}>Light</button>
@@ -116,14 +129,23 @@ export default function CityInsidePage() {
       </div>
 
       <div className="inside-stage">
-        <CityInsideMap lat={c.lat} lon={c.lon} km={d.radius_km} dark={dark} hour={hour} suburbs={subs} suburbPct={suburbPct} colour={colour}
+        <CityInsideMap lat={c.lat} lon={c.lon} km={d.radius_km} dark={dark} hour={hour} hx={hx} kinds={kinds.url} from={from} onKinds={setKindsOk} suburbs={subs} suburbPct={suburbPct} colour={colour}
           places={places} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
         {legend && colour.kind === "measure" && (
           <div className="inside-legend small">
             <b>{legend.name}</b>
-            <div>{RAMP.map((r, i) => <i key={r} style={{ background: r }} title={i === 0 ? `under ${colour.breaks[0]}` : `${colour.breaks[i - 1]} and up`} />)}</div>
-            <span>low</span><span style={{ float: "right" }}>high</span>
+            <div>{rampFor(colour.id).map((r, i) => <i key={r} style={{ background: r }} title={i === 0 ? `under ${colour.breaks[0]}` : `${colour.breaks[i - 1]} and up`} />)}</div>
+            <span>lowest</span><span style={{ float: "right" }}>highest</span>
           </div>
+        )}
+        {kinds.url && kindsOk && (
+          <div className="inside-bkey small" aria-label="Building colours">
+            {BUILDING_KINDS.map(([label, col]) => <span key={label}><i style={{ background: col }} />{label}</span>)}
+            <span><i style={{ background: dark ? "#4a5263" : "#cfcac2" }} />not known</span>
+          </div>
+        )}
+        {(!kinds.url || !kindsOk) && (
+          <p className="inside-note small" style={{ top: 52 }}>{kinds.note ?? "Overture's building tiles didn't load, so buildings are coloured by height."}</p>
         )}
         {!subs && d.suburbs_covered && (
           <p className="inside-note small">{subErr ?? "Reading the suburbs and their census figures (a few seconds the first time)…"}</p>
@@ -149,7 +171,7 @@ export default function CityInsidePage() {
           {suburb && subs && <SuburbCard s={subs} id={suburb} place={linkedPlace} onClose={() => setSuburb(null)} />}
           {subs && <SuburbTable s={subs} measure={measure} setMeasure={(m) => { setMeasure(m); setColourBy(m); }} picked={suburb} onPick={setSuburb} />}
           <p className="caption">
-            Building heights from OpenStreetMap through OpenFreeMap; light from where the sun is at the hour shown. Counting places:
+            Buildings from Overture Maps (mostly OpenStreetMap; what each is comes from its tags, so many show as not known), heights{hx !== 1 ? ` drawn ×${hx}` : ""}; zoomed out, each suburb stands up as a block by people per km². Light from where the sun is at the hour shown. Counting places:
             {" "}{d.activity.places.length} within {Math.round(d.radius_km * 1.25)} km ({d.activity.hourly_count} by the hour). Each is set against its own
             usual daytime level, never against another place.
           </p>

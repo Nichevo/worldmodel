@@ -2,6 +2,7 @@
 
 import { registerMap } from "@/lib/record";
 import { syncBuildings } from "@/lib/maplook";
+import CityDive, { insideHref } from "@/components/cities/CityDive";
 import { hexbin, scaleHexes, type Hex } from "@/lib/hexbin";
 import { layerData as speedLayerData, layerDone as speedLayerDone, layerDropped as speedLayerDropped, layerStart as speedLayerStart } from "@/lib/speed";
 import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
@@ -494,6 +495,7 @@ export default function WorldMap({
   layerPick.current = onFeature;
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
+  const [diveMap, setDiveMap] = useState<maplibregl.Map | null>(null);
   const onLoad = useRef<(() => void)[]>([]); // work waiting for the country layers
   const geo = useRef<GeoJSON.FeatureCollection | null>(null);
   // Zoomed in past FINE_FROM, the countries switch to finer outlines (and keep them).
@@ -600,6 +602,7 @@ export default function WorldMap({
     if (pictures) globeShow.current = addGlobeButton(m, () => globeOn.current, (on) => { saveSettings({ map_globe: on }).catch(() => undefined); });
     quietMapErrors(m, () => setDetailNote((cur) => cur ?? `${ONLINE_DOWN_NOTE} some of it is missing.`));
     map.current = m;
+    setDiveMap(m);
     onMap?.(m);
     watchPlaneBadges(m);
     const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 8 });
@@ -716,6 +719,22 @@ export default function WorldMap({
       watched.textContent = "Who watched here? Satellites this week";
       box.appendChild(document.createElement("br"));
       box.appendChild(watched);
+      // Inside the city: the biggest city near here in 3D (suburbs, busy hours), opened at this spot.
+      const dive = document.createElement("a");
+      dive.className = "small";
+      dive.href = "#";
+      dive.textContent = "Inside the city here, in 3D";
+      dive.onclick = (ev) => {
+        ev.preventDefault();
+        dive.textContent = "Finding the city…";
+        void get<{ city: { city_id: string } | null }>("/cities/inside/near", { lat: at.lat.toFixed(4), lon: at.lng.toFixed(4), km: 40 }).then((r) => {
+          if (!r.city) { dive.textContent = "No city of 50,000 people within 40 km"; return; }
+          const view = [at.lng.toFixed(5), at.lat.toFixed(5), Math.max(m.getZoom(), 11).toFixed(2), m.getBearing().toFixed(0), m.getPitch().toFixed(0)].join(",");
+          window.location.href = `${insideHref(r.city.city_id)}?from=${view}`;
+        }).catch(() => { dive.textContent = "Could not find the city"; });
+      };
+      box.appendChild(document.createElement("br"));
+      box.appendChild(dive);
       // The Query page, limited to 50 km around this point or to what the map shows now.
       const around = document.createElement("a");
       around.className = "small";
@@ -889,6 +908,7 @@ export default function WorldMap({
       clearTimeout(pending);
       ro.disconnect();
       onMap?.(null);
+      setDiveMap(null);
       // Work queued for this map must not run on the next one (React mounts twice in development).
       onLoad.current = [];
       if (map.current === m) map.current = null;
@@ -2124,6 +2144,7 @@ export default function WorldMap({
   return (
     <div className={[fill ? "map-fill" : "", mapStyle ? `map-style map-style-${mapStyle}` : ""].filter(Boolean).join(" ") || undefined}>
       <div className="map-wrap"><div ref={el} className="map" />
+        <CityDive map={diveMap} />
         {mapKey && hydrated && (
           <KeyCard k={mapKey} scale={hideScale ? null : scale} unit={unit} values={values} legend={legend}
             fuelsShown={layers.includes("power_plants") || layers.includes("power_sites")} fuels={fuels} setFuels={setFuels}

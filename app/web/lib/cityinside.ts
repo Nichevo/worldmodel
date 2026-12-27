@@ -1,6 +1,7 @@
 // Inside a city: its suburbs and census figures, its counting places set against their own averages,
 // and the camera counting trial (API /cities/{id}/inside, /suburbs, /cities/inside/place/{id}, /camtrial).
 
+import type * as maplibregl from "maplibre-gl";
 import { get, send } from "@/lib/api";
 
 export type Measure = { name: string; unit: string; decimals: number; about: string };
@@ -46,6 +47,7 @@ export const insideApi = {
   place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean } = {}) =>
     get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined }),
   trial: () => get<Trial>("/camtrial"),
+  buildings: () => get<{ url: string | null; release?: string | null; note?: string | null }>("/cities/inside/buildings"),
   startTrial: (id: string) => send<Trial>("POST", `/cities/${encodeURIComponent(id)}/camtrial`),
   stopTrial: () => send<Trial>("POST", "/camtrial/stop"),
 };
@@ -88,8 +90,35 @@ export function peakColour(h: number | null | undefined): string {
 }
 export const AMPM_COLOURS: Record<string, string> = { am: "#4dabf7", pm: "#ff922b", even: "#adb5bd" };
 
-// A colour ramp for a census figure across the city's suburbs (quantile breaks, light to strong).
-export const RAMP = ["#1b2a41", "#23466b", "#2d6a8f", "#3d8fae", "#5fb4c3", "#94d6cf", "#d4f1de"];
+// A colour ramp for a census figure across the city's suburbs (quantile breaks): red for the lowest seventh of
+// suburbs through yellow to green for the highest; turned round for figures where more is worse.
+export const RAMP = ["#d7301f", "#f46d43", "#fdae61", "#fee08b", "#d9ef8b", "#91cf60", "#1a9850"];
+export const MORE_IS_WORSE = new Set(["unemployed", "damp"]);
+export const rampFor = (measure: string) => (MORE_IS_WORSE.has(measure) ? [...RAMP].reverse() : RAMP);
+
+// Building kinds, from Overture Maps' subtype and class (mostly OpenStreetMap's building tags).
+export const BUILDING_KINDS: [string, string, string[], string[]][] = [
+  // [label, colour, classes, subtypes]
+  ["Houses", "#e8b86d", ["house", "detached", "semidetached_house", "terrace", "bungalow", "static_caravan", "cabin", "farm", "hut"], []],
+  ["Flats", "#ff922b", ["apartments", "dormitory", "residential"], ["residential"]],
+  ["Shops", "#f06595", ["retail", "supermarket", "kiosk", "shop"], []],
+  ["Offices", "#4dabf7", ["office", "commercial", "hotel"], ["commercial"]],
+  ["Industry", "#9775fa", ["industrial", "warehouse", "factory", "manufacture", "storage_tank", "silo"], ["industrial", "agricultural"]],
+  ["Schools", "#51cf66", ["school", "university", "college", "kindergarten"], ["education"]],
+  ["Health", "#ff6b6b", ["hospital", "clinic"], ["medical"]],
+  ["Community", "#ffd43b", ["church", "chapel", "cathedral", "mosque", "temple", "synagogue", "civic", "public", "government", "fire_station", "police", "library", "sports_hall", "stadium"], ["civic", "religious", "entertainment", "military"]],
+  ["Transport and parking", "#99a3b3", ["parking", "garage", "garages", "carport", "train_station", "transportation", "hangar"], ["transportation"]],
+  ["Sheds and other", "#6c7480", ["shed", "roof", "greenhouse", "service"], ["outbuilding", "service"]],
+];
+
+export function buildingColour(dark: boolean): maplibregl.ExpressionSpecification {
+  const e: unknown[] = ["case"];
+  for (const [, colour, classes] of BUILDING_KINDS) if (classes.length) e.push(["in", ["coalesce", ["get", "class"], ""], ["literal", classes]], colour);
+  for (const [, colour, , subtypes] of BUILDING_KINDS) if (subtypes.length) e.push(["in", ["coalesce", ["get", "subtype"], ""], ["literal", subtypes]], colour);
+  e.push(dark ? "#4a5263" : "#cfcac2");
+  return e as maplibregl.ExpressionSpecification;
+}
+
 export function breaks(values: number[], n = RAMP.length): number[] {
   const v = values.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
   if (!v.length) return [];

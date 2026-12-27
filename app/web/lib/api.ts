@@ -710,6 +710,7 @@ export type Settings = {
   airport_gates_fetch: boolean; // gates and stands from OpenStreetMap, monthly
   airport_delays_fetch: boolean; // EUROCONTROL delays (Europe), FAA status (US)
   city_suburbs_fetch: boolean; // city view: read suburbs and census figures the first time a city is opened
+  city_building_kinds: boolean; // city view: colour buildings by what they are (Overture Maps)
   cam_trial: boolean; // city view: allow the camera counting trial
   cam_trial_cameras: number; // cameras the trial picks
   cam_trial_hours: number; // how long the trial runs
