@@ -40,6 +40,7 @@ import { journeyLines, journeyText, nowText, planeJourney, shipJourney, shipsAtQ
 import { LIVE_CACHE_MAX_AGE_MS, readLast, saveLast, withLast } from "@/lib/liveCache";
 import { PlanePhotos } from "./PlanePhotos";
 import HistoricCard from "./HistoricCard";
+import WatchedPopup from "./WatchedPopup";
 import { AirlineLogo, PlaneCard, PlaneFlag, ShipCard, type Plane } from "@/components/LiveTables";
 import FlightProfile from "@/components/FlightProfile";
 import { AirportRoutesCard, RouteCard, RoutesBar } from "@/components/Routes";
@@ -496,6 +497,7 @@ export default function WorldMap({
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [diveMap, setDiveMap] = useState<maplibregl.Map | null>(null);
+  const [watchAt, setWatchAt] = useState<{ lon: number; lat: number } | null>(null);   // right-click > Satellite pictures of this spot
   const onLoad = useRef<(() => void)[]>([]); // work waiting for the country layers
   const geo = useRef<GeoJSON.FeatureCollection | null>(null);
   // Zoomed in past FINE_FROM, the countries switch to finer outlines (and keep them).
@@ -712,11 +714,18 @@ export default function WorldMap({
       then.href = `/spotting?tab=thennow&lon=${at.lng.toFixed(5)}&lat=${at.lat.toFixed(5)}&z=${Math.max(12, Math.min(17, Math.round(m.getZoom() + 2)))}`;
       then.textContent = "Then and now: older pictures of this place";
       box.appendChild(then);
+      // Satellite pictures of this spot: a card on this map with this week's public pictures, each opening full screen.
+      const pics = document.createElement("button");
+      pics.className = "link small";
+      pics.textContent = "Satellite pictures of this spot (this week)";
+      pics.onclick = () => { askPop?.remove(); setWatchAt({ lon: at.lng, lat: at.lat }); };
+      box.appendChild(document.createElement("br"));
+      box.appendChild(pics);
       // Satellite > Who watched here: the satellites that passed over this spot this week and the pictures they left.
       const watched = document.createElement("a");
       watched.className = "small";
       watched.href = `/spotting?tab=watched&lon=${at.lng.toFixed(4)}&lat=${at.lat.toFixed(4)}`;
-      watched.textContent = "Who watched here? Satellites this week";
+      watched.textContent = "Who watched here? Every satellite pass";
       box.appendChild(document.createElement("br"));
       box.appendChild(watched);
       // Inside the city: the biggest city near here in 3D (suburbs, busy hours), opened at this spot.
@@ -2145,6 +2154,7 @@ export default function WorldMap({
     <div className={[fill ? "map-fill" : "", mapStyle ? `map-style map-style-${mapStyle}` : ""].filter(Boolean).join(" ") || undefined}>
       <div className="map-wrap"><div ref={el} className="map" />
         <CityDive map={diveMap} />
+        {watchAt && <WatchedPopup map={diveMap} lon={watchAt.lon} lat={watchAt.lat} onClose={() => setWatchAt(null)} />}
         {mapKey && hydrated && (
           <KeyCard k={mapKey} scale={hideScale ? null : scale} unit={unit} values={values} legend={legend}
             fuelsShown={layers.includes("power_plants") || layers.includes("power_sites")} fuels={fuels} setFuels={setFuels}
