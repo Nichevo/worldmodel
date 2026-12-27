@@ -9,10 +9,10 @@ from fastapi.responses import FileResponse
 
 from worldmodel_api import camtrial, cityactivity, suburbs
 from worldmodel_api.cameras import CAMERAS
-from worldmodel_api.routes.cities import _city
+from worldmodel_api.routes.cities import DIST_KM, _city
 from worldmodel_contract import local
 from worldmodel_contract import suburbs as S
-from worldmodel_api.core import api
+from worldmodel_api.core import _has_cities, api, rows
 
 
 def _people(c: dict) -> float | None:
@@ -63,6 +63,31 @@ def city_suburbs(city_id: str, fresh: bool = False):
         raise HTTPException(404, str(exc))
     except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(502, f"Could not read the suburbs ({exc.__class__.__name__}: {str(exc)[:160]}). Try again later.")
+
+
+@api.get("/cities/inside/buildings")
+def city_buildings():
+    """Where the browser reads what each building is from: the newest Overture Maps buildings tiles (PMTiles),
+    found the first time and checked again weekly. Off in Settings: none."""
+    if not local.load_settings().get("city_building_kinds", True):
+        return {"url": None, "note": "Building kinds are switched off in Settings > Inside a city."}
+    return suburbs.overture_buildings()
+
+
+@api.get("/cities/inside/near")
+def city_near(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge=-180, le=180), km: float = Query(25, gt=0, le=100)):
+    """The city whose Inside the city view fits a map centred here: the biggest city (50,000 people or more)
+    within km, else none. The main map offers it once you zoom in."""
+    if not _has_cities():
+        return {"city": None}
+    got = rows(f"""SELECT * FROM (SELECT c.city_id, c.name, c.country_id, c.lat, c.lon, coalesce(c.population, 0) AS population,
+                       {DIST_KM} AS km FROM cities c WHERE coalesce(c.population, 0) >= 50000 AND c.lat IS NOT NULL
+                       AND c.lat BETWEEN ? AND ?)
+                   WHERE km <= ? ORDER BY population DESC LIMIT 1""", [lat, lat, lon, lat - km / 100, lat + km / 100, km])
+    if not got:
+        return {"city": None}
+    c = got[0]
+    return {"city": {**c, "km": round(c["km"], 1), "suburbs": S.covered(c["country_id"])}}
 
 
 @api.get("/cities/inside/place/{place_id:path}")

@@ -3720,3 +3720,9 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 
 /* Satellite > Who watched here: map beside the pictures, one above the other on narrow screens */
 @media (max-width: 900px) { .watched-split { grid-template-columns: minmax(0, 1fr) !important; } }
+.city-dive { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; padding: 6px 14px; border-radius: 18px;
+  background: #12151c; color: #fff !important; font-weight: 600; font-size: 0.9rem; box-shadow: 0 2px 10px rgba(0,0,0,0.35); text-decoration: none; }
+.city-dive:hover { background: #ff922b; color: #12151c !important; }
+.inside-bkey { position: absolute; right: 12px; bottom: 28px; max-width: 280px; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px;
+  border-radius: 6px; background: rgba(18,21,28,0.85); color: #e9ecef; }
+.inside-bkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }

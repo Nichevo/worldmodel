@@ -41,7 +41,7 @@ const FONT = LABEL_FONT;
 export const DETAIL_PREFIX = "bm-";
 
 let protocolAdded = false;
-function addProtocol() {
+export function addPmtilesProtocol() {
   if (protocolAdded) return;
   const p = new Protocol();
   maplibregl.addProtocol("pmtiles", p.tile);
@@ -228,7 +228,7 @@ async function addDetailNow(m: maplibregl.Map, mode: BaseMap): Promise<string | 
   } else {
     const st = await baseMapStatus().catch(() => null);
     if (!st || !st.files.length) return null;
-    addProtocol();
+    addPmtilesProtocol();
     const origin = typeof location !== "undefined" ? location.origin : "";
     sources = st.files.map((f) => {
       const id = `detail-${f.region.toLowerCase()}`;

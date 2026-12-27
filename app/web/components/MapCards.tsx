@@ -643,6 +643,7 @@ export function CityCard({ id }: { id: string }) {
         <p className="small" style={{ margin: "4px 0" }}><b>Distance to</b> {dist.data.key.slice(0, 4).map((k) => `${k.name} ${n0(k.km)} km`).join(" · ")}</p>)}
       <div className="mc-links small">
         <a href={`/city/${encodeURIComponent(c.city_id)}`}><b>Open city page</b></a>
+        <a href={`/city/${encodeURIComponent(c.city_id)}/inside`}><b>Inside the city, in 3D</b></a>
         <a href={`/stress`}>City stress</a>
         <AskButton title={c.name} entity={c.country_id} parts={() => [{ key: "city", kind: "data", label: `${c.name} city card`, text: [
           `${c.name}, ${c.country ?? c.country_id}: ${pop ?? "?"} people`, stress ? `${stress.name} ${stress.score} (${stress.rank} of ${stress.of}): ${stress.parts.map((x) => `${x.name} ${x.points}`).join(", ")}` : "",

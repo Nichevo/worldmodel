@@ -16,6 +16,7 @@ import math
 import re
 import threading
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -311,3 +312,57 @@ def for_city(city: dict, client: httpx.Client | None = None, fresh: bool = False
             tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
             local.swap(tmp, path)
         return out
+
+
+# ----------------------------------------------------------------------------- what each building is
+OVERTURE_TILES = "https://tiles.overturemaps.org"
+OVERTURE_KEEP_DAYS = 7
+
+
+def overture_candidates(today: date, days: int = 180) -> list[str]:
+    """Overture's release names to try, newest first: it releases about monthly on a Wednesday, named like
+    2026-11-19.0 (a later fix of the same release is .1)."""
+    out = []
+    for back in range(days):
+        d = today - timedelta(days=back)
+        if d.weekday() == 2:
+            out += [f"{d.isoformat()}.1", f"{d.isoformat()}.0"]
+    return out
+
+
+def overture_buildings(client: httpx.Client | None = None, fresh: bool = False) -> dict:
+    """Where the newest Overture Maps buildings tiles are (a PMTiles file the browser reads in pieces), found by
+    trying release names; the answer is kept a week. Overture's buildings say what each one is (house, shop,
+    office, factory, school, hospital...), mostly from OpenStreetMap, and carry heights."""
+    path = folder().parent / "overture_buildings.json"
+    if not fresh:
+        try:
+            kept = json.loads(path.read_text(encoding="utf-8"))
+            if time.time() - float(kept.get("checked_at") or 0) < OVERTURE_KEEP_DAYS * 86400:
+                return kept
+        except (OSError, ValueError):
+            pass
+    own = client is None
+    client = client or httpx.Client(timeout=15, headers=UA, follow_redirects=True)
+    found, error = None, None
+    try:
+        for name in overture_candidates(date.today()):
+            url = f"{OVERTURE_TILES}/{name}/buildings.pmtiles"
+            try:
+                r = client.get(url, headers={"Range": "bytes=0-6"})
+            except httpx.HTTPError as exc:
+                error = f"{exc.__class__.__name__}"
+                break
+            if r.status_code in (200, 206) and r.content[:7] == b"PMTiles":
+                found = {"release": name, "url": url}
+                break
+    finally:
+        if own:
+            client.close()
+    out = {"checked_at": time.time(), **(found or {"release": None, "url": None}),
+           "note": None if found else f"Overture's building tiles could not be found ({error or 'no release in the last six months'})."}
+    if found or not path.exists():
+        tmp = local.spare(path)
+        tmp.write_text(json.dumps(out), encoding="utf-8")
+        local.swap(tmp, path)
+    return out

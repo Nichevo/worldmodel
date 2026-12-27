@@ -240,3 +240,33 @@ def test_routes(home, monkeypatch):
     monkeypatch.setattr(cityinside, "_city", lambda cid: dict(CITY, country_id="AUS", country="Australia"))
     assert c.post("/api/v1/cities/1/camtrial").status_code == 422
     assert c.get("/api/v1/camtrial").json()["state"] == "none"
+
+
+# ----------------------------------------------------------------------------- building kinds, the main map
+def test_overture_release_found_and_kept(home):
+    from datetime import date as _d
+
+    names = suburbs.overture_candidates(_d(2026, 12, 28), days=30)
+    assert names[:2] == ["2026-12-23.1", "2026-12-23.0"] and all(n[:10] <= "2026-12-28" for n in names)
+    seen = []
+
+    def answer(r):
+        seen.append(str(r.url))
+        return httpx.Response(206, content=b"PMTiles\x03") if "/2026-12-16.0/" in str(r.url) else httpx.Response(404)
+
+    got = suburbs.overture_buildings(httpx.Client(transport=httpx.MockTransport(answer)))
+    assert got["release"] == "2026-12-16.0" and got["url"].endswith("/2026-12-16.0/buildings.pmtiles")
+    again = suburbs.overture_buildings(httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    assert again["url"] == got["url"]
+
+
+def test_near_city_route(home, monkeypatch):
+    from worldmodel_api.routes import cityinside
+
+    monkeypatch.setattr(cityinside, "_has_cities", lambda: True)
+    monkeypatch.setattr(cityinside, "rows", lambda sql, params: [{"city_id": "1", "name": "Auckland", "country_id": "NZL", "lat": -36.85, "lon": 174.76, "population": 1, "km": 3.21}])
+    c = TestClient(main.app)
+    got = c.get("/api/v1/cities/inside/near", params={"lat": -36.86, "lon": 174.77}).json()
+    assert got["city"]["name"] == "Auckland" and got["city"]["km"] == 3.2 and got["city"]["suburbs"]
+    monkeypatch.setattr(cityinside, "rows", lambda sql, params: [])
+    assert c.get("/api/v1/cities/inside/near", params={"lat": 0, "lon": 0}).json() == {"city": None}
