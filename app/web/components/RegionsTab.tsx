@@ -128,16 +128,17 @@ function Alongside({ d, outlook }: { d: Detail; outlook: PriceOutlook | null }) 
     return () => { live = false; };
   }, [idKey]);
   const months = d.rain_months ?? [];
+  const usualName = `Usual (${d.weather?.base ?? "1991-2020"})`;
   const rainOpt = useMemo(() => (): echarts.EChartsOption => ({
-    grid: { left: 40, right: 8, top: 22, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 11.5 }, data: ["Rain this month", "Usual (1991-2020)"] },
+    grid: { left: 40, right: 8, top: 22, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 11.5 }, data: ["Rain this month", usualName] },
     tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${Math.round(v)} mm` : "–") },
     xAxis: { type: "category", data: months.map((m) => dayText(m.month, { year: false })), axisLabel: { fontSize: 11.5 } },
     yAxis: { type: "value", axisLabel: { fontSize: 11.5 }, name: "mm", nameTextStyle: { fontSize: 11.5 } },
     series: [
       { name: "Rain this month", type: "bar", color: "#1c7ed6", data: months.map((m) => ({ value: m.rain_mm, itemStyle: { color: m.rain_mm != null && m.usual_mm != null && m.rain_mm < m.usual_mm * 0.6 ? "#c2410c" : "#1c7ed6" } })) },
-      { name: "Usual (1991-2020)", type: "line", symbol: "none", color: "#52514e", lineStyle: { type: "dashed", color: "#52514e" }, data: months.map((m) => m.usual_mm) },
+      { name: usualName, type: "line", symbol: "none", color: "#52514e", lineStyle: { type: "dashed", color: "#52514e" }, data: months.map((m) => m.usual_mm) },
     ],
-  }), [months]);
+  }), [months, usualName]);
   const soilOpt = useMemo(() => (): echarts.EChartsOption => ({
     grid: { left: 40, right: 8, top: 22, bottom: 22 }, legend: { top: 0, textStyle: { fontSize: 11.5 }, data: ["Range since 2015", "This month"] },
     tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? v.toFixed(2) : "–") },
@@ -194,7 +195,7 @@ function Alongside({ d, outlook }: { d: Detail; outlook: PriceOutlook | null }) 
         (weather) or the world (prices).</p>
       <div className="region-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))" }}>
         {months.length > 0 && <div><h4>Rain by month</h4><EChart option={rainOpt} height={180} label={`Rain by month, ${d.name}`} />
-          <p className="caption">Bars: rain in each of the last 12 months (orange when under 60% of usual). Dashed line: that month&apos;s 1991-2020 average.</p></div>}
+          <p className="caption">Bars: rain in each of the last 12 months (orange when under 60% of usual). Dashed line: that month&apos;s {d.weather?.base ?? "1991-2020"} average.</p></div>}
         {months.some((m) => m.soil != null) && <div><h4>Topsoil moisture by month</h4><EChart option={soilOpt} height={180} label={`Topsoil moisture by month, ${d.name}`} />
           <p className="caption">Water in the top 7 cm of soil (m³ per m³). Grey band: driest to wettest for that month since 2015.</p></div>}
         {c && <div><h4>Warming since {c.rows[0]?.year}</h4><EChart option={warmOpt} height={180} label={`Yearly temperature against ${c.base[0]}-${c.base[1]}, ${d.name}`} />
@@ -411,7 +412,7 @@ function WhatThisShows({ count }: { count: number }) {
         usual for the date, so &quot;browner than usual&quot; means the same thing in both halves, and the summary lines can mix them fairly.</p>
       <p><b>Forecasts</b> (switch them off with Show forecasts): right of a chart, the usual range for the coming weeks (and, for an open region, a rough guess of where greenness is heading, drawn only where it has done better than the usual range in that region&apos;s own past);
         beside it, forecast rain for the next 16 days; for an open region, the weather outlook for the coming months and USDA&apos;s production forecast for the country.</p>
-      <p><b>The rain check</b> asks whether the weather backs it up, from rain in the last 60 days against 1991-2020 and topsoil moisture
+      <p><b>The rain check</b> asks whether the weather backs it up, from rain in the last 60 days against 1991-2020 (against the years since 2015 until a region&apos;s longer record is in) and topsoil moisture
         against the same weeks since 2015, at one point in the region:</p>
       <ul className="small" style={{ marginTop: 0 }}>
         <li className="check-agrees"><b>Agrees</b>: browner with a dry spell, greener with a wet one, or usual with usual rain. The signal is probably real.</li>
@@ -445,9 +446,9 @@ function KeyPct({ p, ahead = true }: { p?: RegionPct; ahead?: boolean }) {
     "The typical sample field's greenness over the last 45 days against its own usual for those dates"]);
   if (p?.below != null) rows.push([`${p.below}%`, "fields well below", p.below >= 50 ? textIn(VERDICT_COLOUR.browner) : "#343a40", "Share of sample fields 0.15 or more below their usual greenness"]);
   if (p?.above != null) rows.push([`${p.above}%`, "fields well above", p.above >= 50 ? textIn(VERDICT_COLOUR.greener) : "#343a40", "Share of sample fields 0.15 or more above their usual greenness"]);
-  if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? textIn(VERDICT_COLOUR.browner) : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against the 1991-2020 normal"]);
+  if (p?.rain != null) rows.push([`${p.rain}%`, "rain, 60 days", p.rain < 60 ? textIn(VERDICT_COLOUR.browner) : p.rain > 140 ? "#1c7ed6" : "#343a40", "Rain in the last 60 days against what is usual there (1991-2020, or since 2015 until the longer record is in)"]);
   if (ahead && p?.rain_next != null) rows.push([`${p.rain_next}%`, "rain, next 16 days", p.rain_next < 60 ? textIn(VERDICT_COLOUR.browner) : p.rain_next > 140 ? "#1c7ed6" : "#343a40",
-    "Forecast rain for the next 16 days (Open-Meteo) against the 1991-2020 normal for those days"]);
+    "Forecast rain for the next 16 days (Open-Meteo) against what is usual for those days (1991-2020, or since 2015 until the longer record is in)"]);
   if (!rows.length) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 78 }}>
@@ -509,6 +510,7 @@ function PaceWords({ p }: { p?: RegionPace }) {
     {p.every_days != null && <>Sample fields are read again every {p.every_days} days{bl && bl.unread > 0 ? ` (stretched while ${bl.unread.toLocaleString()} of ${bl.fields.toLocaleString()} fields wait for their first reading)` : ""}. </>}
     <span title="Open-Meteo's free service allows 10,000 calls a day for the whole app; a long history request counts as many. Change the allowance in Settings.">
       Weather calls today {p.weather_used.toLocaleString()} of {p.weather_budget.toLocaleString()}{p.weather_stopped ? " (Open-Meteo said too many requests: the rest waits for tomorrow)" : ""}.</span>
+    {p.rain_checks && p.rain_checks.have < p.rain_checks.of && <> {p.rain_checks.have} of {p.rain_checks.of} regions have a rain check so far; about ten more get one each day.</>}
   </>;
 }
 
@@ -553,7 +555,7 @@ function RegionForecasts({ w, usda, name, country }: { w?: WeatherAhead | null; 
             <td className="num" style={{ color: m.rain_pct != null && m.rain_pct < 80 ? textIn(VERDICT_COLOUR.browner) : m.rain_pct != null && m.rain_pct > 125 ? "#1c7ed6" : undefined }}>{m.rain_pct != null ? `${m.rain_pct}%` : "–"}</td>
             <td className="num">{sign(m.temp_diff, " °C")}</td></tr>)}</tbody></table></div>}
         <p className="caption">Next 16 days: Open-Meteo&apos;s forecast. Months: ECMWF&apos;s seasonal forecast (SEAS5, average of its runs) through Open-Meteo, against
-          {w.months.some((m) => m.own_normal) ? " the model's own normal for the month" : " the 1991-2020 normal at this point"}. Seasonal forecasts are a lean, not a promise: they are right
+          {w.months.some((m) => m.own_normal) ? " the model's own normal for the month" : ` the ${w.base ?? "1991-2020"} average at this point`}. Seasonal forecasts are a lean, not a promise: they are right
           more often than chance, not every time.{w.error ? ` Not read: ${w.error}.` : ""}</p>
       </div>}
       {usda && usda.length > 0 && <div>
@@ -757,7 +759,7 @@ export default function RegionsTab({ view, focus }: { view?: string | null; focu
               : `Line: the typical sample field every ten days. Grey: the usual range for the date.${showAhead && (shown.ahead?.length ?? 0) > 0 ? ` Right of the dotted line: the usual range ahead${here?.guess_check?.show ? " and a rough guess (dashed purple)" : ""}.` : ""}`}</p>
             {chartMode === "year" && showAhead && (here?.ahead?.length ?? 0) > 0 && <Fold head="How far to trust the lines ahead"><GuessCaption g={here!.guess_check} /></Fold>}
           </> : <p className="small muted">{waiting(shown)}</p>}
-          {shown.weather && <p className="small">Rain in the last 60 days to {dayText(shown.weather.to)}: {shown.weather.rain_mm} mm against {shown.weather.normal_mm ?? "–"} mm usual
+          {shown.weather && <p className="small">Rain in the last 60 days to {dayText(shown.weather.to)}: {shown.weather.rain_mm} mm against {shown.weather.normal_mm ?? "–"} mm usual{shown.weather.base ? ` (${shown.weather.base})` : ""}
             ({shown.weather.rain_pct ?? "–"}%){shown.weather.soil_words ? `; ${shown.weather.soil_words}` : ""}.</p>}
           {shown.note && shown.fields > 0 && <p className="small muted">{shown.note}</p>}
         </div>}

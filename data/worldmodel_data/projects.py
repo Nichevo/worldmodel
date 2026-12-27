@@ -35,7 +35,7 @@ SOURCES: list[tuple[str, str, str | None, str | None, float]] = [
     ("proj_gem_chemicals", "GEM chemicals", "chemicals", "size", 1.0),
     ("steel_plants", "GEM steel", "steel", "capacity", 0.001),  # thousand tonnes to million
     ("cement_plants", "GEM cement", "cement", "capacity", 1.0),
-    ("big_mines", "Big mines", "mine", "capacity", 1.0),
+    ("big_mines", "Big mines", "mine", "capacity", 1e-6),  # tonnes to million
     ("big_fields", "Big oil and gas fields", "oil_gas", "reserves_mboe", 1.0),
     ("lng_terminals", "GEM LNG terminals", "lng", "capacity", 1.0),
     ("proj_nz_infra_pipeline", "Te Waihanga", None, None, 1.0),
@@ -96,6 +96,8 @@ def row_of(layer: str, short: str, kind: str | None, size_field: str | None, sca
     k = kind or p.get("kind")
     if k not in spec.KINDS:
         return None
+    if k == "oil_gas" and "offshore" in str(p.get("setting") or "").lower():
+        return None  # at sea: satellite pictures show water, whatever is being built
     size = p.get(size_field) if size_field else p.get("size")
     try:
         size = round(float(size) * scale, 3) if size not in (None, "") else None
@@ -105,7 +107,7 @@ def row_of(layer: str, short: str, kind: str | None, size_field: str | None, sca
     if not name:
         return None
     out = {"id": str(p.get("id") or f"{layer}:{p.get('osm') or round(at[0], 4)}_{round(at[1], 4)}"), "name": name, "kind": k,
-           "size": size, "unit": spec.KINDS[k]["unit"], "status": status, "country": p.get("country"), "source": short,
+           "size": size, "unit": spec.KINDS[k]["unit"] or (p.get("unit") if size else None), "status": status, "country": p.get("country"), "source": short,
            "lon": round(at[0], 5), "lat": round(at[1], 5)}
     if layer == spec.SITES:
         out["id"] = f"osm:{p.get('osm') or out['id']}"

@@ -46,7 +46,7 @@ def projects_candidates(most: int = 50):
     have = {p["src"] for p in d["projects"].values()}
     near = [(p["kind"], p["lon"], p["lat"]) for p in d["projects"].values()]
     cands = projectwatch.candidates(rows)
-    order = projectwatch.pick_order(cands, s, have, set(d["removed"]), near)
+    order = projectwatch.pick_order(cands, s, have, set(d["removed"]), near, projectwatch._live(d))
     return {"listed": len(cands), "would_add": len(order),
             "next": [{k: c.get(k) for k in ("id", "name", "kind", "size", "unit", "country", "sources", "lon", "lat")} for c in order[:max(1, min(most, 500))]]}
 

@@ -136,15 +136,90 @@ def test_weather_refresh_asks_only_new_days(home):
         return R({"daily": daily})
 
     d = regionwatch.weather_refresh("canterbury", get=get, today=TODAY)
-    # a new region: one request from 1991 gives the normal, the recent days and the climate years
-    assert len(asked) == 1 and asked[0]["start_date"] == "1991-01-01" and "temperature_2m_mean" in asked[0]["daily"]
+    # a new region: the years since 2015 give a rain check against themselves
+    assert len(asked) == 1 and asked[0]["start_date"] == "2015-01-01" and "temperature_2m_mean" in asked[0]["daily"]
     assert len(d["recent"]["rain"]) == (TODAY - date(2015, 1, 1)).days + 1
+    w = regionwatch.weather_check("canterbury")
+    assert w["rain_pct"] == 100 and w["base"] == f"2015-{TODAY.year - 1}" and regionwatch._held("canterbury") == (True, False)
+    assert len(regionwatch.rain_months("canterbury")) == 12 and regionwatch.rain_months("canterbury")[0]["usual_mm"]
+    # the years before that come later, and the two make the 1991-2020 normals
+    d = regionwatch.normals_refresh("canterbury", get=get, today=TODAY)
+    assert len(asked) == 2 and (asked[1]["start_date"], asked[1]["end_date"]) == ("1991-01-01", "2014-12-31")
+    regionwatch.normals_refresh("canterbury", get=get, today=TODAY)
+    assert len(asked) == 2 and regionwatch._held("canterbury") == (True, True) and "early_temp" not in d
+    assert len(d["normal_temp"]["temp"]) == len(d["normal"]["rain"])
     assert len(d["normal"]["rain"]) == (date(2020, 12, 31) - date(1991, 1, 1)).days + 1
     years = regionwatch._read(regionwatch._climate_file("canterbury"), {}).get("years") or {}
     assert min(years) == "1991" and max(years) == str(TODAY.year - 1)
     regionwatch.weather_refresh("canterbury", get=get, today=TODAY + timedelta(days=7), force=True)
-    assert len(asked) == 2 and date.fromisoformat(asked[1]["start_date"]) >= TODAY - timedelta(days=31)
-    assert regionwatch.weather_check("canterbury")["rain_pct"] == 100
+    assert len(asked) == 3 and date.fromisoformat(asked[2]["start_date"]) >= TODAY - timedelta(days=31)
+    w = regionwatch.weather_check("canterbury")
+    assert w["rain_pct"] == 100 and w["base"] == "1991-2020"
+
+
+def test_rain_is_asked_up_to_the_utc_day(home, monkeypatch):
+    class NzMorning(date):  # 1:20 am on the 28th in New Zealand, still the 27th in UTC
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 28)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 27, 12, 20, tzinfo=tz)
+    monkeypatch.setattr(regionwatch, "date", NzMorning)
+    monkeypatch.setattr(regionwatch, "datetime", Clock)
+    asked = []
+
+    class Refused:
+        status_code, text = 400, "end_date is out of allowed range"
+
+    def get(url, params):
+        asked.append(params["end_date"])
+        return Refused()
+    with pytest.raises(RuntimeError, match="out of allowed range"):
+        regionwatch.weather_refresh("canterbury", get=get)
+    assert asked == ["2026-12-27"]
+    assert regionwatch.om_use()["used"] == 0  # a refused request does not use up the day's allowance
+
+
+def test_a_failing_region_does_not_hold_up_the_others(home, monkeypatch):
+    rs = [{"id": "a", "core": True, "name": "A"}, {"id": "b", "name": "B"}, {"id": "c", "name": "C"}]
+    assert [r["id"] for r in regionwatch._weather_order(rs)] == ["a", "b", "c"]
+    regionwatch._write(regionwatch._weather_fails(), {"a": "2026-12-27T00:00:00+00:00", "b": "2026-12-20T00:00:00+00:00"})
+    assert [r["id"] for r in regionwatch._weather_order(rs)] == ["c", "b", "a"]
+
+
+def test_every_region_gets_a_rain_check_before_the_long_histories(home, monkeypatch):
+    rs = [{"id": i, "name": i, "core": i == "a"} for i in "abc"]
+    done = []
+    held = {"a": (True, False), "b": (False, False), "c": (False, False)}
+    monkeypatch.setattr(regionwatch, "active", lambda s: rs)
+    monkeypatch.setattr(regionwatch, "_held", lambda rid: held[rid])
+
+    def recent(rid):
+        done.append(("recent", rid))
+        if rid == "b":
+            raise RuntimeError("timed out")
+        held[rid] = (True, held[rid][1])
+
+    def normals(rid):
+        done.append(("normals", rid))
+        if rid == "c":
+            raise regionwatch.Deferred("used")
+    monkeypatch.setattr(regionwatch, "weather_refresh", recent)
+    monkeypatch.setattr(regionwatch, "normals_refresh", normals)
+    monkeypatch.setattr(regionwatch, "climate_refresh", lambda rid, backfill=True: done.append(("climate", rid)) if backfill else None)
+    monkeypatch.setattr(regionwatch, "land_check", lambda rid: None)
+    monkeypatch.setattr(regionwatch, "pick_samples", lambda rid, want=None: None)
+    monkeypatch.setattr(regionwatch, "due_samples", lambda every: [])
+    monkeypatch.setattr(regionwatch, "samples", dict)
+    monkeypatch.setattr(regionwatch, "candidates", lambda box: [])
+    for r in rs:
+        r["box"] = [0, 0, 1, 1]
+    regionwatch.work_once({"region_forecasts": False, "price_outlook_fetch": False, "watch_consents": False}, pause=0)
+    assert done == [("recent", "a"), ("recent", "b"), ("recent", "c"), ("normals", "a"), ("normals", "c")]
+    assert list(regionwatch._read(regionwatch._weather_fails(), {})) == ["b"]
 
 
 # ----------------------------------------------------------------------------- homes consented

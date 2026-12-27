@@ -16,7 +16,8 @@ export type ProjectRow = {
 export type ProjectList = { projects: ProjectRow[]; working: string | null; folder: string; started: string | null; waiting: number | null;
   kinds: Record<string, KindInfo>; stages: { id: StageId; label: string; what: string }[]; lives: Record<Life, string>; ends: Record<string, string>; attribution: string };
 export type Pic = { src: string; date: string; label: string; metres?: number | null; release?: number };
-export type SeriesRow = { day: string; picture_day: string | null; cloudy: boolean; worked?: number | null; built?: number | null; sections?: (number | null)[]; radar?: boolean };
+export type SeriesRow = { day: string; picture_day: string | null; cloudy: boolean; worked?: number | null; built?: number | null; sections?: (number | null)[]; radar?: boolean;
+  snow?: boolean; base?: number; base_built?: number | null; base_day?: string }; // base: the same weeks of the year before the work
 export type Project = Omit<ProjectRow, "question"> & {
   src: string; owner?: string; sub?: string; opened?: number; stages: { stage: StageId; day: string; why: string }[]; undone?: { stage: StageId; day: string; undone: string }[];
   geometry: { type: string; coordinates: unknown }; box: number[]; sections?: { n: number; lon: number; lat: number; km: number; box: number[] }[];

@@ -47,6 +47,13 @@ MAX_BOX_KM = 40.0
 WORKED_UP = 0.05         # bare-or-built share up this much from the start: ground broken
 SETTLE = 0.02            # worked share moving less than this between clear checks: settling
 STRUCT_UP = 0.05         # built-looking share up this much: structures up
+SEASON_DAYS = 25         # a check is held against a picture from before the work, within this many days of the same date
+SNOW_MOST = 0.5          # with less than this of the box clear of snow and cloud, a picture is not measured
+CLOUDY_DAYS = 7          # a cloudy check is tried again after this many days, not at the next monthly one
+FAILED_DAYS = 2          # and a failed one after this many
+NO_DAYS = 180            # a stage you said no to is not reached again from the pictures for this long
+JUDGED = 2               # bumped when the way stages are judged changes: kept checks are judged again
+REJUDGE_PER_RUN = 6      # projects judged again in one look
 DISK_STOP = 0.95         # checks wait while the drive is this full
 _ID = re.compile(r"^[0-9a-f]{10}$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -55,6 +62,7 @@ _BUSY = threading.Lock()
 _STATE: dict = {"working": None}
 _SIZE: dict = {"at": 0.0, "bytes": 0}
 _COUNTRY: dict[tuple[float, float], str | None] = {}
+_SEA: dict[tuple[float, float], bool] = {}
 
 Rows = Callable[[str, list], list[dict]]
 
@@ -273,15 +281,17 @@ def _first_order(settings: dict) -> list[str]:
     return [c.strip().upper() for c in str(settings.get("projects_first") or "").split(",") if c.strip()]
 
 
-def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[str], near: list[tuple[str, float, float]]) -> list[dict]:
+def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[str], near: list[tuple[str, float, float]],
+               watched: list[dict] | None = None) -> list[dict]:
     """Candidates that may be added, in the order they would be: the hand-typed big plants, then the
-    first countries in their order, then the rest of the world, biggest (over its size rule) first."""
+    first countries in their order, then the rest of the world, biggest (over its size rule) first;
+    building sites with no name last. Fields at sea and parts of a project already here are left out."""
     first = _first_order(settings)
     kinds = settings.get("projects_kinds") or {}
     rules = settings.get("projects_rules") or {}
     out = []
     for p in cands:
-        if p.get("status") != "building" or kinds.get(p["kind"]) is False:
+        if p.get("status") != "building" or kinds.get(p["kind"]) is False or _at_sea(p):
             continue
         if p["id"] in have or p["id"] in removed:
             continue
@@ -292,9 +302,50 @@ def pick_order(cands: list[dict], settings: dict, have: set[str], removed: set[s
         if not spec.passes(p["kind"], p.get("size"), country, rules):
             continue
         out.append(p)
-    out.sort(key=lambda p: (not p.get("first"), first.index(p["country"]) if p.get("country") in first else len(first),
+    out.sort(key=lambda p: (not p.get("first"), spec.nameless(p["name"]), first.index(p["country"]) if p.get("country") in first else len(first),
                             -spec.bigness(p["kind"], p.get("size"), p.get("country"), rules), p["name"]))
+    return _one_each(out, watched or [])
+
+
+def _one_each(order: list[dict], watched: list[dict]) -> list[dict]:
+    """The queue without parts of a road, rail line or development that is watched or stands before them."""
+    seen: dict[str, list[dict]] = {}  # by each telling word of the name, so 4,000 names need no all-against-all
+
+    def match(p: dict) -> bool:
+        return any(spec.same_work(p, x) for w in spec.name_words(p["name"]) for x in seen.get(w, ()))
+
+    def add(p: dict) -> None:
+        for w in spec.name_words(p.get("name") or ""):
+            seen.setdefault(w, []).append(p)
+    for p in watched:
+        if p["kind"] in spec.PARTS_OF:
+            add(p)
+    out = []
+    for p in order:
+        if p["kind"] in spec.PARTS_OF:
+            if match(p):
+                continue
+            add(p)
+        out.append(p)
     return out
+
+
+def _at_sea(p: dict) -> bool:
+    """An oil or gas field out at sea, where satellite pictures show only water."""
+    if p.get("kind") != "oil_gas":
+        return False
+    k = (round(p["lon"], 3), round(p["lat"], 3))
+    if k not in _SEA:
+        try:
+            from shapely.geometry import Point
+
+            from worldmodel_api import spotting
+
+            _, tree = spotting._country_shapes()
+            _SEA[k] = tree is not None and not len(tree.query(Point(*k).buffer(0.05), predicate="intersects"))  # 5 km: outlines are rough
+        except Exception:  # noqa: BLE001 - shapes not loaded: taken as land
+            return False
+    return _SEA[k]
 
 
 def _quota(per_month: int, days: int) -> int:
@@ -357,7 +408,9 @@ def add_some(q: Rows, settings: dict, now: datetime | None = None, most: int = P
         stopped = settings.get("projects_paused") or not settings.get("projects_on", True)
         have = {p["src"] for p in d["projects"].values()}
         near = [(p["kind"], p["lon"], p["lat"]) for p in d["projects"].values()]
-        order = pick_order(candidates(q), settings, have, set(d["removed"]), near) if (n > 0 or not stopped) else []
+        cands = candidates(q) if (n > 0 or not stopped) else []
+        _tidy(d, cands, now)
+        order = pick_order(cands, settings, have, set(d["removed"]), near, _live(d))
         # the hand-typed big plants (catalogues/big_factories.yaml) come in at once, outside the slow start
         typed = [] if stopped else [c for c in order if c.get("first")][:TYPED_PER_RUN]
         pick = typed + [c for c in order if not c.get("first")][:max(0, n)]
@@ -377,6 +430,40 @@ def add_some(q: Rows, settings: dict, now: datetime | None = None, most: int = P
     for p in got:
         log_event("added", p, f"{spec.KINDS[p['kind']]['one']}" + (f", {p['size']:g} {p.get('unit') or ''}" if p.get("size") else ""), now)
     return got
+
+
+def _live(d: dict) -> list[dict]:
+    return [p for p in d["projects"].values() if p.get("end") not in ("same", "unseen")]
+
+
+def _tidy(d: dict, cands: list[dict], now: datetime) -> None:
+    """Puts right what earlier rules let in, on the registry given (the caller saves it): sizes follow their
+    list; fields at sea and parts of another project watched here become history. What you added at a
+    place yourself is left alone."""
+    by_src = {c["id"]: c for c in cands}
+    day = now.date().isoformat()
+
+    def close(p: dict, end: str, words: str) -> None:
+        p.update(life="history", end=end, ended=day)
+        p.pop("question", None)
+        log_event("life", p, words, now)
+
+    mine = [p for p in d["projects"].values() if not str(p.get("src") or "").startswith("you:")]
+    for p in mine:
+        c = by_src.get(p.get("src"))
+        if c and c.get("size") and (c["size"] != p.get("size") or c.get("unit") != p.get("unit")):
+            p["size"], p["unit"] = c["size"], c.get("unit")
+        if p.get("life") != "history" and not p.get("again") and _at_sea(p):
+            close(p, "unseen", "at sea, where pictures show only water: kept as history")
+    parts = [p for p in mine if p.get("life") == "building" and p.get("kind") in spec.PARTS_OF and not p.get("again")]
+    parts.sort(key=lambda p: (spec.PARTS_OF.index(p["kind"]), -(p.get("size") or 0), p["id"]))
+    kept: list[dict] = []
+    for p in parts:
+        whole = next((k for k in kept if spec.same_work(p, k)), None)
+        if whole:
+            close(p, "same", f"part of {whole['name']}: kept as history")
+        else:
+            kept.append(p)
 
 
 def add_by_hand(req: dict, now: datetime | None = None) -> dict:
@@ -416,8 +503,16 @@ def due(p: dict, settings: dict, now: datetime) -> bool:
     last = p.get("last_check")
     if not last:
         return True
+    return datetime.fromisoformat(last) + timedelta(days=_every(p, settings)) <= now
+
+
+def _every(p: dict, settings: dict) -> int:
+    """Days to the next check: the timetable's, or sooner after a cloudy or failed one."""
     every = spec.EVERY_DAYS.get(settings.get("projects_every") or "monthly", 30)
-    return datetime.fromisoformat(last) + timedelta(days=every) <= now
+    if p.get("error"):
+        return min(every, FAILED_DAYS)
+    cloudy = p["cloudy"] if "cloudy" in p else bool(p.get("checks")) and not p.get("last_clear_day")
+    return min(every, CLOUDY_DAYS) if cloudy else every
 
 
 def next_due(p: dict, settings: dict) -> str | None:
@@ -426,8 +521,7 @@ def next_due(p: dict, settings: dict) -> str | None:
     last = p.get("last_check")
     if not last:
         return datetime.now(UTC).isoformat(timespec="minutes")
-    every = spec.EVERY_DAYS.get(settings.get("projects_every") or "monthly", 30)
-    return (datetime.fromisoformat(last) + timedelta(days=every)).isoformat(timespec="minutes")
+    return (datetime.fromisoformat(last) + timedelta(days=_every(p, settings))).isoformat(timespec="minutes")
 
 
 def _zone_of(p: dict) -> dict:
@@ -438,7 +532,8 @@ def _zone_of(p: dict) -> dict:
 
 def measures(day_dir: Path, p: dict, name: str = "grid.npz") -> dict | None:
     """From a check's grid: the worked (bare or built) share, the built-looking share and, along a
-    line, each section's worked share."""
+    line, each section's worked share. Snow looks like bare ground, so it is left out; under a lot of
+    it nothing is measured ({"worked": None, "snow": True})."""
     import numpy as np
 
     g = day_dir / name
@@ -453,7 +548,10 @@ def measures(day_dir: Path, p: dict, name: str = "grid.npz") -> dict | None:
     b = p["box"]
     size = (nd.shape[1], nd.shape[0])
     mask = zonewatch.zone_mask(p["geometry"], b, size)
-    ok = np.isin(scl, zonewatch.CLEAR) & data & mask
+    snow = (scl == 11) & data & mask
+    ok = np.isin(scl, zonewatch.CLEAR) & data & mask & ~snow
+    if snow.any() and int(ok.sum()) < SNOW_MOST * max(1, int(mask.sum())):
+        return {"worked": None, "built": None, "snow": True}
 
     def share(m):
         n = int((ok & m).sum())
@@ -509,9 +607,16 @@ def esri_years(box: list[float], fetch=None) -> dict:
     return {"years": {str(yr): {"bare": round(float(b_), 1), "built": round(float(u_), 1)} for yr, b_, u_ in zip(years, tb, tu)}}
 
 
+def _said_no(p: dict, stage: str, day: str) -> bool:
+    return any(u.get("stage") == stage and (date.fromisoformat(day) - date.fromisoformat(u["undone"])).days < NO_DAYS
+               for u in p.get("undone") or [] if u.get("undone"))
+
+
 def _move(p: dict, stage: str, day: str, why: str) -> bool:
-    """Moves the stage forward (never back). True when it moved."""
+    """Moves the stage forward (never back, and not to one you said no to lately). True when it moved."""
     if spec.STAGE_IDS.index(stage) <= spec.STAGE_IDS.index(p.get("stage") or "listed"):
+        return False
+    if _said_no(p, stage, day):
         return False
     p["stage"] = stage
     p.setdefault("stages", []).append({"stage": stage, "day": day, "why": why})
@@ -520,14 +625,11 @@ def _move(p: dict, stage: str, day: str, why: str) -> bool:
 
 
 def judge(p: dict, series: list[dict], esri: dict | None, day: str, list_finished: bool = False) -> list[str]:
-    """Moves the stage from what the pictures and lists show. Returns the stages moved to."""
+    """Moves the stage from what the pictures and lists show. Returns the stages moved to. Each check counts
+    by how far it is above the same weeks before the work began (season_base): bare ground in a dry March or a
+    leafless December says nothing by itself."""
     moved = []
-    clear = [r for r in series if r.get("worked") is not None]
-    sm = p.get("start_measure") or {}
-    if sm.get("worked") is not None:  # the picture from before the work began
-        clear = [{"day": sm.get("day"), "worked": sm["worked"], "built": sm.get("built")}, *clear]
-    base = clear[0]["worked"] if clear else None
-    base_built = clear[0].get("built") if clear else None
+    clear = [{**r, "over": r["worked"] - r["base"]} for r in series if r.get("worked") is not None and r.get("base") is not None]
     yrs = (esri or {}).get("years") or {}
     ys = sorted(yrs)
     start_year = int(str(p.get("begun"))[:4]) - 1 if str(p.get("begun") or "")[:4].isdigit() else None
@@ -540,21 +642,21 @@ def judge(p: dict, series: list[dict], esri: dict | None, day: str, list_finishe
             moved.append("ground")
         if e1["built"] - e0["built"] >= STRUCT_UP * area and _move(p, "structures", day, "Esri's yearly land cover shows more built-up land"):
             moved.append("structures")
-    if base is not None and len(clear) >= 2:
-        now_w = clear[-1]["worked"]
-        if now_w - base >= WORKED_UP and _move(p, "ground", day, f"Bare or built share up from {base:.0%} to {now_w:.0%}"):
+    if clear:
+        now = clear[-1]
+        if now["over"] >= WORKED_UP and _move(p, "ground", day, f"Bare or built share {now['worked']:.0%}, against {now['base']:.0%} in the same weeks before the work"):
             moved.append("ground")
-        last3 = [r["worked"] for r in clear[-3:]]
+        last3 = [r["over"] for r in clear[-3:]]
         if p["stage"] in ("ground",) and len(last3) == 3 and last3[2] > last3[1] > last3[0] and _move(p, "spreading", day, "The worked ground grew at each of the last three clear checks"):
             moved.append("spreading")
-        if base_built is not None and clear[-1].get("built") is not None and clear[-1]["built"] - base_built >= STRUCT_UP and \
-                spec.STAGE_IDS.index(p["stage"]) >= spec.STAGE_IDS.index("ground") and _move(p, "structures", day, "Built-looking share up since the start"):
+        if now.get("base_built") is not None and now.get("built") is not None and now["built"] - now["base_built"] >= STRUCT_UP and \
+                spec.STAGE_IDS.index(p["stage"]) >= spec.STAGE_IDS.index("ground") and _move(p, "structures", day, "Built-looking share up on the same weeks before the work"):
             moved.append("structures")
         if spec.STAGE_IDS.index(p["stage"]) >= spec.STAGE_IDS.index("ground") and len(clear) >= 4:
-            last4 = [r["worked"] for r in clear[-4:]]
+            last4 = [r["over"] for r in clear[-4:]]
             if max(last4) - min(last4) < SETTLE and _move(p, "settling", day, "The ground has stopped changing over the last clear checks"):
                 moved.append("settling")
-        p["settled_run"] = (p.get("settled_run", 0) + 1) if len(clear) >= 2 and abs(clear[-1]["worked"] - clear[-2]["worked"]) < SETTLE else 0
+        p["settled_run"] = (p.get("settled_run", 0) + 1) if len(clear) >= 2 and abs(clear[-1]["over"] - clear[-2]["over"]) < SETTLE else 0
     if list_finished and _move(p, "working", day, "A list says it is now running or open"):
         moved.append("working")
     elif p["stage"] == "settling" and p.get("settled_run", 0) >= spec.SETTLED_CHECKS and _move(p, "working", day, "Settled for months: looks finished"):
@@ -574,7 +676,7 @@ def life_after(p: dict, settings: dict, day: str, now: datetime) -> str | None:
         if p.get("checks", 0) >= 6 and (now.date() - date.fromisoformat(last_move[:10])).days > spec.STALL_MONTHS * 30:
             p.update(life="history", end="stalled", ended=day)
             return "stalled"
-    elif p.get("life") == "review":
+    elif p.get("life") == "review" and not p.get("cloudy"):
         p["review_left"] = max(0, int(p.get("review_left", 1)) - 1)
         if p["review_left"] <= 0:
             p.update(life="history", end="finished", ended=day)
@@ -705,12 +807,89 @@ def _s2_picture_of_year(p: dict, year: int, dest: Path, get=None, post=None) -> 
         return None
 
 
+def _before_year(p: dict, now: datetime) -> int:
+    """The year before the work began, else two years before the project was added."""
+    begun = str(p.get("begun") or "")[:4]
+    return max(2017, int(begun) - 1 if begun.isdigit() else int(str(p.get("added") or now.year)[:4]) - 2)
+
+
+def season_base(p: dict, picture_day: str, now: datetime, get=None, post=None) -> dict | None:
+    """The box's measures in the same weeks of the year before the work began: {worked, built, day}. Asked for
+    once a calendar month and kept with the project; None when that year had no clear picture then."""
+    kept = p.setdefault("season_base", {})
+    month = picture_day[5:7]
+    if month in kept:
+        return kept[month] or None
+    y, d0 = _before_year(p, now), date.fromisoformat(picture_day)
+    mid = date(y, d0.month, min(d0.day, 28))
+    b, d = p["box"], project_dir(p)
+    get, post = get or zonewatch._http_get, post or zonewatch._http_post
+    cands = zonewatch.search("sentinel-2-l2a", b, mid - timedelta(days=SEASON_DAYS), mid + timedelta(days=SEASON_DAYS), post, max_cloud=60, limit=20)
+    sc, _, clear, _ = zonewatch.pick_scene(cands, b, lambda sz: zonewatch.zone_mask(p["geometry"], b, sz), get, tries=3)
+    m = None
+    if sc and clear >= zonewatch.NEED_CLEAR:
+        import numpy as np
+
+        g = zonewatch.read_grid(sc["id"], b, zonewatch.grid_size(b, zonewatch.GRID), zonewatch._offset(sc.get("baseline")), get)
+        name = f"base-{month}.npz"
+        np.savez_compressed(d / name, nd=g[0].astype(np.float16), nw=g[1].astype(np.float16), nb=g[2].astype(np.float16),
+                            scl=g[3].astype(np.uint8), data=(g[4] > 0).astype(np.uint8) * 255)
+        m = measures(d, p, name)
+    kept[month] = {**m, "day": sc["day"]} if m and m.get("worked") is not None else {}
+    return kept[month] or None
+
+
+def _with_base(p: dict, row: dict, now: datetime, get=None, post=None) -> dict:
+    """A check's row with the same weeks before the work beside it, when they can be had."""
+    if row.get("worked") is None:
+        return row
+    try:
+        base = season_base(p, row.get("picture_day") or row["day"], now, get, post)
+    except Exception as exc:  # noqa: BLE001 - asked again at the next check
+        log.info("projects: the same weeks before the work, %s: %s", p["name"], exc)
+        return row
+    return {**row, "base": base["worked"], "base_built": base.get("built"), "base_day": base["day"]} if base else row
+
+
+def rejudge(p: dict, now: datetime, get=None, post=None) -> list[str]:
+    """Works a project's stage out again from its kept checks, after the way of judging changed. Stages you said
+    yes to stay. Returns the stages it had and no longer has."""
+    d = project_dir(p)
+    series = []
+    for row in _read_json(d / "series.json", []):
+        if not row.get("cloudy"):
+            m = measures(d / row["day"], p)
+            if m:
+                row = {**{k: v for k, v in row.items() if k not in ("worked", "built", "sections", "snow")}, **m}
+                row = _with_base(p, row, now, get, post)
+        series.append(row)
+    local.save_json(d / "series.json", series, indent=1)
+    had = [s["stage"] for s in p.get("stages") or []]
+    yes = max((spec.STAGE_IDS.index(a["stage"]) for a in p.get("answers") or [] if a.get("said") == "yes" and a.get("stage") in spec.STAGE_IDS), default=0)
+    p["stages"] = [s for s in p.get("stages") or [] if spec.STAGE_IDS.index(s["stage"]) <= yes]
+    p["stage"] = p["stages"][-1]["stage"] if p["stages"] else "listed"
+    p.pop("moved", None)
+    p.pop("settled_run", None)
+    if len(p["stages"]) > 1:
+        p["moved"] = p["stages"][-1]["day"]
+    p.pop("question", None)
+    judge(p, series, _read_json(d / "esri.json", None), now.date().isoformat(), p.get("list_status") == "finished")
+    clear = [r for r in series if r.get("worked") is not None]
+    if clear:
+        p["series_last"] = clear[-1]
+    else:
+        p.pop("series_last", None)
+    if p["stage"] != "listed":
+        p["question"] = question(p)
+    p["judged"] = JUDGED
+    return [s for s in had if s not in {x["stage"] for x in p["stages"]}]
+
+
 def start_pictures(p: dict, now: datetime, get=None, post=None) -> None:
     """The start: a Sentinel-2 picture from before work began (the year before it began, else the
     year before it was added) and the sharpest picture from before then."""
     d = project_dir(p)
-    begun = str(p.get("begun") or "")[:4]
-    year = int(begun) - 1 if begun.isdigit() else now.year - 2
+    year = _before_year(p, now)
     if not (d / "start.jpg").is_file() and not p.get("start_s2_tried"):
         day = _s2_picture_of_year(p, year, d / "start.jpg", get, post)
         p["start_s2"] = day
@@ -753,10 +932,16 @@ def check_project(p: dict, settings: dict, now: datetime | None = None, get=None
     p["last_check"] = now.isoformat(timespec="seconds")
     m = None if c.get("cloudy") else measures(project_dir(p) / day, p)
     row = {"day": day, "picture_day": (c.get("picture") or {}).get("day"), "cloudy": bool(c.get("cloudy"))}
+    p["cloudy"] = bool(c.get("cloudy"))
+    if p["checks"] == 1:
+        p["judged"] = JUDGED
     if m:
         row.update(m)
-        p["last_clear_day"] = day
-        p["series_last"] = row
+        if not m.get("snow"):
+            p["last_clear_day"] = day
+        row = _with_base(p, row, now, get, post)
+        if row.get("worked") is not None:
+            p["series_last"] = row
     if c.get("radar", {}).get("day"):
         row["radar"] = True
     series_p = project_dir(p) / "series.json"
@@ -835,7 +1020,7 @@ def action(pid: str, what: str, now: datetime | None = None) -> dict | None:
         if what == "stop":
             p.update(life="history", end="stopped", ended=now.date().isoformat())
         elif what == "again":
-            p.update(life="building")
+            p.update(life="building", again=True)  # your word: not put away again as at sea or part of another
             for k in ("end", "ended", "review_left", "end_note"):
                 p.pop(k, None)
         elif what == "check":
@@ -879,6 +1064,7 @@ def run_once(q: Rows, settings: dict, now: datetime | None = None, check=None) -
         if any(due(p, settings, now) for p in d["projects"].values()):
             log_event("waited", None, done["waited"], now)
         return done
+    _rejudge_some(now)
     d = registry()
     todo = sorted((p for p in d["projects"].values() if due(p, settings, now)), key=lambda p: p.get("last_check") or "")
     for p in todo[:PER_RUN_CHECKS]:
@@ -924,6 +1110,29 @@ def run_once(q: Rows, settings: dict, now: datetime | None = None, check=None) -
     return done
 
 
+def _rejudge_some(now: datetime) -> None:
+    """Projects judged under older rules, a few a look, before anything new is checked."""
+    old = [p for p in registry()["projects"].values() if p.get("checks") and p.get("life") == "building" and p.get("judged", 1) < JUDGED]
+    for p in old[:REJUDGE_PER_RUN]:
+        _STATE["working"] = p["name"]
+        try:
+            was = p.get("stage")
+            rejudge(p, now)
+            if p.get("stage") != was:
+                words = dict((a, b) for a, b, _ in spec.STAGES)
+                log_event("judged again", p, f"{words[was or 'listed']} to {words[p['stage']]}, against the same season before the work", now)
+        except Exception as exc:  # noqa: BLE001 - tried again at the next look
+            log.warning("projects: judging %s again: %s", p["name"], exc)
+            continue
+        finally:
+            _STATE["working"] = None
+        with _lock:
+            d = registry()
+            if p["id"] in d["projects"]:
+                d["projects"][p["id"]] = p
+                _save(d)
+
+
 def start(settings: Callable[[], dict], q: Rows, first_wait: float = 420, every: float = 900) -> None:
     """Looks every 15 minutes while the app runs."""
     def loop() -> None:
@@ -957,7 +1166,7 @@ def add_now(q: Rows, settings: dict, n: int = 10, now: datetime | None = None, c
         d.setdefault("started", now.isoformat(timespec="seconds"))
         have = {p["src"] for p in d["projects"].values()}
         near = [(p["kind"], p["lon"], p["lat"]) for p in d["projects"].values()]
-        order = pick_order(candidates(q), settings, have, set(d["removed"]), near)
+        order = pick_order(candidates(q), settings, have, set(d["removed"]), near, _live(d))
         got = []
         for c in order[:n]:
             p = _new_record(c, "you", now)

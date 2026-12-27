@@ -49,7 +49,7 @@ export default function ProjectsBoard({ s, save }: { s: Settings; save: (p: Part
       <SettingRow k="projects_first" label="Countries first" hint="Taken first, in this order (three-letter codes); then the rest of the world, biggest over its size rule first.">
         <input value={first} onChange={(e) => setFirst(e.target.value)} onBlur={() => save({ projects_first: first })} style={{ width: 200 }} />
       </SettingRow>
-      <SettingRow k="projects_every" label="Check each project" hint="Monthly keeps about 0.5 MB a project a month. Weekly sees more but keeps about four times as much.">
+      <SettingRow k="projects_every" label="Check each project" hint="Monthly keeps about 0.5 MB a project a month. Weekly sees more but keeps about four times as much. A cloudy check is tried again after a week, a failed one after two days.">
         <select value={s.projects_every} onChange={(e) => save({ projects_every: e.target.value as Settings["projects_every"] })}>
           <option value="monthly">Monthly</option><option value="weekly">Weekly</option></select>
       </SettingRow>
