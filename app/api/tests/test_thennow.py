@@ -317,3 +317,38 @@ def test_find_place(monkeypatch):
     # asked once: kept for the next search
     thennow.find_place("rolleston", lambda sql, params: city_rows, get=lambda url: asked.append(url) or R())
     assert len(asked) == 1
+
+
+def test_sentinel2_timelapse(home, monkeypatch):
+    monkeypatch.setattr(thennow, "_tl_kick", lambda: None)
+    with pytest.raises(ValueError, match="40 km"):
+        thennow.timelapse_create({"bbox": [170.0, -44.3, 170.8, -43.8], "source": "s2"})
+    with pytest.raises(ValueError, match="landsat or s2"):
+        thennow.timelapse_create({"bbox": [170.10, -44.05, 170.16, -44.00], "source": "modis"})
+    m = thennow.timelapse_create({"bbox": [170.10, -44.05, 170.16, -44.00], "name": "Lake S2", "source": "s2"})
+    assert m["source"] == "s2" and m["zoom"] == 14 and m["total"] == date.today().year - 2015 and "Sentinel" in m["attribution"]
+    meta = thennow._read(thennow._tl_meta_path(m["id"]), {})
+    meta["state"] = "running"
+    thennow._write(thennow._tl_meta_path(m["id"]), meta)
+    asked, urls = [], []
+
+    def post(url, body):
+        asked.append(body)
+        y = int(body["datetime"].split("/")[1][:4])
+        return Resp(body={"features": [{"id": f"S2-{y}", "bbox": [169, -45, 171, -43],
+                                        "properties": {"eo:cloud_cover": 3, "datetime": f"{y}-01-15T22:00:00Z", "platform": "Sentinel-2A"}}]})
+
+    def get(url):
+        urls.append(url)
+        return Resp(content=png((90, 120, 160, 255)), kind="image/png")
+
+    done = thennow.run_timelapse(m["id"], get=get, post=post)
+    assert done["state"] == "done" and {y["year"] for y in done["years"]} == set(range(2016, date.today().year + 1))
+    assert asked[0]["collections"] == ["sentinel-2-l2a"] and "platform" not in asked[0]["query"]
+    assert all("collection=sentinel-2-l2a" in u for u in urls)
+    # the 1,000 offset Sentinel-2 added from 2022 is taken off the later years only
+    assert any("item=S2-2021" in u and "B03%2BB08-0)" in u for u in urls)
+    assert any("item=S2-2023" in u and "B03%2BB08-2000)" in u for u in urls)
+    assert any("item=S2-2023" in u and "assets=visual" in u for u in urls)
+    old = thennow.timelapse_create({"bbox": [170.10, -44.05, 170.16, -44.00], "name": "Lake L"})
+    assert old["source"] == "landsat"

@@ -215,6 +215,8 @@ export const DEFAULT_SETTINGS: Settings = {
   satellites_on: true,
   satellites_starlink: false,
   satellites_debris: false,
+  satellites_all: false,
+  who_watched_on: true,
   radio_on: true,
   watch_dark_ships: true,
   watch_optical_ships: false,

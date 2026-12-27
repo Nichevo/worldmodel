@@ -3717,3 +3717,6 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-weekbars span { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--inside-muted); justify-content: end; }
 .inside-weekbars i { display: block; width: 18px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
 .inside-view-btns { position: absolute; right: 52px; top: 10px; }
+
+/* Satellite > Who watched here: map beside the pictures, one above the other on narrow screens */
+@media (max-width: 900px) { .watched-split { grid-template-columns: minmax(0, 1fr) !important; } }

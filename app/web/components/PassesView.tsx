@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { get } from "@/lib/api";
 
 // When the space stations pass over a city in the next three days: rise and set in local time,
@@ -59,6 +60,8 @@ export default function PassesView() {
                 </tr>))}
             </tbody>
           </table>)}
+      <p className="small">Which imaging, weather and radar satellites passed over {PLACES[place][0]} this week, and the pictures they took:{" "}
+        <Link href={`/spotting?tab=watched&lon=${PLACES[place][2]}&lat=${PLACES[place][1]}`}>Who watched here</Link> on the Satellite page.</p>
     </section>
   );
 }

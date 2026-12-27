@@ -84,7 +84,7 @@ def ai_ok(source: str) -> bool:
 # ----------------------------------------------------------------------------- Landsat timelapse
 PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 PC_ITEM_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
-                "?collection=landsat-c2-l2&item={item}&{query}")
+                "?collection={collection}&item={item}&{query}")
 # The newest Sentinel-2 pictures of a place (the EOX yearly pictures stop at the last full year): one scene's
 # true-colour tiles from Planetary Computer, read through the app's server.
 PC_S2_TILE = ("https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x"
@@ -109,6 +109,28 @@ LANDSAT_INDEX = ("expression=" + ";".join([
 TIMELAPSE_MAX_TILES = 16      # per year: the box is read at the closest zoom that fits in 4 x 4 tiles
 TIMELAPSE_MAX_KM = 120        # a box at most this wide
 TIMELAPSE_ATTRIBUTION = "Landsat 5, 7, 8 and 9 (USGS / NASA), Microsoft Planetary Computer"
+
+# The Sentinel-2 timelapse: one clear picture a year since 2016 at 10 m (Sentinel-2A began in mid-2015), so a
+# smaller box (40 km at most) read closer in. Sentinel-2's numbers gained 1,000 from 25 January 2022 (processing
+# baseline 04.00), so the index expressions take off the offset of the picture's own date.
+S2_FIRST = 2016
+S2_TIMELAPSE_MAX_KM = 40
+S2_TIMELAPSE_MAX_TILES = 36
+S2_TIMELAPSE_MAX_ZOOM = 14
+S2_OFFSET_FROM = "2022-01-25"
+S2_RGB = "assets=visual&asset_bidx=visual%7C1%2C2%2C3&nodata=0&format=png"
+S2_TIMELAPSE_ATTRIBUTION = "Contains modified Copernicus Sentinel data (Sentinel-2), Microsoft Planetary Computer"
+TIMELAPSE_SOURCES = {"landsat": "landsat-c2-l2", "s2": "sentinel-2-l2a"}
+
+
+def s2_index(day: str) -> str:
+    """The water, green and built-up index expressions for a Sentinel-2 picture taken on a day."""
+    off = 1000 if day >= S2_OFFSET_FROM else 0
+    return ("expression=" + ";".join([
+        f"(B03-B08)/(B03%2BB08-{2 * off})",     # water: NDWI above 0
+        f"(B08-B04)/(B08%2BB04-{2 * off})",     # green: NDVI above 0.3
+        f"(B11-B08)/(B11%2BB08-{2 * off})",     # built-up and bare: NDBI above 0
+    ]) + "&asset_as_band=true&nodata=0&rescale=-1,1&rescale=-1,1&rescale=-1,1&format=png")
 
 
 def landsat_platforms(year: int) -> list[str]:

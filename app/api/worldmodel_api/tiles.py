@@ -89,6 +89,12 @@ SETS: dict[str, dict] = {
     # One Sentinel-2 scene in true colour (t = the scene's id): the newest pictures of a place (Then and now).
     "s2scene": {"url": "s2", "ext": "png", "maxzoom": 15, "kb": 80, "label": "Sentinel-2 scene (Planetary Computer)",
                 "attribution": S2_ATTRIBUTION},
+    # One Landsat 8/9 scene in true colour and one Sentinel-1 radar scene in grey (t = the scene's id): the
+    # pictures matched to satellite passes on the Satellite page's "Who watched here" tab.
+    "lsscene": {"url": "pcscene", "ext": "png", "maxzoom": 13, "kb": 80, "label": "Landsat scene (Planetary Computer)",
+                "attribution": "Landsat 8 and 9 (USGS / NASA), via Microsoft Planetary Computer"},
+    "s1scene": {"url": "pcscene", "ext": "png", "maxzoom": 13, "kb": 60, "label": "Sentinel-1 radar scene (Planetary Computer)",
+                "attribution": "Contains modified Copernicus Sentinel data (Sentinel-1 radar), via Microsoft Planetary Computer"},
     # National aerial photos (t = "<country>:<layer>", e.g. nl:2023_ortho25), NAIP (t = the picture's id) and
     # Maxar Open Data (t = "<event>/<picture id>"): Then and now's sharper pictures (worldmodel_contract.aerials).
     "airphoto": {"url": "air", "ext": "jpg", "maxzoom": 20, "kb": 30, "label": "National aerial photos",
@@ -199,6 +205,8 @@ def _time(set_id: str, t: str | None) -> tuple[str, str]:
         return (t if t and layer_ok(t) else "aerial"), ""
     if st["url"] == "s2":
         return (t if t and re.match(S2_ITEM, t) else "-"), ""
+    if st["url"] == "pcscene":
+        return (t if t and _scene_ok(set_id, t) else "-"), ""
     if st["url"] in ("air", "naip", "maxar"):
         return (re.sub(r"[^A-Za-z0-9_.\-]", "__", t) if t and re.fullmatch(r"[A-Za-z0-9_.:/\-]{3,160}", t) and ".." not in t else "-"), ""
     if "times" not in st:
@@ -209,6 +217,11 @@ def _time(set_id: str, t: str | None) -> tuple[str, str]:
         when = (date.today() - timedelta(days=1)).isoformat()
         return f"latest-{when}", when
     return key, when
+
+
+def _scene_ok(set_id: str, t: str) -> bool:
+    from worldmodel_contract import watched as W
+    return bool(re.match(W.LANDSAT_ITEM if set_id == "lsscene" else W.S1_ITEM, t))
 
 
 def merc_box(z: int, x: int, y: int) -> tuple[float, float, float, float]:
@@ -278,6 +291,13 @@ def fetch_upstream(set_id: str, z: int, x: int, y: int, t: str | None = None) ->
         if not (t and re.match(S2_ITEM, t)):
             return 404, b"", "text/plain"
         r = _http().get(PC_S2_TILE.format(z=z, x=x, y=y, item=t))
+        return r.status_code, r.content, r.headers.get("content-type", "")
+    if st["url"] == "pcscene":
+        if not (t and _scene_ok(set_id, t)):
+            return 404, b"", "text/plain"
+        from worldmodel_contract import watched as W
+        coll, query = ("landsat-c2-l2", W.LS_SCENE_QUERY) if set_id == "lsscene" else ("sentinel-1-grd", W.S1_SCENE_QUERY)
+        r = _http().get(W.PC_ITEM.format(z=z, x=x, y=y, collection=coll, item=t, query=query))
         return r.status_code, r.content, r.headers.get("content-type", "")
     if st["url"] in ("air", "naip"):
         from worldmodel_api import aerials
