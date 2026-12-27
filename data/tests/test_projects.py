@@ -271,3 +271,14 @@ def test_typed_factories():
     assert abs(lat - 43.2) < 0.05 and abs(lon + 76.16) < 0.05  # Clay, New York
     rows = [merge_step.row_of("proj_typed", spec.TYPED, "factory", None, 1.0, f, 2026) for f in feats]
     assert all(r and r["first"] and r["source"] == spec.TYPED for r in rows)
+
+
+def test_mine_tonnes_sea_fields_and_factory_units():
+    row = next(s for s in merge_step.SOURCES if s[0] == "big_mines")
+    m = merge_step.row_of(*row, _feat(-81.4, 37.6, id="M1", name="Itmann No. 5 Mine", status="being built", capacity=16_000_000), 2026)
+    assert m["size"] == 16.0 and m["unit"] == "Mt a year"
+    row = next(s for s in merge_step.SOURCES if s[0] == "big_fields")
+    assert merge_step.row_of(*row, _feat(-90.5, 26, id="F1", name="Tiber", status="being built", setting="offshore", reserves_mboe=372), 2026) is None
+    assert merge_step.row_of(*row, _feat(50, 30, id="F2", name="Land Field", status="being built", setting="onshore", reserves_mboe=372), 2026)["size"] == 372
+    f = merge_step.row_of(spec.SITES, "OpenStreetMap", None, "size", 1.0, _feat(-76, 43, osm="way/9", name="Fab", kind="factory", status="building", size=549.1, unit="ha"), 2026)
+    assert f["unit"] == "ha"

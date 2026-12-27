@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 LAYER_ID = "projects_building"
 SITES = "construction_sites"  # geo_features layer: OpenStreetMap's roads, rail lines, sites and towers being built
@@ -59,7 +60,8 @@ STAGE_IDS = [s[0] for s in STAGES]
 
 # A watched project's life.
 LIVES = {"building": "Building", "review": "In review", "history": "Finished (history)"}
-ENDS = {"finished": "Finished", "stalled": "Stalled", "cancelled": "Cancelled", "stopped": "Stopped by you"}
+ENDS = {"finished": "Finished", "stalled": "Stalled", "cancelled": "Cancelled", "stopped": "Stopped by you",
+        "unseen": "At sea: nothing to see from above", "same": "Part of another project here"}
 
 # Defaults, all changeable in Settings > Satellite > Projects being built.
 DEFAULTS = {
@@ -141,6 +143,37 @@ def box_km(kind: str, size: float | None = None, sub: str | None = None) -> floa
     if kind in ("suburb", "site") and size:
         return round(min(8.0, max(0.8, 1.3 * math.sqrt(size / 100))), 2)
     return base
+
+
+# ----------------------------------------------------------------------------- one piece of work, listed in parts
+# OpenStreetMap lists a motorway's stretches, bridges, tunnels and the ground around it one by one.
+PARTS_OF = ("road", "rail", "tunnel", "bridge", "suburb", "site")  # which one stands for the rest, first ones first
+PARTS_KM = 40.0
+_PLAIN = {"the", "of", "and", "to", "at", "a", "new", "project", "construction", "state", "highway", "motorway", "expressway", "freeway", "road", "link",
+          "bridge", "bridges", "viaduct", "tunnel", "tunnels", "railway", "rail", "line", "site", "building", "being", "built", "suburb",
+          "subdivision", "development", "on", "over", "under", "stage"}
+NAMELESS = ("building site", "new suburb being built")
+
+
+def name_words(name: str) -> set[str]:
+    """The words that tell a project from others: no macrons, no general words. A stage's number stays."""
+    s = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower().replace("'", "")
+    return {w for w in re.findall(r"[a-z0-9]+", s) if w not in _PLAIN}
+
+
+def nameless(name: str) -> bool:
+    return str(name or "").strip().lower().startswith(NAMELESS)
+
+
+def same_work(a: dict, b: dict) -> bool:
+    """Whether two entries (kind, name, lon, lat) are parts of one road, rail line or development."""
+    if a.get("kind") not in PARTS_OF or b.get("kind") not in PARTS_OF:
+        return False
+    wa, wb = name_words(a.get("name") or ""), name_words(b.get("name") or "")
+    if not (wa <= wb or wb <= wa) or all(w.isdigit() for w in wa & wb):  # "State Highway 1" says too little
+        return False
+    k = math.cos(math.radians((a["lat"] + b["lat"]) / 2))
+    return math.hypot((a["lon"] - b["lon"]) * 111.32 * k, (a["lat"] - b["lat"]) * 110.574) <= PARTS_KM
 
 
 # ----------------------------------------------------------------------------- typed-in plants

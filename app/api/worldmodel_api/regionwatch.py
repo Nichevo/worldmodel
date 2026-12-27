@@ -83,7 +83,9 @@ SOIL_FROM = 2015
 WEATHER_EVERY = 6 * 86400
 # Open-Meteo's free service allows 10,000 calls a day and counts a long request as many calls (one per two weeks of
 # days asked, per ten variables), so 30 years of daily rain costs about 780. The regions keep their own daily
-# allowance (setting region_weather_budget) and stop for the day at the first "too many requests".
+# allowance (setting region_weather_budget) and stop for the day at the first "too many requests". A new region asks
+# for the years since 2015 first (about 310 calls: enough for a rain check against those years), and for 1991-2014
+# (about 630 more) once every region has that, so 132 regions get a rain check in days rather than a month.
 OM_BUDGET = 4000
 OM_FILE = "openmeteo-use.json"
 ATTRIBUTION = ("Greenness: Copernicus Sentinel-2 via Planetary Computer; sample fields picked from Esri/Impact Observatory 10 m land cover; "
@@ -817,14 +819,22 @@ def om_spend(weight: float, *, status: int | None = None, check: bool = True) ->
         raise Deferred("Open-Meteo said too many requests today")
 
 
+def _utc_day() -> date:
+    """Open-Meteo's archive refuses (HTTP 400) an end date after today's date in UTC, and until 1 pm New Zealand's
+    date is a day ahead of it: every round in the quiet hours was refused that way until December 2026."""
+    return datetime.now(UTC).date()
+
+
 def _daily(lon: float, lat: float, start: date, end: date, fields: str, get: Get) -> dict:
-    om_spend(om_weight((end - start).days + 1, len(fields.split(","))))
+    cost = om_weight((end - start).days + 1, len(fields.split(",")))
+    om_spend(cost)
     r = get(ARCHIVE, {"latitude": lat, "longitude": lon, "start_date": start.isoformat(), "end_date": end.isoformat(),
                       "daily": fields, "timezone": "GMT"})
     if getattr(r, "status_code", 0) == 429:
         om_spend(0, status=429, check=False)
     if getattr(r, "status_code", 0) != 200:
-        raise RuntimeError(f"Open-Meteo answered {getattr(r, 'status_code', '?')}")
+        om_spend(-cost, check=False)  # refused: no figures came, so it does not use up the day
+        raise RuntimeError(f"Open-Meteo answered {getattr(r, 'status_code', '?')}: {str(getattr(r, 'text', ''))[:200]}")
     return r.json().get("daily") or {}
 
 
@@ -833,39 +843,32 @@ def _weather_file(rid: str) -> Path:
 
 
 def weather_refresh(rid: str, get: Get | None = None, today: date | None = None, force: bool = False) -> dict:
-    """Keeps a region's daily rain since 1991 and topsoil moisture since 2015 (only the newest days are asked again)."""
+    """Keeps a region's daily rain and topsoil moisture since 2015 (only the newest days are asked again). The
+    1991-2020 normals come after, from normals_refresh."""
     get = get or _get
-    today = today or date.today()
+    today = today or _utc_day()
     r = region(rid)
     f = _weather_file(rid)
     data = _read(f, {})
     lon, lat = r["point"]
-    if "normal" not in data and "recent" not in data:
-        # a new region: one request from 1991 gives the normals (rain and temperature), the recent rain and soil
-        # moisture, and the yearly climate figures from 1991 (the years before 1950-1990 are filled in later)
-        first = date(NORMAL_YEARS[0], 1, 1)
+    if "recent" not in data:
+        first = date(SOIL_FROM, 1, 1)
         dd = _daily(lon, lat, first, today, "precipitation_sum,temperature_2m_mean,soil_moisture_0_to_7cm_mean", get)
-        days = dd.get("time") or []
-        rain, temp, soil = (dd.get("precipitation_sum") or [], dd.get("temperature_2m_mean") or [],
-                            dd.get("soil_moisture_0_to_7cm_mean") or [])
-        n_norm = (date(NORMAL_YEARS[1], 12, 31) - first).days + 1
-        k = (date(SOIL_FROM, 1, 1) - first).days
-        data["normal"] = {"start": first.isoformat(), "rain": rain[:n_norm]}
-        data["normal_temp"] = {"start": first.isoformat(), "temp": temp[:n_norm]}
-        rr, ss = rain[k:], soil[k:]
-        while rr and rr[-1] is None and (not ss or ss[-1] is None):
-            rr.pop()
-            ss.pop()
-        data["recent"] = {"start": f"{SOIL_FROM}-01-01", "rain": rr, "soil": ss}
+        rain, temp, soil = (list(dd.get("precipitation_sum") or []), list(dd.get("temperature_2m_mean") or []),
+                            list(dd.get("soil_moisture_0_to_7cm_mean") or []))
+        if "normal_temp" not in data:  # this part of the normals' temperature is in hand already
+            data["early_temp"] = {"start": first.isoformat(), "temp": temp[:(date(NORMAL_YEARS[1], 12, 31) - first).days + 1]}
+        _climate_years(rid, dd.get("time") or [], temp, rain, today)
+        while rain and rain[-1] is None and (not soil or soil[-1] is None):  # days not in yet
+            rain.pop()
+            soil.pop()
+        data["recent"] = {"start": first.isoformat(), "rain": rain, "soil": soil}
         data["fetched"] = datetime.now(UTC).isoformat(timespec="seconds")
-        _climate_years(rid, days, temp, rain, today)
-    if "normal" not in data:
-        dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "precipitation_sum,temperature_2m_mean", get)
-        data["normal"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "rain": dd.get("precipitation_sum") or []}
-        data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
+        _write(f, data)
+        return data
     fetched = data.get("fetched")
-    if force or not fetched or time.time() - datetime.fromisoformat(fetched).timestamp() >= WEATHER_EVERY or "recent" not in data:
-        rec = data.get("recent") or {"start": f"{SOIL_FROM}-01-01", "rain": [], "soil": []}
+    if force or not fetched or time.time() - datetime.fromisoformat(fetched).timestamp() >= WEATHER_EVERY:
+        rec = data["recent"]
         have_to = date.fromisoformat(rec["start"]) + timedelta(days=len(rec["rain"]) - 1)
         ask_from = max(date.fromisoformat(rec["start"]), have_to - timedelta(days=30))  # the last weeks are revised
         dd = _daily(lon, lat, ask_from, today, "precipitation_sum,soil_moisture_0_to_7cm_mean", get)
@@ -878,8 +881,56 @@ def weather_refresh(rid: str, get: Get | None = None, today: date | None = None,
             soil.pop()
         data["recent"] = {"start": rec["start"], "rain": rain, "soil": soil}
         data["fetched"] = datetime.now(UTC).isoformat(timespec="seconds")
+        _write(f, data)
+    return data
+
+
+def normals_refresh(rid: str, get: Get | None = None, today: date | None = None) -> dict:
+    """The 1991-2020 daily rain and temperature behind the normals, asked for once: only the years before 2015 when
+    the later ones are held already."""
+    get = get or _get
+    f = _weather_file(rid)
+    data = _read(f, {})
+    if "recent" not in data or ("normal" in data and "normal_temp" in data):
+        return data
+    lon, lat = region(rid)["point"]
+    first, split, last = date(NORMAL_YEARS[0], 1, 1), date(SOIL_FROM, 1, 1), date(NORMAL_YEARS[1], 12, 31)
+    n_late = (last - split).days + 1
+    late_rain = data["recent"]["rain"][:n_late] if data["recent"]["start"] == split.isoformat() else []
+    late_temp = (data.get("early_temp") or {}).get("temp") or []
+    split_ok = len(late_rain) == n_late and ("normal_temp" in data or len(late_temp) == n_late)
+    dd = _daily(lon, lat, first, split - timedelta(days=1) if split_ok else last, "precipitation_sum,temperature_2m_mean", get)
+    rain, temp = list(dd.get("precipitation_sum") or []), list(dd.get("temperature_2m_mean") or [])
+    _climate_years(rid, dd.get("time") or [], temp, rain, today)
+    if "normal" not in data:
+        data["normal"] = {"start": first.isoformat(), "rain": rain + (late_rain if split_ok else [])}
+    if "normal_temp" not in data:
+        data["normal_temp"] = {"start": first.isoformat(), "temp": temp + (late_temp if split_ok else [])}
+    data.pop("early_temp", None)
     _write(f, data)
     return data
+
+
+def _held(rid: str) -> tuple[bool, bool]:
+    """(has the years since 2015, has the 1991-2020 normals)."""
+    f = _weather_file(rid)
+
+    def look() -> tuple[bool, bool]:
+        d = _read(f, {})
+        return "recent" in d, "normal" in d and "normal_temp" in d
+    return _until_changed(("held", rid), (str(f), _stamp(f)), look)  # type: ignore[return-value]
+
+
+def _rain_base(data: dict) -> tuple[dict[date, float], range, str]:
+    """What rain is held against: 1991-2020, or the whole years since 2015 while those are still to come.
+    (daily rain, its years, the words for them)."""
+    if data.get("normal"):
+        return _series(data["normal"], "rain"), range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1), f"{NORMAL_YEARS[0]}-{NORMAL_YEARS[1]}"
+    rain = _series(data["recent"], "rain") if data.get("recent") else {}
+    if not rain:
+        return {}, range(0), ""
+    a, b = SOIL_FROM, max(rain).year - 1
+    return {d: v for d, v in rain.items() if d.year <= b}, range(a, b + 1), f"{a}-{b}"
 
 
 def _series(block: dict, key: str) -> dict[date, float]:
@@ -892,7 +943,7 @@ def weather_check(rid: str, data: dict | None = None) -> dict | None:
     if data is None:
         f = _weather_file(rid)
         return _until_changed(("rain", rid), (str(f), _stamp(f)), lambda: weather_check(rid, _read(f, {})))  # type: ignore[return-value]
-    if not data.get("recent") or not data.get("normal"):
+    if not data.get("recent"):
         return None
     rain_now = _series(data["recent"], "rain")
     soil = _series(data["recent"], "soil")
@@ -904,9 +955,9 @@ def weather_check(rid: str, data: dict | None = None) -> dict | None:
     if len(got) < RAIN_DAYS * 0.9:
         return None
     total = sum(got)
-    normal = _series(data["normal"], "rain")
+    normal, base_years, base = _rain_base(data)
     sums = []
-    for yr in range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1):
+    for yr in base_years:
         vals = []
         for d in win:
             try:
@@ -917,7 +968,7 @@ def weather_check(rid: str, data: dict | None = None) -> dict | None:
                 vals.append(normal[dd])
         if len(vals) >= RAIN_DAYS * 0.9:
             sums.append(sum(vals) * RAIN_DAYS / len(vals))
-    out = {"to": last.isoformat(), "rain_mm": round(total), "normal_mm": round(sum(sums) / len(sums)) if sums else None}
+    out = {"to": last.isoformat(), "rain_mm": round(total), "normal_mm": round(sum(sums) / len(sums)) if sums else None, "base": base}
     out["rain_pct"] = round(total / out["normal_mm"] * 100) if out["normal_mm"] else None
     # soil moisture: the last two weeks against the same two weeks each year since 2015
     swin = [last - timedelta(days=i) for i in range(SOIL_DAYS)]
@@ -955,11 +1006,11 @@ def rain_months(rid: str, data: dict | None = None, months: int = 12) -> list[di
     """Rain in each of the last `months` whole months against that month's 1991-2020 average, and the
     month's topsoil moisture against the same month since 2015 (lowest, middle, highest)."""
     data = data if data is not None else _read(_weather_file(rid), {})
-    if not data.get("recent") or not data.get("normal"):
+    if not data.get("recent"):
         return []
     rain = _series(data["recent"], "rain")
     soil = _series(data["recent"], "soil")
-    normal = _series(data["normal"], "rain")
+    normal, _, _ = _rain_base(data)
     if not rain:
         return []
     last = max(rain)
@@ -993,7 +1044,7 @@ def rain_months(rid: str, data: dict | None = None, months: int = 12) -> list[di
 # ----------------------------------------------------------------------------- weather ahead
 def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> dict:
     """The next 16 days (Open-Meteo forecast) and the next months (ECMWF SEAS5 ensemble mean through Open-Meteo's
-    seasonal API) at the region's weather point, plus daily mean temperature 1991-2020 for the normal (asked once)."""
+    seasonal API) at the region's weather point."""
     get = get or _get
     r = region(rid)
     lon, lat = r["point"]
@@ -1002,14 +1053,6 @@ def outlook_refresh(rid: str, get: Get | None = None, force: bool = False) -> di
     ah = data.get("ahead") or {}
     if not force and ah.get("fetched") and time.time() - datetime.fromisoformat(ah["fetched"]).timestamp() < OUTLOOK_EVERY:
         return data
-    if "normal_temp" not in data:
-        try:  # a failed or put-off archive read must not stop the forecasts; it is asked again next time
-            dd = _daily(lon, lat, date(NORMAL_YEARS[0], 1, 1), date(NORMAL_YEARS[1], 12, 31), "temperature_2m_mean", get)
-            data["normal_temp"] = {"start": f"{NORMAL_YEARS[0]}-01-01", "temp": dd.get("temperature_2m_mean") or []}
-        except Deferred:
-            pass
-        except Exception as exc:  # noqa: BLE001
-            log.warning("regionwatch: normal temperature %s: %s", rid, exc)
     om_spend(om_weight(16, 2) + 1)  # the 16-day forecast and the seasonal months (raises Deferred when the day's allowance is used)
     out = {"fetched": datetime.now(UTC).isoformat(timespec="seconds")}
 
@@ -1074,12 +1117,13 @@ def weather_ahead(rid: str, data: dict | None = None, today: date | None = None)
     ah = data.get("ahead")
     if not ah:
         return None
-    normal = _series(data["normal"], "rain") if data.get("normal") else {}
-    ntemp = _series(data["normal_temp"], "temp") if data.get("normal_temp") else {}
+    normal, base_years, base = _rain_base(data)
+    nt = data.get("normal_temp") or data.get("early_temp")
+    ntemp = _series(nt, "temp") if nt else {}
 
     def same_days(series: dict, days: list[date], agg) -> float | None:
         per = []
-        for yr in range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1):
+        for yr in sorted({*range(NORMAL_YEARS[0], NORMAL_YEARS[1] + 1), *base_years}):
             vals = []
             for d in days:
                 try:
@@ -1092,7 +1136,7 @@ def weather_ahead(rid: str, data: dict | None = None, today: date | None = None)
                 per.append(agg(vals) * (len(days) / len(vals) if agg is sum else 1))
         return sum(per) / len(per) if per else None
 
-    out: dict = {"fetched": ah.get("fetched"), "error": "; ".join(x for x in (ah.get("days_error"), ah.get("months_error")) if x) or None}
+    out: dict = {"fetched": ah.get("fetched"), "error": "; ".join(x for x in (ah.get("days_error"), ah.get("months_error")) if x) or None, "base": base or None}
     dd = ah.get("days") or {}
     days = [date.fromisoformat(t) for t in dd.get("time") or []]
     rain = [v for v in dd.get("rain") or [] if v is not None]
@@ -1194,7 +1238,7 @@ def climate_refresh(rid: str, get: Get | None = None, today: date | None = None,
     figures only: the year just ended once a year, and (backfill) the years before the first one held, back to 1950.
     New regions get 1991 on from their first weather request, so the backfill is the only long request left."""
     get = get or _get
-    today = today or date.today()
+    today = today or _utc_day()
     data = _read(_climate_file(rid), {})
     last_full = today.year - 1
     have = {int(k) for k in (data.get("years") or {})}
@@ -1241,7 +1285,7 @@ def judge_against_rain(sig: dict, w: dict | None) -> dict:
     if not w or w.get("rain_pct") is None or sig.get("verdict") not in ("browner", "greener", "usual"):
         return {"check": None, "check_words": None}
     p = w["rain_pct"]
-    rain = f"rain in the last {RAIN_DAYS} days was {p}% of normal ({w['rain_mm']} mm against {w['normal_mm']} mm in 1991-2020)"
+    rain = f"rain in the last {RAIN_DAYS} days was {p}% of normal ({w['rain_mm']} mm against {w['normal_mm']} mm in {w.get('base') or '1991-2020'})"
     soil = f"; {w['soil_words']}" if w.get("soil_words") else ""
     v = sig["verdict"]
     if v == "browner":
@@ -1290,7 +1334,8 @@ def overview(today: date | None = None, settings: dict | None = None) -> dict:
         log.warning("regionwatch: usda summary: %s", exc)
     use = om_use()
     pace = {"every_days": _STATE.get("every_days"), "backlog": _STATE.get("backlog"), "weather_used": round(use["used"]),
-            "weather_budget": _OM["budget"], "weather_stopped": bool(use.get("stopped"))}
+            "weather_budget": _OM["budget"], "weather_stopped": bool(use.get("stopped")),
+            "rain_checks": {"have": sum(bool(r["weather"]) for r in rows), "of": len(rows)}}
     try:
         from worldmodel_api import quiet
 
@@ -1633,9 +1678,15 @@ def due_samples(every_days: float = CHECK_DAYS) -> list[tuple[str, dict]]:
     return out
 
 
+def _weather_fails() -> Path:
+    return _dir() / "weather-fails.json"
+
+
 def _weather_order(regions: list[dict]) -> list[dict]:
-    """Core regions first, then the ones with no weather yet, so a short allowance goes where it helps most."""
-    return sorted(regions, key=lambda r: (0 if r.get("core") else 1, 0 if not _weather_file(r["id"]).exists() else 1))
+    """Core regions first, so a short allowance goes where it helps most; a region whose long request failed goes
+    behind the others, the longest ago first, so it cannot use up every day's allowance."""
+    fails = _read(_weather_fails(), {})
+    return sorted(regions, key=lambda r: (fails.get(r["id"]) or "", 0 if r.get("core") else 1))
 
 
 def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None = None,
@@ -1652,34 +1703,40 @@ def work_once(settings: dict, pause: float = 0.3, fields_minutes: float | None =
         _OM["budget"] = max(0, int(settings.get("region_weather_budget", OM_BUDGET)))
     except (TypeError, ValueError):
         _OM["budget"] = OM_BUDGET
-    # 1. rain, soil moisture, the outlook; then the climate years back to 1950 with what the allowance leaves
+    # 1. the weather, cheapest and most useful first, so the day's allowance goes round: every region's newest rain
+    # and outlook (2 or 3 calls each); then the years since 2015 for regions without a rain check; then the 1991-2014
+    # normals; then the climate years back to 1950. The long ones stop at the first that does not fit the allowance.
     put_off = 0
-    for r in _weather_order(regions):
-        _STATE["working"] = f"rain and soil moisture for {r['name']}"
-        for step in (weather_refresh, lambda rid: climate_refresh(rid, backfill=False)):
-            try:
-                step(r["id"])
-            except Deferred:
-                put_off += 1
-            except Exception as exc:  # noqa: BLE001
-                log.warning("regionwatch: weather %s: %s", r["id"], exc)
-        if settings.get("region_forecasts", True):
-            try:
-                outlook_refresh(r["id"])
-            except Deferred:
-                put_off += 1
-            except Exception as exc:  # noqa: BLE001
-                log.warning("regionwatch: outlook %s: %s", r["id"], exc)
-        time.sleep(pause)
-    for r in _weather_order(regions):
-        _STATE["working"] = f"climate since {CLIMATE_FROM} for {r['name']}"
+    order = _weather_order(regions)
+
+    def ask(words: str, r: dict, step: Callable[[str], object], long: bool = False) -> bool:
+        """One weather ask; False when it was left for later."""
+        nonlocal put_off
+        _STATE["working"] = f"{words} for {r['name']}"
         try:
-            climate_refresh(r["id"])
+            step(r["id"])
         except Deferred:
             put_off += 1
-            break
+            return False
         except Exception as exc:  # noqa: BLE001
-            log.warning("regionwatch: climate %s: %s", r["id"], exc)
+            log.warning("regionwatch: %s, %s: %s", words, r["id"], exc)
+            if long:  # one that times out has its cost counted: the others go first next time
+                _write(_weather_fails(), {**_read(_weather_fails(), {}), r["id"]: datetime.now(UTC).isoformat(timespec="seconds")})
+        return True
+
+    for r in order:
+        if _held(r["id"])[0]:
+            ask("rain and soil moisture", r, weather_refresh)
+            ask("last year's weather", r, lambda rid: climate_refresh(rid, backfill=False))
+        if settings.get("region_forecasts", True):
+            ask("the weather outlook", r, outlook_refresh)
+        time.sleep(pause)
+    for words, step, missing in (
+            ("rain and soil moisture since 2015", weather_refresh, lambda rid: not _held(rid)[0]),
+            ("the 1991-2020 normals", normals_refresh, lambda rid: _held(rid) == (True, False)),
+            (f"climate since {CLIMATE_FROM}", climate_refresh, lambda rid: _held(rid)[1])):
+        if not all(ask(words, r, step, long=True) for r in order if missing(r["id"])):
+            break
     if put_off:
         log.info("regionwatch: %s weather asks left for later (Open-Meteo allowance %s a day)", put_off, _OM["budget"])
     # 2. sample fields: land checks and picking (at most PREP_MINUTES), then reading within the round's time

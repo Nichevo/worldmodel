@@ -142,7 +142,7 @@ export const weekCount = () => get<{ count: number }>("/watch/week-count");
 export const LEVEL_LABEL: Record<string, string> = { auto: "Follow my checks", all: "Low, medium and high", medium: "Medium and high", high: "High only", off: "Quiet" };
 
 export type RegionPoint = { day: string; ndvi: number | null; n: number; low: number | null; high: number | null };
-export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | null; rain_pct: number | null; soil?: number; soil_words?: string };
+export type RegionWeather = { to: string; rain_mm: number; normal_mm: number | null; rain_pct: number | null; base?: string; soil?: number; soil_words?: string };
 export type RegionSignal = { id: string; name: string; country: string; box: number[]; fields: number; fields_read: number; line: RegionPoint[];
   note: string | null; verdict: "browner" | "greener" | "usual" | "off_season" | null; label: string | null; confidence: Confidence | null;
   diff: number | null; below: number; above: number; pictures: number; weather: RegionWeather | null;
@@ -152,7 +152,7 @@ export type RegionSignal = { id: string; name: string; country: string; box: num
 export type RegionSeason = { hemisphere: "north" | "south" | "tropics"; now: string; greenest: string | null };
 // The coming ten-day steps: the usual range, and a rough guess from today's gap to usual (halving each month).
 export type AheadPoint = { day: string; low: number; high: number; guess: number | null };
-export type WeatherAhead = { fetched: string | null; error: string | null; words: string;
+export type WeatherAhead = { fetched: string | null; error: string | null; words: string; base?: string | null;
   next?: { from: string; to: string; days: number; rain_mm: number; usual_mm: number | null; rain_pct: number | null; temp: number | null; temp_diff: number | null;
     daily: { day: string; rain: number | null; temp: number | null }[] };
   months: { month: string; rain_mm: number | null; usual_mm: number | null; rain_pct: number | null; temp_diff: number | null; own_normal: boolean }[] };
@@ -166,7 +166,7 @@ export type GuessCheck = { cases: number; better_pct: number | null; miss_guess:
 // When a big background round (run in quiet hours, quiet.py) last started, and whether it is waiting for its turn now.
 export type QuietRound = { last: string | null; waiting: boolean; quiet_on: boolean; quiet_from: number; quiet_to: number; cap_hours: number };
 export type RegionPace = { round?: QuietRound; filling?: boolean; every_days?: number | null; backlog?: { fields: number; unread: number; share: number } | null; weather_used: number;
-  weather_budget: number; weather_stopped: boolean };
+  weather_budget: number; weather_stopped: boolean; rain_checks?: { have: number; of: number } };
 // Beside each chart: greenness against usual (%), share of sample fields well below / above usual, rain in the last 60 days against normal.
 export type RegionPct = { vs_usual: number | null; below: number | null; above: number | null; rain: number | null; rain_next?: number | null };
 export type RegionSample = { id: string; name: string; lon: number; lat: number; kind: string; picked: string; geometry: GeoJSON.Polygon;

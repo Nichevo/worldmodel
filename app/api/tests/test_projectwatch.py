@@ -158,6 +158,12 @@ def _fake(stage: dict):
         a[1] = -0.5
         a[3] = 4
         a[4] = 255
+        before = re.search(r"S2_(\d{4})", url)
+        if before and int(before.group(1)) < 2026:  # the years before the work
+            a[0, :, : int(w * stage.get("base", 0.0))] = 0.05
+            return R(200, content=_npy(a))
+        if stage.get("snow"):
+            a[0], a[3] = 0.05, 11
         share = stage.get("bare", 0.0)
         if share:
             a[0, :, : int(w * share)] = 0.05
@@ -271,3 +277,106 @@ def test_add_now_checks_them_at_once(home, monkeypatch):
             break
         time.sleep(0.05)
     assert seen == ["Plant A", "Plant B"]
+
+
+def _one(home, **kw):
+    t0 = datetime(2026, 12, 1, 6, tzinfo=UTC)
+    q = _rows([_feat("gem:L2", "Kiwi Wind", "power", 175.4, -41.2, 30, "NZL")])
+    pw.add_some(q, dict(SETTINGS), t0)
+    p = next(iter(pw.registry()["projects"].values()))
+    stage = dict(kw)
+    return p, stage, *_fake(stage), t0
+
+
+def test_stage_is_held_against_the_same_season(home):
+    p, stage, get, post, t0 = _one(home, bare=0.4, base=0.4)
+    pw.check_project(p, SETTINGS, t0, get, post)  # as bare as these weeks always are
+    assert p["stage"] == "listed" and p["series_last"]["base"] == pytest.approx(0.4, abs=0.02)
+    stage["bare"] = 0.6
+    pw.check_project(p, SETTINGS, t0 + timedelta(days=5), get, post)
+    assert p["stage"] == "ground" and "same weeks before" in p["stages"][-1]["why"]
+
+
+def test_snow_is_not_bare_ground(home):
+    p, stage, get, post, t0 = _one(home, snow=True)
+    pw.check_project(p, SETTINGS, t0, get, post)
+    row = json.loads((pw.project_dir(p) / "series.json").read_text())[-1]
+    assert row["worked"] is None and row["snow"] and p["stage"] == "listed" and not p.get("last_clear_day")
+
+
+def test_cloudy_and_failed_checks_come_round_sooner():
+    t0 = datetime(2026, 12, 16, tzinfo=UTC)
+    p = {"last_check": t0.isoformat(), "checks": 1, "last_clear_day": "2026-12-16", "cloudy": False}
+    assert not pw.due(p, SETTINGS, t0 + timedelta(days=29)) and pw.due(p, SETTINGS, t0 + timedelta(days=30))
+    assert pw.due({**p, "cloudy": True}, SETTINGS, t0 + timedelta(days=7))
+    assert pw.due({"last_check": t0.isoformat(), "checks": 1}, SETTINGS, t0 + timedelta(days=7))  # cloudy, from before this was noted
+    assert pw.due({**p, "error": "x"}, SETTINGS, t0 + timedelta(days=2))
+    assert not pw.due({**p, "error": "x"}, SETTINGS, t0 + timedelta(days=1))
+
+
+def test_old_stages_are_judged_again(home, monkeypatch):
+    p, stage, get, post, t0 = _one(home, bare=0.4, base=0.4)
+    pw.check_project(p, SETTINGS, t0, get, post)
+    # as the older rules left it: past two stages on a dry-season difference, one of them in a second project you agreed to
+    p.pop("judged")
+    pw._move(p, "ground", "2026-12-01", "old")
+    pw._move(p, "structures", "2026-12-01", "old")
+    with pw._lock:
+        d = pw.registry()
+        d["projects"][p["id"]] = p
+        pw._save(d)
+    monkeypatch.setattr(zonewatch, "_http_get", get)
+    monkeypatch.setattr(zonewatch, "_http_post", post)
+    pw._rejudge_some(t0)
+    got = pw.registry()["projects"][p["id"]]
+    assert got["stage"] == "listed" and got["judged"] == pw.JUDGED and len(got["stages"]) == 1 and "question" not in got
+    assert pw.read_log(400, t0)[-1]["what"] == "judged again"
+    p["answers"] = [{"stage": "ground", "said": "yes"}]
+    pw.rejudge(p, t0, get, post)
+    assert p["stage"] == "ground"
+
+
+def test_a_no_holds():
+    p = {"stage": "listed", "stages": [], "undone": [{"stage": "ground", "undone": "2026-12-01"}]}
+    assert not pw._move(p, "ground", "2027-01-01", "again")
+    assert pw._move(p, "ground", "2027-07-01", "again")
+
+
+def test_parts_of_one_road_and_nameless_sites():
+    feats = [_feat("s", "Building site", "site", 175.0, -40.0, 300, "NZL"),
+             _feat("r", "Ōtaki to North of Levin", "road", 175.2, -40.7, 37.6, "NZL"),
+             _feat("b", "Otaki to north of Levin Bridge", "bridge", 175.25, -40.65, 177, "NZL"),
+             _feat("h1", "Hawke's Bay Expressway Stage 1", "road", 176.8, -39.6, 7, "NZL"),
+             _feat("h2", "Hawke’s Bay Expressway Stage 2", "road", 176.82, -39.55, 6, "NZL"),
+             _feat("p", "Texas Solar", "power", -100, 31, 400, "USA")]
+    got = pw.pick_order(pw.candidates(_rows(feats)), dict(SETTINGS), set(), set(), [])
+    assert [p["id"] for p in got] == ["r", "h1", "h2", "p", "s"]
+    got = pw.pick_order(pw.candidates(_rows(feats)), dict(SETTINGS), {"r"}, set(), [],
+                        [{"kind": "road", "name": "Ōtaki to North of Levin", "lon": 175.2, "lat": -40.7}])
+    assert "b" not in [p["id"] for p in got]
+    assert not spec.same_work({"kind": "road", "name": "State Highway 1", "lon": 175, "lat": -40},
+                              {"kind": "road", "name": "State Highway 1 Taupō", "lon": 175, "lat": -40})
+
+
+def test_tidy_puts_away_sea_fields_and_parts(home):
+    t0 = datetime(2026, 12, 1, 6, tzinfo=UTC)
+    recs = [_feat("f", "Tiber", "oil_gas", -90.5, 26.0, 372, "USA"), _feat("g", "Permian Field", "oil_gas", -102.0, 31.8, 900, "USA"),
+            _feat("p1", "O Mahurangi Penlink", "road", 174.70, -36.64, 8.4, "NZL"), _feat("p2", "Ō Mahurangi Penlink", "road", 174.72, -36.65, 5.4, "NZL"),
+            _feat("m", "Itmann No. 5 Mine", "mine", -81.4, 37.6, 16e6, "USA")]
+    with pw._lock:
+        d = pw.registry()
+        d["started"] = t0.isoformat()
+        for f in recs:
+            p = pw._new_record({**f["properties"], "lon": f["geometry"]["coordinates"][0], "lat": f["geometry"]["coordinates"][1]}, "auto", t0)
+            d["projects"][p["id"]] = p
+        pw._save(d)
+    recs[-1]["properties"].update(size=16.0, unit="Mt a year")
+    pw.add_some(_rows(recs), dict(SETTINGS), t0)
+    by = {p["name"]: p for p in pw.registry()["projects"].values()}
+    assert by["Tiber"]["end"] == "unseen" and by["Permian Field"]["life"] == "building"
+    assert by["Ō Mahurangi Penlink"]["end"] == "same" and by["O Mahurangi Penlink"]["life"] == "building"
+    assert by["Itmann No. 5 Mine"]["size"] == 16.0
+    pid = by["Tiber"]["id"]
+    pw.action(pid, "again", t0)
+    pw.add_some(_rows(recs), dict(SETTINGS), t0)
+    assert pw.registry()["projects"][pid]["life"] == "building"  # your word stands

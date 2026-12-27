@@ -128,17 +128,23 @@ function WorkedChart({ p }: { p: Project }) {
   if (!rows.length && !esri.length) return <p className="small muted">No clear picture measured yet.</p>;
   const W = 520, H = 120;
   const pts = rows.map((r, i) => [rows.length === 1 ? W / 2 : (i / (rows.length - 1)) * (W - 20) + 10, H - 10 - (r.worked ?? 0) * (H - 20)]);
+  const before = rows.flatMap((r, i) => (r.base != null ? [[pts[i][0], H - 10 - r.base * (H - 20)]] : []));
+  const last = rows.at(-1);
   const built = rows.map((r, i) => [pts[i][0], H - 10 - (r.built ?? 0) * (H - 20)]);
   return (
     <div>
       {rows.length > 0 && <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: W }} role="img" aria-label="Bare or built share by check">
         <line x1={10} x2={W - 10} y1={H - 10} y2={H - 10} stroke="#ccc" />
+        {before.length > 0 && <polyline fill="none" stroke="#868e96" strokeWidth={1.5} strokeDasharray="2 3" points={before.map((q) => q.join(",")).join(" ")} />}
+        {before.map((q, i) => <circle key={`b${i}`} cx={q[0]} cy={q[1]} r={2} fill="#868e96" />)}
         <polyline fill="none" stroke="#e8590c" strokeWidth={2} points={pts.map((q) => q.join(",")).join(" ")} />
         <polyline fill="none" stroke="#7048e8" strokeWidth={2} strokeDasharray="4 3" points={built.map((q) => q.join(",")).join(" ")} />
-        {pts.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={3} fill="#e8590c"><title>{`${rows[i].day}: bare or built ${pct(rows[i].worked)}, built-looking ${pct(rows[i].built)}`}</title></circle>)}
+        {pts.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={3} fill="#e8590c"><title>{`${rows[i].day}: bare or built ${pct(rows[i].worked)}, built-looking ${pct(rows[i].built)}${rows[i].base != null ? `; same weeks before the work (${rows[i].base_day}): ${pct(rows[i].base)}` : ""}`}</title></circle>)}
         <text x={12} y={12} fontSize={10} fill="#e8590c">Bare or built share ({pct(rows.at(-1)?.worked)} now)</text>
         <text x={220} y={12} fontSize={10} fill="#7048e8">Built-looking ({pct(rows.at(-1)?.built)})</text>
       </svg>}
+      {last && <p className="caption">{last.base != null ? `Grey: the same place in the same weeks of the year before the work began (${pct(last.base)}). Only what is above it counts as work, so a dry summer or bare winter trees do not.`
+        : "No clear picture from the same weeks before the work yet, so these shares do not move the stage by themselves."}</p>}
       {esri.length > 0 && <div className="small" style={{ marginTop: 4 }}><span className="muted">Esri yearly land cover inside the box: </span>
         {esri.map(([y, v]) => <span key={y} style={{ marginRight: 10 }}>{y} bare {Math.round(v.bare)} ha, built {Math.round(v.built)} ha</span>)}</div>}
       {p.sections && p.series.at(-1)?.sections && <div style={{ marginTop: 6 }}>

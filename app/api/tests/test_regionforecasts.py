@@ -4,6 +4,7 @@ USDA production forecasts, years layered, and seasons north and south."""
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from datetime import date, timedelta
 
@@ -36,8 +37,6 @@ def test_weather_ahead_from_forecast_and_seasonal(home):
     normal_days = _days(date(1991, 1, 1), date(2020, 12, 31))
 
     def get(url, params=None):
-        if url == regionwatch.ARCHIVE:
-            return Answer(200, {"daily": {"time": [d.isoformat() for d in normal_days], "temperature_2m_mean": [15.0] * len(normal_days)}})
         if url == regionwatch.FORECAST:
             ds = _days(today, today + timedelta(days=15))
             return Answer(200, {"daily": {"time": [d.isoformat() for d in ds], "precipitation_sum": [0.5] * 16, "temperature_2m_mean": [17.0] * 16}})
@@ -50,7 +49,8 @@ def test_weather_ahead_from_forecast_and_seasonal(home):
         raise AssertionError(url)
 
     f = regionwatch._weather_file("canterbury")
-    f.write_text('{"normal": {"start": "1991-01-01", "rain": [' + ",".join(["2.0"] * len(normal_days)) + "]}}", encoding="utf-8")
+    n = len(normal_days)
+    f.write_text(json.dumps({"normal": {"start": "1991-01-01", "rain": [2.0] * n}, "normal_temp": {"start": "1991-01-01", "temp": [15.0] * n}}), encoding="utf-8")
     regionwatch.outlook_refresh("canterbury", get=get)
     w = regionwatch.weather_ahead("canterbury", today=today)
     assert w["next"]["rain_mm"] == 8 and w["next"]["usual_mm"] == 32 and w["next"]["rain_pct"] == 25
