@@ -9,11 +9,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
 import {
-  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
-  speedAt, trialPicture,
-  type Inside, type Place, type PlaceDetail, type Suburbs, type Trial,
+  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
+  speedAt, trialPicture, WEEK_LABEL,
+  type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Week, type WeekKind,
 } from "@/lib/cityinside";
-import { formatValue } from "@/lib/format";
+import { dayText, formatValue } from "@/lib/format";
 
 export type View = "hour" | "ampm" | "peak";
 
@@ -21,13 +21,31 @@ const clock = (t: number) => new Date(t * 1000).toLocaleTimeString("en-NZ", { ho
 
 const Chip = ({ c }: { c: string }) => <i className="inside-chip" style={{ background: c }} />;
 
+// What the app is doing about today's road speeds, in a sentence.
+export function todayText(t: RoadsToday, weeks: Week[]): string {
+  const w = weeks.find((x) => x.id === t.week);
+  const times = t.checks.filter((c) => c.odd).map((c) => clock(c.t)).join(" and ");
+  const last = t.checks[t.checks.length - 1];
+  if (t.state === "holiday") return `Not learning today: ${t.reason}, so it can't stand for a usual week.`;
+  if (t.state === "odd" && last) {
+    return `Today is an odd day: ${last.area}'s main roads took ${last.pct >= 0 ? `${last.pct}% longer` : `${-last.pct}% less time`} than usual (${times}). Reading has stopped until tomorrow and today is left out.`;
+  }
+  if (t.state === "learning") return `Learning a usual week ${IN_WEEK[t.week]}: ${w?.done ?? 0} of ${w?.of ?? 0} hours so far${w?.again ? ", as traffic had changed" : ""}.`;
+  if (!t.checks.length) return t.a_day ? `Usual for today is known. ${t.a_day} random check${t.a_day === 1 ? "" : "s"} today will tell if it is an odd day.` : "Usual for today is known, and random checks are off.";
+  return last.odd ? `The ${clock(last.t)} check looked odd round ${last.area}; looking again within the hour.`
+    : `Today looks usual: ${t.checks.length} of ${t.a_day} random checks made.`;
+}
+
+const WEEK_LINE: Record<WeekKind, string> = { term: "#ff922b", holidays: "#4dabf7", christmas: "#b07cf0" };
+
 // ----------------------------------------------------------------------------- the day bar
-export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, speeds, live }: {
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, speeds, live, week }: {
   hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
   curve: Inside["activity"]["curve"]; places: number; cityName: string;
   suburbs: boolean;  // suburbs are coloured by how busy they are
   speeds: boolean;   // the day is roads' speeds against full speed, not counts against their averages
   live: { on: boolean; set: (on: boolean) => void; at: number | null; pct: number | null; roads: number } | null;   // roads' speeds now
+  week: { on: WeekKind; set: (w: WeekKind) => void; all: Week[]; today: RoadsToday | null; curves: NonNullable<Inside["activity"]["week_curves"]> } | null;   // the kind of week the speeds are for
 }) {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -36,6 +54,9 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
     return () => clearInterval(t);
   }, [playing, hour, setHour]);
   const line = weekend ? curve.weekend : curve.weekday;
+  const others = useMemo(() => !week ? [] : (Object.keys(week.curves) as WeekKind[]).filter((k) => k !== week.on)
+    .map((k) => ({ k, line: (weekend ? week.curves[k]?.weekend : week.curves[k]?.weekday) ?? [] })).filter((o) => o.line.some((v) => v !== null)), [week, weekend]);
+  const own = week ? WEEK_LINE[week.on] : "#ff922b";
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
   const option = useCallback((): echarts.EChartsOption => ({
     grid: { left: 36, right: 10, top: 10, bottom: 22 },
@@ -43,12 +64,15 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
     yAxis: { type: "value", splitNumber: 2, axisLabel: { color: "#adb5bd", fontSize: 10, formatter: (v: number) => `${v > 0 ? "+" : ""}${v}%` },
       splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
     tooltip: { trigger: "axis", valueFormatter: (v) => (speeds ? slowerText : pctText)(typeof v === "number" ? v : null) },
-    series: [{ type: "line", data: line, smooth: true, symbol: "none", lineStyle: { color: "#ff922b", width: 2.5 },
-      areaStyle: { color: "rgba(255,146,43,0.18)" },
+    series: [...others.map((o): echarts.LineSeriesOption => ({ type: "line", name: WEEK_LABEL[o.k], data: o.line, smooth: true, symbol: "none",
+      lineStyle: { color: WEEK_LINE[o.k], width: 1.5 }, itemStyle: { color: WEEK_LINE[o.k] } })),
+    { type: "line", name: week ? WEEK_LABEL[week.on] : undefined, data: line, smooth: true, symbol: "none", lineStyle: { color: own, width: 2.5 }, itemStyle: { color: own },
+      areaStyle: { color: own, opacity: 0.18 },
       markLine: { symbol: "none", silent: true, lineStyle: { color: "#ffffff", type: "solid", width: 1.5 },
         label: { show: false }, data: [{ xAxis: String(hour).padStart(2, "0") }] } }],
-  }), [line, hour, speeds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [line, hour, speeds, others, week?.on, own]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = line[hour - FIRST_HOUR];
+  const dayWord = `${weekend ? "a weekend day" : "a weekday"}${week ? ` ${IN_WEEK[week.on]}` : ""}`;
   return (
     <section className="inside-panel inside-daybar">
       <div className="inside-row">
@@ -62,6 +86,11 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
           <button className={!weekend ? "on" : ""} onClick={() => setWeekend(false)}>Weekdays</button>
           <button className={weekend ? "on" : ""} onClick={() => setWeekend(true)}>Weekend</button>
         </span>
+        {week && (
+          <select value={week.on} onChange={(e) => week.set(e.target.value as WeekKind)} aria-label="Kind of week" title="Which kind of week the roads' usual speeds are for">
+            {week.all.map((w) => <option key={w.id} value={w.id} disabled={!w.days && w.id !== week.on}>{WEEK_LABEL[w.id]}{!w.days && w.next ? ` (from ${dayText(w.next)})` : ""}</option>)}
+          </select>
+        )}
         <span className="seg sub">
           <button className={view === "hour" ? "on" : ""} onClick={() => setView("hour")}>By hour</button>
           <button className={view === "ampm" ? "on" : ""} onClick={() => setView("ampm")}>AM or PM</button>
@@ -71,12 +100,14 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
       {places ? (
         <>
           {speeds ? (
-            <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
+            <p className="small inside-muted" style={{ margin: "4px 0 0", maxWidth: "none" }}>
               {live?.on ? <>{cityName} now: driving its main roads takes <Chip c={slowerColour(live.pct)} /><b>{slowerText(live.pct)}</b> than at full speed
                 ({live.roads} stretches of motorway and highway, NZTA).</>
-                : now === null || now === undefined ? <>No speeds kept yet for {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}. They build up while the app runs.</>
-                : <>{cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: driving its main roads usually takes <Chip c={slowerColour(now)} /><b>{slowerText(Math.round(now))}</b> than
-                  at full speed.</>}
+                : now === null || now === undefined ? <>No speeds kept yet for {hourText(hour)} on {dayWord}. They build up while the app runs.</>
+                : <>{cityName} at {hourText(hour)} on {dayWord}: driving its main roads usually takes <Chip c={slowerColour(now)} /><b>{slowerText(Math.round(now))}</b> than
+                  at full speed{others.map((o) => { const v = o.line[hour - FIRST_HOUR]; return v === null || v === undefined ? null
+                    : <span key={o.k}>, against {slowerText(Math.round(v))} {IN_WEEK[o.k]}</span>; })}.</>}
+              {week?.today && <> <span className="inside-today">{todayText(week.today, week.all)}</span></>}
             </p>
           ) : <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
             {cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: <b style={{ color: busyColour(now) }}>{pctText(now)}</b> against
@@ -91,6 +122,7 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
         </p>
       )}
       <div className="inside-key small">
+        {week && others.length > 0 && <><b>Lines</b>{[week.on, ...others.map((o) => o.k)].map((k) => <span key={k}><i style={{ background: WEEK_LINE[k] }} />{WEEK_LABEL[k]}</span>)}</>}
         {speeds && view === "hour" && <><b>Roads</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}{suburbs && <b>Suburbs</b>}</>}
         {(!speeds || suburbs) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
       </div>
@@ -104,7 +136,7 @@ function Squares({ d }: { d: PlaceDetail }) {
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
   const speed = d.kind === "speed";
   return (
-    <div className="inside-squares" role="table" aria-label="The last week hour by hour">
+    <div className="inside-squares" role="table" aria-label={speed ? "A usual week hour by hour" : "The last week hour by hour"}>
       <div className="inside-sq-row" role="row">
         <span />
         {hours.map((h) => <span key={h} className="inside-sq-h">{h % 3 === 0 ? String(h).padStart(2, "0") : ""}</span>)}
@@ -118,22 +150,22 @@ function Squares({ d }: { d: PlaceDetail }) {
           ))}
         </div>
       ))}
-      <p className="caption">{speed ? `Each square is that hour's speed against this road's full speed (${d.full} km/h): green is full speed, red very slow.`
+      <p className="caption">{speed ? `A usual week${d.week ? ` ${IN_WEEK[d.week]}` : ""}: each square is that hour's speed against this road's full speed (${d.full} km/h), green for full speed, red for very slow.`
         : `Each square is that hour against this place's own weekday daytime average (${d.average ?? "?"} ${d.unit}).`} A ring marks an hour well off the same hour on other days.</p>
     </div>
   );
 }
 
-function Quiet({ id, weekend, speed }: { id: string; weekend: boolean; speed: boolean }) {
+function Quiet({ id, weekend, speed, week }: { id: string; weekend: boolean; speed: boolean; week: WeekKind | null }) {
   const [need, setNeed] = useState(2);
   const [start, setStart] = useState(7);
   const [end, setEnd] = useState(18);
   const [rows, setRows] = useState<PlaceDetail["quiet"] | null>(null);
   useEffect(() => {
     let live = true;
-    insideApi.place(id, { need, start, end, weekend }).then((d) => live && setRows(d.quiet)).catch(() => live && setRows([]));
+    insideApi.place(id, { need, start, end, weekend, week }).then((d) => live && setRows(d.quiet)).catch(() => live && setRows([]));
     return () => { live = false; };
-  }, [id, need, start, end, weekend]);
+  }, [id, need, start, end, weekend, week]);
   const pick = (v: number, set: (n: number) => void, lo: number, hi: number, label: string) => (
     <select value={v} onChange={(e) => set(Number(e.target.value))} aria-label={label}>
       {Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((h) => <option key={h} value={h}>{label === "Hours needed" ? `${h} h` : hourText(h)}</option>)}
@@ -156,15 +188,15 @@ function Quiet({ id, weekend, speed }: { id: string; weekend: boolean; speed: bo
   );
 }
 
-export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; slot: "A" | "B"; hour: number; weekend: boolean; onClear: () => void }) {
+export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: string; slot: "A" | "B"; hour: number; weekend: boolean; week: WeekKind | null; onClear: () => void }) {
   const [d, setD] = useState<PlaceDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setD(null); setErr(null);
-    insideApi.place(id).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
+    insideApi.place(id, { week }).then((x) => live && setD(x)).catch((e) => live && setErr(String(e.message || e)));
     return () => { live = false; };
-  }, [id]);
+  }, [id, week]);
   if (err) return <section className="inside-panel"><p className="small">{err}</p></section>;
   if (!d) return <section className="inside-panel"><p className="small inside-muted">Loading…</p></section>;
   const pct = d.hourly ? placeAt(d, hour, weekend) : null;
@@ -182,7 +214,7 @@ export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; sl
           {" · "}<button className="link small" onClick={onClear}>Remove</button>
         </span>
       </div>
-      <p className="small inside-muted" style={{ margin: "2px 0 6px" }}>{d.source}{d.about ? ` · ${d.about}` : ""}{d.days ? ` · ${d.days} days kept` : ""}</p>
+      <p className="small inside-muted" style={{ margin: "2px 0 6px" }}>{d.source}{d.about ? ` · ${d.about}` : ""}{d.days ? ` · ${d.days} day${d.days === 1 ? "" : "s"} kept${d.week ? ` ${IN_WEEK[d.week]}` : ""}` : ""}</p>
       {camera && (
         <figure className="inside-pic">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -203,7 +235,7 @@ export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; sl
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
           </p>}
           <Squares d={d} />
-          <Quiet id={d.id} weekend={weekend} speed={speed} />
+          <Quiet id={d.id} weekend={weekend} speed={speed} week={week} />
         </>
       ) : (
         <div>

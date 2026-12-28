@@ -329,8 +329,9 @@ SETTINGS: dict[str, object] = {
     "map_city3d_names": True,            # ... with their names
     "city_skyline": True,                # city view: read a city's buildings 8 m or taller once (map tiles), so they stand up from far out
     "city_building_kinds": True,         # city view: colour buildings by what they are (Overture Maps' building tiles, read by the browser)
-    "road_speeds": True,                 # city view: read NZTA's live road speeds while the app runs and keep them (New Zealand cities)
-    "road_speeds_every_min": 15,         # ... minutes between reads (about 1.2 MB each)
+    "road_speeds": True,                 # city view: learn New Zealand's usual road speeds from NZTA's live ones, one week of each kind, then only check
+    "road_speeds_every_min": 15,         # ... minutes between reads while a week is being learned (about 1.2 MB each)
+    "road_speeds_checks": 4,             # ... random checks a day after that (0: none)
     "cam_trial": True,                   # city view: allow the camera counting trial (it only runs when started on the page)
     "cam_trial_cameras": 4,              # ... how many NZTA cameras it picks at random in the city
     "cam_trial_hours": 24,               # ... how long it runs
@@ -721,7 +722,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "history_map_window": (1, 500), "history_map_labels": (0, 50), "history_map_rulers_most": (1, 30),
           "history_retention_days": (0, 36_500), "disaster_min_deaths": (0, 1_000_000),
           "transport_min_deaths": (0, 100_000), "relief_shading": (0, 1), "map_colours_over": (0, 1),
-          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "bigevents_quake_min": (4, 9), "bigevents_quake_near_min": (3, 9), "bigevents_near_km": (100, 5000), "bigevents_geonet_min": (3, 9), "bigevents_backfill_days": (0, 60), "bigevents_keep_days": (3, 365), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20), "cam_trial_cameras": (1, 20), "cam_trial_hours": (1, 168), "cam_trial_every_min": (5, 120), "road_speeds_every_min": (5, 120), "region_samples": (8, 40), "region_check_days": (5, 30), "region_weather_budget": (500, 9000),
+          "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "bigevents_quake_min": (4, 9), "bigevents_quake_near_min": (3, 9), "bigevents_near_km": (100, 5000), "bigevents_geonet_min": (3, 9), "bigevents_backfill_days": (0, 60), "bigevents_keep_days": (3, 365), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20), "cam_trial_cameras": (1, 20), "cam_trial_hours": (1, 168), "cam_trial_every_min": (5, 120), "road_speeds_every_min": (5, 120), "road_speeds_checks": (0, 16), "region_samples": (8, 40), "region_check_days": (5, 30), "region_weather_budget": (500, 9000),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20), "pressures_from": (1989, 2020),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
           "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_city3d_least": (0, 50_000_000), "map_quake_min": (0, 10), "map_newsdesk_min": (0, 100), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
