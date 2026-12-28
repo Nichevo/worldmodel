@@ -324,6 +324,9 @@ SETTINGS: dict[str, object] = {
     "airport_gates_fetch": True,         # count gates and aircraft stands at those airports from OpenStreetMap (Overpass, once a month)
     "airport_delays_fetch": True,        # EUROCONTROL's monthly delay files (Europe, once a week) and the FAA's airport status (US, when asked)
     "city_suburbs_fetch": True,          # city view: read a city's suburbs and their census figures (Stats NZ, ONS) the first time it is opened
+    "map_city3d_colour": "orange",       # main map, Cities you can open in 3D: the edges' colour (orange, blue, green, pink or purple)
+    "map_city3d_least": 100000,          # ... only cities of this many people or more (New Zealand and Britain, which have suburb figures, always show)
+    "map_city3d_names": True,            # ... with their names
     "city_skyline": True,                # city view: read a city's buildings 8 m or taller once (map tiles), so they stand up from far out
     "city_building_kinds": True,         # city view: colour buildings by what they are (Overture Maps' building tiles, read by the browser)
     "cam_trial": True,                   # city view: allow the camera counting trial (it only runs when started on the page)
@@ -674,7 +677,7 @@ CHOICES = {"weather_grid_measure": ("rain", "temp", "snow", "sun", "soil", "wind
            "forecast_ranges": ("80+95", "80", "none"), "ai_search_engine": ("brave", "searxng", "off"),
            "base_map": ("online", "local", "plain"), "bigevents_pager": ("green", "yellow", "orange", "red"), "bigevents_gdacs": ("orange", "red"),
            "map_key": ("card", "below"),
-           "map_style_default": ("light", "deep", "signal"),
+           "map_style_default": ("light", "deep", "signal"), "map_city3d_colour": ("orange", "blue", "green", "pink", "purple"),
            "map_ties_kind": ("fighting", "allies", "rivals", "buys", "sells", "bases", "missiles"),
            "map_look": ("plain", "relief", "satellite", "sharp", "night", "landcover"), "sharp_outside_nz": ("esri", "eox"), "relief_style": ("classic", "grey", "satellite"),
            "night_year": ("2016", "2012", "latest"), "land_cover_year": ("2021", "2020"), "land_cover_years_keep": ("every5", "every", "none"), "spot_change_source": ("lc10", "lcyears"), "spot_water_show": ("changes", "all"), "sea_floor_style": ("colour", "grey"), "lidar_map_year": ("newest",) + tuple(str(y) for y in range(2027, 2004, -1)), "roads_world": ("major", "all"),
@@ -719,7 +722,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "map_3d_exaggeration": (1, 5), "map_spike_height": (30, 400), "map_spike_width": (2, 24), "spot_change_from": (1992, 2025), "spot_change_to": (1993, 2025), "spot_min_sure": (0, 1), "sharp_save_maxzoom": (10, 20), "watch_dark_hours": (2, 168), "watch_dark_port_km": (1, 500), "watch_fields_max": (1, 200), "zones_full_km": (5, 300), "bigevents_quake_min": (4, 9), "bigevents_quake_near_min": (3, 9), "bigevents_near_km": (100, 5000), "bigevents_geonet_min": (3, 9), "bigevents_backfill_days": (0, 60), "bigevents_keep_days": (3, 365), "watch_fields_days": (1, 60), "worth_a_look_count": (0, 20), "cam_trial_cameras": (1, 20), "cam_trial_hours": (1, 168), "cam_trial_every_min": (5, 120), "region_samples": (8, 40), "region_check_days": (5, 30), "region_weather_budget": (500, 9000),
           "ranks_top_n": (0, 300), "crisiswatch_backfill": (0, 300), "scrape_gap_seconds": (2, 120), "forecast_horizon": (1, 50), "forecast_backtest_years": (1, 8), "forecast_yearly_max": (8, 3000), "trouble_min_change": (1, 20), "pressures_from": (1989, 2020),
           "relations_min_countries": (5, 200), "relations_min_years": (5, 60), "relations_max_minutes": (1, 1440),
-          "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_quake_min": (0, 10), "map_newsdesk_min": (0, 100), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
+          "relations_fdr": (0.001, 0.25), "sectors_trade_from": (1995, 2030), "climate_storms_from": (1980, 2030), "map_hospital_beds": (0, 10_000), "map_city3d_least": (0, 50_000_000), "map_quake_min": (0, 10), "map_newsdesk_min": (0, 100), "hospitals_overture_confidence": (0, 1), "internet_speeds_from": (2019, 2030), "internet_speeds_per_refresh": (1, 60),
           "acled_from_year": (1997, 2030), "ioda_from_year": (2020, 2030), "gfp_pages_per_refresh": (0, 145), "ai_temperature": (0, 2),
           "ai_context_tokens": (1024, 1_048_576), "ai_forecast_runs": (1, 7), "ai_forecast_rounds": (1, 6),
           "ai_forecast_brave_daily": (0, 1000), "ai_search_results": (1, 20), "brave_daily_limit": (0, 1_000_000),

@@ -12,11 +12,12 @@ import { get, getAbortable } from "@/lib/api";
 import { readSettings } from "@/lib/settings";
 import { ROUTE_DOMESTIC, ROUTE_INTL, routesQuery } from "@/lib/routes";
 import { cssVar } from "@/lib/colors";
+import { city3dColour, city3dFill, city3dLeast } from "@/lib/city3d";
 import { mapMonthNow } from "@/lib/mapMonth";
 import { aqiWords, MODEL_COLOURS } from "@/lib/weather";
 import { EVENT_KIND, datedWindowQuery, fightingQuery, lookCloser, portWeeksQuery, SOURCE_NAME } from "@/lib/osint";
 import { nightNow, withOffsets, zoneText } from "@/lib/timezones";
-import { dayText, timeText, utc } from "./format";
+import { compact, dayText, timeText, utc } from "./format";
 const STAGE_WORDS: Record<string, string> = { listed: "Listed", ground: "Ground broken", spreading: "Spreading", structures: "Structures up", settling: "Settling", working: "Lights on / working" };
 
 export type MapLayerInfo = {
@@ -382,6 +383,10 @@ export const LAYER_STYLE: Record<string, Style> = {
     legend: "City outline (darker: grew more since 1975)", swatch: () => cssVar("--series-5"), fill: true, fetch: "window", click: "feature",
     paint: () => ({ "fill-color": cssVar("--series-5"), "fill-outline-color": cssVar("--series-5"),
       "fill-opacity": ["interpolate", ["linear"], ["coalesce", ["get", "growth"], 0], 0, 0.15, 100, 0.35, 300, 0.6] }),
+  },
+  cities_3d: {
+    legend: "City you can open in 3D (filled: with suburb figures); click one", swatch: () => city3dColour(), fill: true, fetch: "window",
+    paint: () => city3dFill(),
   },
   street_trees: {
     legend: "Street or park tree (council list; from street level)", swatch: () => "#2d6a4f", dot: true, fetch: "window", click: "feature",
@@ -1099,6 +1104,7 @@ export function windowData(id: string, b: { west: number; south: number; east: n
     : id === "borders_then" ? `/map/borders?month=${mapMonthNow()}&zoom=3`
     : id === "port_pressure" ? `/transport/pressure/map?${portWeeksQuery()}`
     : id === "routes_flown" || id === "routes_airports" ? `/routes/map?${routesQuery()}`
+    : id === "cities_3d" ? `/map/cities-3d?${q}&zoom=${zoom.toFixed(1)}&least=${city3dLeast()}`
     : id === "people_dots" ? `/map/people-dots?${q}&zoom=${zoom.toFixed(1)}`
     : bigNow.has(id) ? `/layers/${encodeURIComponent(id)}/window?${q}&zoom=${zoom.toFixed(1)}${DATED_BIG.has(id) ? datedWindowQuery() : ""}${cap ? `&cap=${cap}` : ""}`
     : `/geo/${encodeURIComponent(id)}?${q}&zoom=${zoom.toFixed(1)}`;
@@ -1172,6 +1178,8 @@ export const NATIVE_LAND_KIND: Record<string, string> = {
 export function layerLabel(layer: string, p: Record<string, unknown>): string {
   const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
   const more = "<br/><span class=\"muted\">Click for what depends on it</span>";
+  if (layer === "cities_3d") return `<b>${esc(p.name)}</b> · ${compact(Number(p.people))} people`
+    + `<br/><span class="muted">Click to go inside, in 3D${p.suburbs ? ", with suburb figures" : ""}</span>`;
   if (layer === "land_cessions") return `<b>${esc(p.tribes || "Land handed over")}</b><br/>Signed away ${esc(p.date || p.year)}${p.states ? ` · now ${esc(p.states)}` : ""}${typeof p.km2 === "number" ? ` · ${num(p.km2)} km²` : ""}`
     + "<br/><span class=\"muted\">Click for the treaty and the nations today</span>";
   if (layer === "native_territories" || layer === "native_languages" || layer === "native_treaties")
