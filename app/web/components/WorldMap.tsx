@@ -16,7 +16,7 @@ import { sparklineSvg } from "@/lib/charts";
 import { cssVar, divergingRamp, sequentialRamp } from "@/lib/colors";
 import { compact, dayText, formatValue } from "@/lib/format";
 import type { CameraBus } from "@/lib/camera";
-import { arc, countryCentres, countryShapes, countryShapesFine } from "@/lib/geo";
+import { arc, countryCentres, countryShapes, countryShapesFine, countryShapesReach } from "@/lib/geo";
 import { get, type Settings } from "@/lib/api";
 import { DETAIL_LAYERS, detailsHref, hexNumber, layerName, layerSizes, type SizeOf } from "@/lib/layerDetails";
 import CameraView, { type CameraProps } from "@/components/CameraView";
@@ -29,7 +29,7 @@ import { FIELD_KINDS, STEEL_ROUTES } from "@/lib/fields";
 import { toggleWall } from "@/lib/cameraWall";
 import { bigCaps, bigLayers, bigNow, DATED_BIG, hereCard, historicShown, LAYER_STYLE, layerData, layerSpec, layerLabel, windowData } from "@/lib/layers";
 import { addDetail, baseMapStatus, LABEL_FONT, maxZoomFor, ONLINE_DOWN_NOTE, ONLINE_FONTS, onlineReachable, quietMapErrors, removeDetail } from "@/lib/basemap";
-import { addLook, lookMaxZoom, removeLook, tileUrl } from "@/lib/maplook";
+import { addLook, lookMaxZoom, removeLook, setReaching, syncCoastLines, tileUrl } from "@/lib/maplook";
 import { applyMapStyle, styleLand, type MapStyle } from "@/lib/mapStyle";
 import { DEPTH_LINE_MAXZOOM, depthLineLayers } from "@/lib/depthLines";
 import { addGlobeButton, applyGlobe, noDataColour, SPACE } from "@/lib/globe";
@@ -395,6 +395,8 @@ export default function WorldMap({
   }, [Object.keys(liveState).length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // Why the map detail isn't the one picked in Settings (online tiles not answering), and a way to try again.
   const [detailNote, setDetailNote] = useState<string | null>(null);
+  // Which map detail is on ("plain" for none), for the reaching coasts below.
+  const [detailShown, setDetailShown] = useState<string>("plain");
   const [detailTry, setDetailTry] = useState(0);
   // The clicked ship's or plane's path (solid) and the line on to where it is going (dashed).
   const drawJourney = useRef<(fc: GeoJSON.FeatureCollection | null) => void>(() => {});
@@ -503,6 +505,12 @@ export default function WorldMap({
   const geo = useRef<GeoJSON.FeatureCollection | null>(null);
   // Zoomed in past FINE_FROM, the countries switch to finer outlines (and keep them).
   const [fineShapes, setFineShapes] = useState(false);
+  // ... and, with map detail on and nothing under the colours, the finer outlines whose coasts
+  // reach out to sea, cut at the real coast by the detail's water (lib/geo countryShapesReach).
+  const reachGeo = useRef<GeoJSON.FeatureCollection | null>(null);
+  const [useReach, setUseReach] = useState(false);
+  const reachOn = useRef(false);
+  reachOn.current = useReach;
   const pick = useRef(onPick);
   pick.current = onPick;
   const settings = useSettings();
@@ -1009,9 +1017,10 @@ export default function WorldMap({
     if (!m) return;
     const apply = () => {
       if (!geo.current || !m.getSource("countries")) return;
+      const base = useReach && reachGeo.current ? reachGeo.current : geo.current;
       const data: GeoJSON.FeatureCollection = {
-        ...geo.current,
-        features: geo.current.features.map((f) => {
+        ...base,
+        features: base.features.map((f) => {
           const v = byIso.get(f.properties?.iso3);
           const props = { ...f.properties } as Record<string, unknown>;
           if (v) {
@@ -1024,10 +1033,24 @@ export default function WorldMap({
       };
       (m.getSource("countries") as GeoJSONSource).setData(data);
       m.setPaintProperty("fill", "fill-color", colorExpression(scale, styleLand(styleRef.current, noDataColour(globeLook)), shownFocus));
+      setReaching(m, useReach && !!reachGeo.current);
     };
     if (m.getSource("countries")) apply();
     else onLoad.current.push(apply);
-  }, [byIso, scale, unit, decimals, fineShapes, globeKey, mapStyle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [byIso, scale, unit, decimals, fineShapes, useReach, globeKey, mapStyle]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Reaching coasts only where the detail's water can cut them: map detail on, no picture or
+  // map style under the colours (a picture hides that water), and once the finer outlines are in.
+  const reachWanted = fineShapes && detailShown !== "plain" && look.map_look === "plain" && !mapStyle;
+  useEffect(() => {
+    if (!reachWanted) { setUseReach(false); return; }
+    let live = true;
+    countryShapesReach().then((g) => {
+      if (!live) return;
+      reachGeo.current = g;
+      setUseReach(!!g);
+    }).catch((e) => { console.warn("reaching coasts skipped", e); });
+    return () => { live = false; };
+  }, [reachWanted]);
   // Bands picked or hovered in the key: only the colours change.
   useEffect(() => {
     const m = map.current;
@@ -1079,6 +1102,7 @@ export default function WorldMap({
         raiseCity3d(m);
         const files = got.shown === "local" ? await baseMapStatus().then((st) => st.files.length).catch(() => 0) : 0;
         detailMax.current = maxZoomFor(got.shown, files);
+        setDetailShown(got.shown);
         setZoomCap(m);
         setDetailNote(got.note);
         sites();
@@ -1086,7 +1110,7 @@ export default function WorldMap({
     };
     if (m.getSource("countries")) apply();
     else onLoad.current.push(apply);
-    return () => { gone = true; if (map.current === m && m.getLayer("fill")) removeDetail(m); };
+    return () => { gone = true; setDetailShown("plain"); if (map.current === m && m.getLayer("fill")) removeDetail(m); };
   }, [baseMap, detailTry]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Relief, satellite or night lights under the colours (Settings > Maps, or the Layers panel's Background).
@@ -1724,6 +1748,7 @@ export default function WorldMap({
         m.addLayer({ id: "ov-depends", type: "line", source: "countries", filter, layout: { "line-join": "round" },
           paint: { "line-color": cssVar("--series-2"), "line-width": 2.6 } });
       } else m.setFilter("ov-depends", filter);
+      if (reachOn.current) syncCoastLines(m);
     };
     if (m.getSource("countries")) apply();
     else onLoad.current.push(apply);
@@ -1816,6 +1841,7 @@ export default function WorldMap({
       const list = outlines ?? [];
       if (!list.length) {
         if (m.getLayer("ov-outline")) m.removeLayer("ov-outline");
+        if (reachOn.current) syncCoastLines(m);
         return;
       }
       const color = ["match", ["get", "iso3"], ...list.flatMap((o) => [o.entity, o.color]), "rgba(0,0,0,0)"] as unknown as ExpressionSpecification;
@@ -1827,6 +1853,7 @@ export default function WorldMap({
         m.setFilter("ov-outline", filter);
         m.setPaintProperty("ov-outline", "line-color", color);
       }
+      if (reachOn.current) syncCoastLines(m);
     };
     if (m.getLayer("hover")) apply();
     else onLoad.current.push(apply);
@@ -2163,7 +2190,11 @@ export default function WorldMap({
   useEffect(() => {
     const m = map.current;
     if (!m) return;
-    const apply = () => m.getLayer("selected") && m.setFilter("selected", ["in", ["get", "iso3"], ["literal", selectedKey ? selectedKey.split(",") : []]]);
+    const apply = () => {
+      if (!m.getLayer("selected")) return;
+      m.setFilter("selected", ["in", ["get", "iso3"], ["literal", selectedKey ? selectedKey.split(",") : []]]);
+      if (reachOn.current) syncCoastLines(m);
+    };
     if (m.getLayer("selected")) apply();
     else onLoad.current.push(apply);
   }, [selectedKey]);

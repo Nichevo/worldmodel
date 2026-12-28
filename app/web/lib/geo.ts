@@ -9,6 +9,7 @@ import { get } from "@/lib/api";
 type FC = GeoJSON.FeatureCollection;
 let shapes: Promise<FC> | null = null;
 let fine: Promise<FC> | null = null;
+let reach: Promise<FC | null> | null = null;
 let extras: Promise<{ view: string; islands: boolean }> | null = null;
 
 function staticShapes(file: string): Promise<FC> {
@@ -91,9 +92,27 @@ export function countryShapesFine(): Promise<FC> {
   return fine;
 }
 
+// The finer outlines with every coast pushed about 10 km out to sea (land borders unchanged,
+// scripts/bootstrap/reach_geojson.py). With map detail on, its water is drawn over the colours
+// and cuts each country at the real coast, so the colours fill right up to the shore instead
+// of stopping short of it along Natural Earth's coarser coastline. null when "Borders as seen
+// by" picks a country's own view (only the default view has a reaching copy).
+export function countryShapesReach(): Promise<FC | null> {
+  if (!reach) {
+    reach = wanted().then(async (want) => {
+      if (want.view !== "default") return null;
+      const base = await staticShapes("/geo/countries_reach.json");
+      return want.islands ? withIslands(base, await smallIslands()) : base;
+    });
+    reach.catch(() => { reach = null; });
+  }
+  return reach;
+}
+
 // After Borders as seen by changes: maps opened from now on read the shapes again.
 export function resetCountryShapes(): void {
   shapes = fine = extras = null;
+  reach = null;
   centres = null;
 }
 

@@ -11,7 +11,7 @@ import type { ExpressionSpecification, LayerSpecification } from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import { get } from "@/lib/api";
 import { cssVar } from "@/lib/colors";
-import { refreshFill } from "@/lib/maplook";
+import { refreshFill, syncCoastLines } from "@/lib/maplook";
 
 // MapLibre's worker file (copied to public/ at install). Set here too, not only in WorldMap, so the
 // small maps in cards (SpotMap) work on pages without the big map, such as Ships and planes.
@@ -90,7 +90,7 @@ function onlineLayers(src: string): { under: LayerSpecification[]; over: LayerSp
   });
   return {
     under: [
-      { id: `${p}-water`, type: "fill", source: src, "source-layer": "water", paint: { "fill-color": cssVar("--map-water"), "fill-opacity": 0.9 } },
+      { id: `${p}-water`, type: "fill", source: src, "source-layer": "water", paint: { "fill-color": cssVar("--map-water"), "fill-opacity": 1 } },
       { id: `${p}-waterway`, type: "line", source: src, "source-layer": "waterway", minzoom: 8,
         paint: { "line-color": cssVar("--map-water"), "line-width": width([[8, 0.5], [14, 2]]) } },
       { id: `${p}-building`, type: "fill", source: src, "source-layer": "building", minzoom: 13,
@@ -134,7 +134,7 @@ function localLayers(src: string): { under: LayerSpecification[]; over: LayerSpe
   return {
     under: [
       { id: `${p}-water`, type: "fill", source: src, "source-layer": "water", filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": cssVar("--map-water"), "fill-opacity": 0.9 } },
+        paint: { "fill-color": cssVar("--map-water"), "fill-opacity": 1 } },
       { id: `${p}-waterway`, type: "line", source: src, "source-layer": "water", minzoom: 8, filter: ["==", ["geometry-type"], "LineString"],
         paint: { "line-color": cssVar("--map-water"), "line-width": width([[8, 0.5], [14, 2]]) } },
       { id: `${p}-building`, type: "fill", source: src, "source-layer": "buildings", minzoom: 13,
@@ -200,6 +200,7 @@ export function removeDetail(m: maplibregl.Map) {
   for (const l of m.getStyle()?.layers ?? []) if (l.id.startsWith(DETAIL_PREFIX)) m.removeLayer(l.id);
   for (const s of Object.keys(m.getStyle()?.sources ?? {})) if (s.startsWith("detail-")) m.removeSource(s);
   refreshFill(m, { detail: false });
+  syncCoastLines(m); // no water left: outlines back on top
 }
 
 // Put the detail on a map whose country layers ("fill", "line") are already there.
@@ -246,6 +247,7 @@ async function addDetailNow(m: maplibregl.Map, mode: BaseMap): Promise<string | 
   }
   for (const s of sources) for (const l of s.layers.over) m.addLayer(l);
   refreshFill(m, { detail: true });
+  syncCoastLines(m); // reaching coasts: their outlines go under this water
   return mode === "online" ? "Map detail: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors"
     : "Map detail: Protomaps, © OpenStreetMap contributors";
 }
