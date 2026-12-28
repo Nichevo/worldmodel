@@ -806,6 +806,12 @@ years, the highlighted text); untick or edit any of it. Every answer is kept on 
 **AI notes** page with its speed and tokens, a thumbs up or down, tags and a note; its
 **Statistics** tab adds up questions, tokens and speed per model.
 
+**Sharing the graphics card.** Another program on the PC (such as a GPU manager) can pause
+the app's AI while it needs the card: it writes `%LOCALAPPDATA%\Worldmodel\gpu-pause.json` and
+deletes it when done, and reads `gpu-state.json` beside it to see whether the app is using a
+model. Newsdesk uses the same files in its own folder. Details: [docs/gpu-pause.md](docs/gpu-pause.md);
+Settings, Local AI can switch it off.
+
 **Web search.** With Brave Search, put your key in `.env` as `BRAVE_API_KEY=...` and run
 `.\start.bat` again. Brave gives a monthly credit (about 1,000 searches) and charges past
 it; the daily limit (default 30) and monthly limit are in Settings, with this month's

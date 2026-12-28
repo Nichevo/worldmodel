@@ -234,14 +234,14 @@ def evidence(q: Q, sub: dict, s: dict, *, as_of: date | None = None, web: bool =
 
 # ----------------------------------------------------------------------------- talking to the model
 def _chat(model: str, s: dict, system: str, user: str, schema: dict, timeout: float = 600) -> dict:
-    with ai._client(timeout) as c:
-        r = c.post(f"{ai.ollama_url(s)}/api/chat", json={
-            "model": model, "stream": False, "format": schema,
+    try:
+        got = ai.chat(s, {
+            "model": model, "format": schema,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "options": ai._options(s, temperature=max(0.5, float(s.get("ai_temperature") or 0.3)))})
-        if r.status_code >= 400:
-            raise RuntimeError(ai._ollama_error_text(r))
-        text = ai.strip_thinking((r.json().get("message") or {}).get("content") or "")
+            "options": ai._options(s, temperature=max(0.5, float(s.get("ai_temperature") or 0.3)))}, timeout=timeout)
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(str(exc)) from exc
+    text = ai.strip_thinking((got.get("message") or {}).get("content") or "")
     return parse_json(text)
 
 

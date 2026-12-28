@@ -111,6 +111,7 @@ export default function AiForecastPanel({ c, onClose }: { c: Call; onClose: () =
                 ? ` (${st.search.left_today} of ${st.search.daily} left today)` : ""}</label>
             <button className="primary" onClick={start} disabled={!status?.ollama.ok}>Start</button>
             {status && !status.ollama.ok && <span className="error small">Ollama is not reachable: {status.ollama.error}</span>}
+            {status?.gpu?.paused && <span className="warn-text small">{status.gpu.words} A forecast started now stops at once.</span>}
           </div>
         )}
         {error && <p className="error">{error}</p>}

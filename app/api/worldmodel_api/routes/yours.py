@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 import httpx
 
 from worldmodel_contract import local
-from worldmodel_api import ai, highlights, layouts, userdata
+from worldmodel_api import ai, gpu, highlights, layouts, userdata
 from worldmodel_api import public as public_api
 from worldmodel_api.core import api
 
@@ -103,6 +103,13 @@ def history_interest(limit: int = 50):
 def ai_status():
     """Is Ollama reachable, which models it has, the default model, and the web search engine with its usage."""
     return ai.status()
+
+
+@api.get("/gpu")
+def gpu_status():
+    """Whether another program (such as Forge) has paused the local AI, the state file the app writes, and where
+    both files are (docs/gpu-pause.md)."""
+    return gpu.status()
 
 
 @api.post("/ai/search")

@@ -31,7 +31,7 @@ from typing import Iterator
 
 import httpx
 
-from worldmodel_api import userdata
+from worldmodel_api import gpu, userdata
 
 BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
 SYSTEM = (
@@ -99,17 +99,43 @@ def _options(settings: dict, **extra) -> dict:
     return {"temperature": settings["ai_temperature"], "num_ctx": settings["ai_context_tokens"], **extra}
 
 
+def chat(settings: dict, body: dict, timeout: float = 600) -> dict:
+    """One model call to Ollama's /api/chat, answered as its non-streamed reply ({"message": {"content"}, ...}).
+
+    Sent streamed under the GPU guard (gpu.py), so a pause from another program (Forge) stops it at the next
+    piece. Raises gpu.Paused when the AI is paused, httpx.HTTPStatusError when Ollama refuses (its own words),
+    other httpx errors when it cannot be reached."""
+    body = {**body, "stream": True}
+    url = ollama_url(settings)
+    parts: list[str] = []
+    final: dict = {}
+    with gpu.GUARD.using(str(body.get("model") or ""), url) as use, _client(timeout) as c, \
+            c.stream("POST", f"{url}/api/chat", json=body) as r:
+        if r.status_code >= 400:
+            r.read()
+            raise httpx.HTTPStatusError(_ollama_error_text(r), request=r.request, response=r)
+        for line in r.iter_lines():
+            use.check()
+            if not line.strip():
+                continue
+            chunk = json.loads(line)
+            if chunk.get("error"):
+                raise httpx.HTTPStatusError(str(chunk["error"]), request=r.request, response=r)
+            parts.append((chunk.get("message") or {}).get("content") or "")
+            if chunk.get("done"):
+                final = chunk
+    return {**final, "message": {"role": "assistant", "content": "".join(parts)}}
+
+
 def write_query(question: str, model: str, settings: dict) -> str:
-    """The model's search query for a question (the question itself if the model gives nothing usable)."""
+    """The model's search query for a question (the question itself if the model gives nothing usable or the AI is paused)."""
     try:
-        with _client(120) as c:
-            r = c.post(f"{ollama_url(settings)}/api/chat", json={
-                "model": model, "stream": False,
-                "messages": [{"role": "user", "content": QUERY_PROMPT.format(q=question[:2000])}],
-                "options": _options(settings, temperature=0, num_predict=60)})
-            r.raise_for_status()
-            text = (r.json().get("message") or {}).get("content") or ""
-    except httpx.HTTPError:
+        got = chat(settings, {
+            "model": model,
+            "messages": [{"role": "user", "content": QUERY_PROMPT.format(q=question[:2000])}],
+            "options": _options(settings, temperature=0, num_predict=60)}, timeout=120)
+        text = (got.get("message") or {}).get("content") or ""
+    except (httpx.HTTPError, ValueError, gpu.Paused):
         text = ""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip().splitlines()
     q = text[0].strip().strip('"').strip("'") if text else ""
@@ -336,12 +362,13 @@ def ask(req: dict, settings: dict | None = None) -> Iterator[dict]:
     messages = [{"role": "system", "content": SYSTEM}, user]
     started, first, final = time.monotonic(), None, {}
     try:
-        with _client(600) as c, c.stream("POST", f"{ollama_url(s)}/api/chat", json={
+        with gpu.GUARD.using(model, ollama_url(s)) as use, _client(600) as c, c.stream("POST", f"{ollama_url(s)}/api/chat", json={
                 "model": model, "messages": messages, "stream": True, "options": _options(s)}) as r:
             if r.status_code >= 400:
                 r.read()
                 raise httpx.HTTPStatusError(_ollama_error_text(r), request=r.request, response=r)
             for line in r.iter_lines():
+                use.check()
                 if not line.strip():
                     continue
                 chunk = json.loads(line)
@@ -358,8 +385,10 @@ def ask(req: dict, settings: dict | None = None) -> Iterator[dict]:
                     yield {"type": "token", "text": text}
                 if chunk.get("done"):
                     final = chunk
-    except (httpx.HTTPError, RuntimeError, json.JSONDecodeError) as exc:
+    except (httpx.HTTPError, RuntimeError, json.JSONDecodeError, gpu.Paused) as exc:
         msg = _ollama_problem(exc, s)
+        if isinstance(exc, gpu.Paused) and rec["answer"]:
+            msg += " The answer stopped part-way; ask again once it is free."
         if rec["answer"]:
             rec["stats"] = {"error": msg}
             _save(rec)
@@ -405,6 +434,8 @@ def _ollama_error_text(r: httpx.Response) -> str:
 
 
 def _ollama_problem(exc: Exception, s: dict) -> str:
+    if isinstance(exc, gpu.Paused):
+        return str(exc)
     if isinstance(exc, httpx.ConnectError):
         return (f"Could not reach Ollama at {ollama_url(s)}. Is it running? Start it (the Ollama app, or `ollama serve`), "
                 "or change the address in Settings: Local AI.")
@@ -446,6 +477,7 @@ def status(settings: dict | None = None) -> dict:
     except (httpx.HTTPError, ValueError) as exc:
         out["ollama"]["error"] = _ollama_problem(exc, s)
     out["default_model"] = default_model(s, out["models"])
+    out["gpu"] = gpu.status()
     ready, why = search_ready(s)
     out["search"] = {"engine": s["ai_search_engine"], "ready": ready, "why": why or None,
                      "brave_key": bool(os.environ.get("BRAVE_API_KEY")), "usage": search_usage(s)}

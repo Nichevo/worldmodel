@@ -89,6 +89,7 @@ export type Scan = {
   id: string; name: string; mode: "scan" | "check"; entity: string | null; bbox: number[] | null; tags: string[]; layers: string[];
   model: string; created: string; state: "queued" | "running" | "paused" | "done" | "stopped" | "error"; total: number; done: number;
   skipped: number; found: number; errors: number; seconds: number; error?: string; last_error?: string; note?: string; finished?: string;
+  waiting?: string; // another program (such as Forge) has the GPU: the scan waits and carries on after
   picture?: "aerial"; layer?: string; before?: string | null; layer_title?: string; before_title?: string | null;
 };
 export type HitRate = { tag: string; label: string; found: number; yes: number; no: number; right_pct: number | null };

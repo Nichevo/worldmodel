@@ -19,7 +19,7 @@ import httpx
 from worldmodel_contract import layer_details as layers
 
 from worldmodel_contract.schema import EVENT_KINDS
-from worldmodel_api import ai, userdata
+from worldmodel_api import ai, gpu, userdata
 
 _cache: dict[str, "Words"] = {}
 _lock = threading.Lock()
@@ -876,14 +876,11 @@ def _ask_ai(text: str, unused: list[str], w: Words, spec: dict, read: list[Read]
     prompt = AI_PROMPT.format(text=text[:500], words=", ".join(unused[:10]),
                               candidates="\n".join(f"{k}: {v}" for k, v in list(cands.items())[:60]))
     try:
-        with httpx.Client(timeout=25) as c:
-            r = c.post(f"{ai.ollama_url(s)}/api/chat", json={"model": model, "stream": False, "format": "json",
-                                                              "messages": [{"role": "user", "content": prompt}],
-                                                              "options": {"temperature": 0, "num_predict": 200}})
-            r.raise_for_status()
-            content = ai.strip_thinking((r.json().get("message") or {}).get("content") or "")
+        reply = ai.chat(s, {"model": model, "format": "json", "messages": [{"role": "user", "content": prompt}],
+                            "options": {"temperature": 0, "num_predict": 200}}, timeout=25)
+        content = ai.strip_thinking((reply.get("message") or {}).get("content") or "")
         got = json.loads(content)
-    except (httpx.HTTPError, ValueError, json.JSONDecodeError):
+    except (httpx.HTTPError, ValueError, json.JSONDecodeError, gpu.Paused):  # paused by another program: plain words only
         return False
     placed = False
     if isinstance(got, dict):

@@ -517,6 +517,7 @@ SETTINGS: dict[str, object] = {
     "ai_search_default": True,       # Search the web is ticked when the Ask AI box opens
     "ai_research_quotes": True,      # studies from the reading list (research.yaml) that fit the question go to the model to quote
     "ai_steps": True,                # under each answer, steps in the app it points to (open a country, compare, two periods) with Do it / Undo
+    "ai_gpu_pause": True,            # another program (such as Forge) can pause the local AI with a file (docs/gpu-pause.md); off ignores it
     "brave_daily_limit": 30,         # Brave searches a day; 0 = no limit
     "brave_monthly_limit": 0,        # Brave searches a month; 0 = no limit
     "brave_free_monthly": 1000,      # searches the monthly credit covers ($5 at $5 per 1,000)

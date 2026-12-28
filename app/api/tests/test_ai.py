@@ -27,7 +27,8 @@ def fake(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"version": "0.12.0"})
     if url.endswith("/api/chat"):
         body = json.loads(request.content)
-        if not body.get("stream"):
+        if not body.get("stream") or "Write one web search query" in body["messages"][-1]["content"]:
+            # every call is streamed now (ai.chat, so a GPU pause can stop it); one line is a whole reply
             return httpx.Response(200, json={"message": {"content": "New Zealand fertility 2024\n"}, "done": True})
         lines = [{"message": {"content": "<think>hmm</think>"}, "done": False},
                  {"message": {"content": "Fertility fell "}, "done": False},

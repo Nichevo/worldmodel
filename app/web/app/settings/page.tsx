@@ -1374,6 +1374,9 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
         on={s.ai_research_quotes !== false} set={(v) => save({ ai_research_quotes: v })} />
       <Toggle k="ai_steps" label="Offer steps in the app under each answer" hint="Countries and figures the answer names become buttons (open a country, compare them on a figure, two periods), each with Do it and Undo. Off shows the answer only."
         on={s.ai_steps !== false} set={(v) => save({ ai_steps: v })} />
+      <Toggle k="ai_gpu_pause" label="Let other programs pause the local AI"
+        hint={`Another program on this PC (such as Forge) can stop the app using AI models while it needs the graphics card, by writing a file: ${status?.gpu?.pause_file ?? "gpu-pause.json in %LOCALAPPDATA%\\Worldmodel"}. While paused, Ask AI and the AI forecaster say why and wait for you to ask again, and satellite scans wait and carry on after. The app says what it is using in gpu-state.json beside it. Off ignores the file, so the app may hold the graphics card while the other program needs it.${status?.gpu?.paused ? ` Now: ${status.gpu.words}` : ""}`}
+        on={s.ai_gpu_pause !== false} set={(v) => save({ ai_gpu_pause: v })} />
       <NumberField k="ai_search_results" label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
     </Sec>
     <Sec id="ai-forecaster" title="AI forecaster">
