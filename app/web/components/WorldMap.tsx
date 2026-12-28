@@ -3,6 +3,7 @@
 import { registerMap } from "@/lib/record";
 import { syncBuildings } from "@/lib/maplook";
 import CityDive, { insideHref } from "@/components/cities/CityDive";
+import { addCity3d, CITY3D, city3dAt, city3dHref, markCity3d, raiseCity3d, rememberBack, restyleCity3d } from "@/lib/city3d";
 import { hexbin, scaleHexes, type Hex } from "@/lib/hexbin";
 import { layerData as speedLayerData, layerDone as speedLayerDone, layerDropped as speedLayerDropped, layerStart as speedLayerStart } from "@/lib/speed";
 import { EST_TAG, estimateHatchImage } from "@/lib/estimates";
@@ -525,6 +526,12 @@ export default function WorldMap({
     }
   }, [settings.plane_colour_by]);
   useEffect(() => {
+    if (map.current?.getStyle()) restyleCity3d(map.current);
+  }, [settings.map_city3d_colour, settings.map_city3d_names]);
+  useEffect(() => {
+    if (map.current?.getLayer(`ov-${CITY3D}`)) window.dispatchEvent(new CustomEvent("wm-city3d-least"));
+  }, [settings.map_city3d_least]);
+  useEffect(() => {
     const m = map.current;
     if (!m || !m.getStyle()) return;
     for (const id of Object.keys(PLACE_LOOK)) {
@@ -660,7 +667,9 @@ export default function WorldMap({
       const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "news", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
+      if (m.getLayer(`ov-${CITY3D}-icon`)) ids.push(`ov-${CITY3D}-icon`);
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
+      if (f?.layer.id === `ov-${CITY3D}-icon`) return layerLabel(CITY3D, f.properties as Record<string, unknown>);
       if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-news", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
@@ -739,6 +748,7 @@ export default function WorldMap({
         void get<{ city: { city_id: string } | null }>("/cities/inside/near", { lat: at.lat.toFixed(4), lon: at.lng.toFixed(4), km: 40 }).then((r) => {
           if (!r.city) { dive.textContent = "No city of 50,000 people within 40 km"; return; }
           const view = [at.lng.toFixed(5), at.lat.toFixed(5), Math.max(m.getZoom(), 11).toFixed(2), m.getBearing().toFixed(0), m.getPitch().toFixed(0)].join(",");
+          rememberBack();
           window.location.href = `${insideHref(r.city.city_id)}?from=${view}`;
         }).catch(() => { dive.textContent = "Could not find the city"; });
       };
@@ -844,6 +854,9 @@ export default function WorldMap({
       }
       const id = cityAt(e.point);
       if (!id) {
+        // A city's edge (Cities you can open in 3D): straight into its 3D view.
+        const inside = pointPick.current || e.originalEvent.shiftKey ? null : city3dAt(m, e.point);
+        if (inside) { rememberBack(); window.location.assign(city3dHref(m, inside, e.lngLat.wrap())); return; }
         if (pointPick.current && !e.originalEvent.shiftKey) { const w = e.lngLat.wrap(); pointPick.current([w.lng, w.lat]); }
         return;
       }
@@ -854,6 +867,9 @@ export default function WorldMap({
     let onOverlay = false;
     m.on("mousemove", (e) => {
       const label = overlayAt(e.point);
+      const inside = city3dAt(m, e.point);
+      markCity3d(m, inside?.id ?? null);
+      if (inside) m.getCanvas().style.cursor = "pointer";
       if (label) {
         onOverlay = true;
         popup.setLngLat(e.lngLat).setHTML(label).addTo(m);
@@ -890,7 +906,7 @@ export default function WorldMap({
     m.on("click", "fill", (e) => {
       if (measure.on) return;
       const iso = e.features?.[0]?.properties?.iso3;
-      if (!iso || cityAt(e.point) || cartoAt(e.point)) return;
+      if (!iso || cityAt(e.point) || cartoAt(e.point) || (!e.originalEvent.shiftKey && city3dAt(m, e.point))) return;
       if (pointPick.current && !e.originalEvent.shiftKey) return; // the place's weather instead (click handler above)
       const ev: PickEvent = { shift: e.originalEvent.shiftKey, double: false, lngLat: [e.lngLat.lng, e.lngLat.lat] };
       if (!dbl.current || ev.shift) return pick.current(iso, ev);
@@ -1060,6 +1076,7 @@ export default function WorldMap({
       try {
         const got = await addDetail(m, baseMap);
         if (gone || map.current !== m) return;
+        raiseCity3d(m);
         const files = got.shown === "local" ? await baseMapStatus().then((st) => st.files.length).catch(() => 0) : 0;
         detailMax.current = maxZoomFor(got.shown, files);
         setZoomCap(m);
@@ -1253,6 +1270,7 @@ export default function WorldMap({
             "text-optional": true, "symbol-sort-key": ["-", 0, ["coalesce", ["get", "to_focus"], 0]] },
           paint: { "text-color": cssVar("--ink"), "text-halo-color": cssVar("--surface"), "text-halo-width": 1.4 } }, "hover");
       }
+      if (id === CITY3D) addCity3d(m);
       // Undersea features: ridges' and trenches' lines and seamounts' outlines under the dots, and the names beside them.
       if (id === "undersea_features") {
         m.addLayer({ id: `${lid}-shape`, type: "line", source: lid, filter: ["!=", ["geometry-type"], "Point"],
@@ -1416,6 +1434,7 @@ export default function WorldMap({
       const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(load, 450); };
       if (!style.once) m.on("moveend", soon);
       if (style.timed || DATED_BIG.has(id) || id === "live_ships" || id === "live_planes" || id === "routes_flown" || id === "routes_airports") window.addEventListener("wm-layer-window", soon);
+      if (id === CITY3D) window.addEventListener("wm-city3d-least", soon);
       const byMonth = id === "sea_ice" || id === "borders_then"; // follow the map's month (lib/mapMonth)
       if (byMonth) window.addEventListener("wm-map-month", soon);
       // Live layers ask again every so often, but not while the page is in a hidden tab (OpenSky
@@ -1431,6 +1450,7 @@ export default function WorldMap({
       dynamic.current[id] = () => {
         m.off("moveend", soon);
         window.removeEventListener("wm-layer-window", soon);
+        window.removeEventListener("wm-city3d-least", soon);
         if (byMonth) window.removeEventListener("wm-map-month", soon);
         document.removeEventListener("visibilitychange", onShow);
         delete askNow.current[id];

@@ -135,3 +135,29 @@ def test_city_cover_from_pictures(client, monkeypatch):
     got = client.get("/api/v1/land/cover").json()
     assert got["rows"][0]["id"] == "1" and got["rows"][0]["trees_estimate"] > 0
     assert client.get("/api/v1/land/cities").json()["rows"][1]["tree_pct"] == res["shares"]["10"]
+
+
+def test_cities_to_open_in_3d(client, tmp_path):
+    from worldmodel_api import cities3d
+
+    db = tmp_path / "cities.duckdb"
+    shutil.copy(tmp_path / "w.duckdb", db)
+    con = duckdb.connect(str(db))
+    con.execute("CREATE TABLE cities (city_id VARCHAR, name VARCHAR, country_id VARCHAR, lat DOUBLE, lon DOUBLE, population DOUBLE)")
+    con.executemany("INSERT INTO cities VALUES (?, ?, ?, ?, ?, ?)", [
+        ("1", "Auckland", "NZL", -36.85, 174.76, 417_910), ("2", "Manukau", "NZL", -36.86, 174.77, 300_000),
+        ("3", "Sydney", "AUS", -33.87, 151.2, 5_000_000), ("4", "Nowhere", "AUS", -20.0, 130.0, 60_000)])
+    con.close()
+    core.warehouse = Warehouse(str(db))
+    cities3d._kept.update(key=None, by={})
+    ask = lambda **k: client.get("/api/v1/map/cities-3d", params={"west": 100, "south": -50, "east": 180, "north": 0, "zoom": 4, **k}).json()["features"]
+    got = ask()
+    edges = {f["properties"]["name"]: f for f in got if f["geometry"]["type"] == "Polygon"}
+    assert set(edges) == {"Auckland", "Sydney"}  # the biggest city inside each edge, once
+    assert edges["Auckland"]["properties"]["id"] == "1" and edges["Auckland"]["properties"]["people"] == 1_600_000
+    assert edges["Auckland"]["properties"]["suburbs"] is True and edges["Sydney"]["properties"]["suburbs"] is False
+    points = [f for f in got if f["geometry"]["type"] == "Point"]
+    assert len(points) == 2 and all(f["properties"]["at_label"] for f in points)
+    # A higher least keeps the countries with suburb figures; far out only the biggest show.
+    assert {f["properties"]["name"] for f in ask(least=10_000_000)} == {"Auckland"}
+    assert {f["properties"]["name"] for f in ask(west=100, east=160)} == {"Sydney"}

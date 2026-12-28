@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
+
 from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
-from worldmodel_api import airtime, area, flows
+from worldmodel_api import airtime, area, cities3d, core, flows
 from worldmodel_api.core import _build_id, api, rows
 
 
@@ -51,6 +53,15 @@ def air_far(start: str = "NZAA", days: int = Query(7, ge=1, le=60), change_h: fl
 def people_dots(west: float = -180, south: float = -90, east: float = 180, north: float = 90, zoom: float = 2):
     """The People as dots layer: one dot per 10,000 people (1,000 from zoom 6) in the squares in view."""
     return Response(area.dumps(area.people_dots(rows, west, south, east, north, zoom)), media_type="application/geo+json")
+
+
+@api.get("/map/cities-3d")
+def map_cities_3d(west: float = -180, south: float = -90, east: float = 180, north: float = 90, zoom: float = 2,
+                  least: int = Query(cities3d.LEAST, ge=0, le=50_000_000)):
+    """The Cities you can open in 3D layer: each city's built-up edge in view, with the city page it opens."""
+    now = core.warehouse.current()
+    data = cities3d.layer(rows, (str(now.path), id(now.con)), west, south, east, north, zoom, least)
+    return Response(json.dumps(data, separators=(",", ":")), media_type="application/geo+json")
 
 
 TILE_FROM_MB = 5.0

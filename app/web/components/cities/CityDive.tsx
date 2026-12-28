@@ -7,6 +7,7 @@
 import type * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { get } from "@/lib/api";
+import { rememberBack } from "@/lib/city3d";
 
 type Near = { city: { city_id: string; name: string; km: number; suburbs: boolean } | null };
 
@@ -39,7 +40,7 @@ export default function CityDive({ map }: { map: maplibregl.Map | null }) {
   }, [map]);
   if (!near || !map) return null;
   return (
-    <a className="city-dive" href={insideHref(near.city_id, map)} title="Opens the city in 3D where you are looking">
+    <a className="city-dive" href={insideHref(near.city_id, map)} onClick={rememberBack} title="Opens the city in 3D where you are looking">
       Inside {near.name} in 3D ›
     </a>
   );

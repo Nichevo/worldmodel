@@ -1,5 +1,6 @@
 "use client";
 
+import City3dPick from "@/components/cities/City3dPick";
 import { WIDTHS } from "@/lib/pagewidth";
 import Link from "next/link";
 import { KINDS, kindVar } from "@/lib/events";
@@ -759,6 +760,9 @@ export default function SettingsPage() {
       <Sec id="cityinside" title="Inside a city">
         <Toggle k="city_suburbs_fetch" label="Suburbs in the city view" hint="When you open a city's Inside the city page the first time, read its suburbs and their 2023 census figures (New Zealand: Stats NZ's SA2 areas, a few seconds and under 1 MB a city; England and Wales: the ONS's MSOAs). Kept 90 days in var\cities\suburbs. Off: suburbs already read still show; no new city gets them."
           on={s.city_suburbs_fetch} set={(v) => save({ city_suburbs_fetch: v })} />
+        <Field k="map_city3d_colour" label="Cities you can open in 3D: edge colour and size" hint="For the main map's layer of that name (Layers > Cities): each city's edge in this colour, only cities of at least this many people (New Zealand and Britain, where the city view has suburb figures, always show once zoomed in), with or without names.">
+          <City3dPick />
+        </Field>
         <Toggle k="city_skyline" label="Buildings from far out" hint="Map tiles only carry buildings close in, so the first time you open a city's view the app reads the map detail's close-in tiles within 10 km of its centre once (about 20 MB read, under a minute) and keeps its buildings 8 m or taller (about 1 MB for Auckland, kept 90 days in var\cities\skyline). Off: buildings only stand up once you zoom right in."
           on={s.city_skyline} set={(v) => save({ city_skyline: v })} />
         <Toggle k="city_building_kinds" label="Buildings coloured by what they are" hint="In the city view, your browser reads Overture Maps' open building tiles (from tiles.overturemaps.org, only the pieces for the part of the city you look at) to colour each building as a home, flats, shop, office, factory, school, hospital and so on, mostly from OpenStreetMap's tags, with their heights. The app looks once a week for Overture's newest release. Off: buildings are coloured by height only, from the map detail."

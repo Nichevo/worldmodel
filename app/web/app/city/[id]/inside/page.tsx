@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import { backToMap } from "@/lib/city3d";
 import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
 import { DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
 import {
@@ -135,6 +136,7 @@ export default function CityInsidePage() {
         <div className="inside-top inside-float">
           <div>
             <p className="small" style={{ margin: 0 }}>
+              {from && <><a href={backToMap()} title="Back to the map as you left it"><b>‹ Back to the map</b></a> · </>}
               <Link href="/cities">Cities</Link> · <Link href={`/city/${c.city_id}`}>{c.name}</Link> · Inside the city
             </p>
             <h1 style={{ margin: "0 0 4px", fontSize: "1.35rem" }}>Inside {c.name}</h1>

@@ -710,6 +710,9 @@ export type Settings = {
   airport_gates_fetch: boolean; // gates and stands from OpenStreetMap, monthly
   airport_delays_fetch: boolean; // EUROCONTROL delays (Europe), FAA status (US)
   city_suburbs_fetch: boolean; // city view: read suburbs and census figures the first time a city is opened
+  map_city3d_colour: "orange" | "blue" | "green" | "pink" | "purple"; // Cities you can open in 3D (main map layer)
+  map_city3d_least: number;
+  map_city3d_names: boolean;
   city_skyline: boolean; // city view: taller buildings from far out (read once per city)
   city_building_kinds: boolean; // city view: colour buildings by what they are (Overture Maps)
   cam_trial: boolean; // city view: allow the camera counting trial

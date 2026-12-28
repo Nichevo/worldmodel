@@ -18,6 +18,8 @@ import WeatherGridPick from "@/components/WeatherSquare";
 import { hoursAgo, ND_THEMES, NEWS_WINDOWS, NEWSDESK_LETTER, newsdeskMap, newsWindow, slotOf, storyTheme, themeColor, themeLabel, WATCH_SLOT } from "@/lib/newsdeskMap";
 import { flagIndex } from "@/lib/flags";
 import FarmPick from "@/components/FarmPick";
+import City3dPick from "@/components/cities/City3dPick";
+import { CITY3D_LETTER } from "@/lib/city3d";
 import BlocPick from "@/components/BlocPick";
 import { MAP_STYLES, panelStyle } from "@/lib/mapStyle";
 import { SPIKES } from "@/lib/spikes";
@@ -1049,6 +1051,7 @@ export default function LayersPanel({ panel, dispatch, win, onWin, counts, year,
             </div>
             </Fold>)}
           {panel.layers.includes("h") && <Fold title="Hospitals: lists and kinds shown"><HospitalPick /></Fold>}
+          {panel.layers.includes(CITY3D_LETTER) && <Fold title="Cities you can open in 3D: colour and size"><City3dPick /></Fold>}
           {panel.layers.includes("q") && <Fold title="Earthquakes: size and lists"><QuakePick selection={selection} names={names} from={from} to={to} /></Fold>}
           {panel.layers.includes("-") && <Fold title="Cameras: kinds shown"><CameraKinds /></Fold>}
           {(panel.layers.includes(NEWSDESK_LETTER) || panel.layers.includes("n") || panel.layers.includes("3")) && <Fold title="News: how far back"><NewsWindowPick /></Fold>}
