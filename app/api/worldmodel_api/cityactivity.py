@@ -1,12 +1,15 @@
 """How busy a city is through the day: its hourly counting places, each set against its own average.
 
-A place is a road counting site that counts by the hour (England's WebTRIS, Transport for NSW) or a camera of the
-counting trial (camtrial.py). New Zealand's state highway sites count by the day only: they are listed (for their
-day-of-week pattern) but cannot fill the hour squares.
+A place is a road counting site that counts by the hour (England's WebTRIS, Transport for NSW), a stretch of New
+Zealand motorway or highway with a live speed (roadspeeds.py), or a camera of the counting trial (camtrial.py). New
+Zealand's state highway sites count by the day only: they are listed (for their day-of-week pattern) but cannot fill
+the hour squares.
 
 Each place is compared only with itself, as the Bangkok camera map did: its "average" is the mean over the
 weekday hours 06:00 to 21:59 of the days kept, and every hour is a percentage above or below that. So a red square
-means busier than this place usually is in the daytime, not busier than another place.
+means busier than this place usually is in the daytime, not busier than another place. A stretch with a speed is
+measured by the time it takes to drive it, so "above its average" means slower than usual; it also carries its speed
+against full speed, which can be set beside another stretch's.
 """
 
 from __future__ import annotations
@@ -14,7 +17,9 @@ from __future__ import annotations
 from datetime import date
 from statistics import mean, pstdev
 
-from worldmodel_api import camtrial, roads
+import numpy as np
+
+from worldmodel_api import camtrial, roads, roadspeeds
 from worldmodel_contract import suburbs as S
 
 FIRST, LAST = 6, 21          # hours shown (06:00 to 21:59)
@@ -42,12 +47,35 @@ def _road_sites(within: tuple[float, float, float] | None = None) -> list[dict]:
     return out
 
 
+def km_to_points(lat: float, lon: float, pts: np.ndarray) -> np.ndarray:
+    """How far each of these [lon, lat] points is from one place (flat sums: fine within a city)."""
+    dx = (pts[:, 0] - lon) * 111.32 * np.cos(np.radians(lat))
+    return np.sqrt(dx**2 + ((pts[:, 1] - lat) * 110.95) ** 2)
+
+
+def km_to_line(lat: float, lon: float, line: list) -> float:
+    """How near a place a road comes: to the nearest of its line's points (they are a few hundred metres apart)."""
+    return float(km_to_points(lat, lon, np.array([p for part in line for p in part], dtype=float)).min())
+
+
+def speed_sites(within: tuple[float, float, float] | None = None) -> list[dict]:
+    """The stretches of road with a live speed (those that come within km of lat, lon)."""
+    return roadspeeds.SPEEDS.sites((lambda line: km_to_line(within[0], within[1], line) <= within[2]) if within else None)
+
+
 def all_sites(within: tuple[float, float, float] | None = None) -> list[dict]:
     """Every counting place (or only those within km of lat, lon)."""
     cams = [dict(c, hourly=True) for c in camtrial.hourly_sites()]
     if within:
         cams = near(cams, *within)
-    return cams + _road_sites(within)
+    return cams + speed_sites(within) + _road_sites(within)
+
+
+def _shown(site: dict, v: float | None, digits: int = 1) -> float | None:
+    """A figure as it is shown: a stretch's minutes per 10 km as its speed, anything else as it is."""
+    if v is None:
+        return None
+    return round(roadspeeds.PER / v) if site.get("kind") == "speed" else round(v, digits)
 
 
 def near(sites: list[dict], lat: float, lon: float, km: float) -> list[dict]:
@@ -95,7 +123,11 @@ def summary(site: dict) -> dict:
     b = base(site["days"], keys) if keys else None
     out = {k: site.get(k) for k in ("id", "name", "about", "kind", "lat", "lon", "unit", "source", "hourly", "image")}
     out["days"] = len(keys)
-    out["average"] = round(b, 1) if b else None
+    out["average"] = _shown(site, b)
+    if site.get("kind") == "speed":
+        out.update({k: site.get(k) for k in ("full", "now", "now_at", "km")})
+        for part, we in (("weekday_speed", False), ("weekend_speed", True)):
+            out[part] = _speeds(site["days"], [d for d in keys if _weekend(d) == we])
     if b:
         out["weekday"] = profile(site["days"], keys, b, False)
         out["weekend"] = profile(site["days"], keys, b, True)
@@ -109,6 +141,15 @@ def summary(site: dict) -> dict:
         for d, v in site["days"].items():
             by.setdefault(date.fromisoformat(d).weekday(), []).append(float(v))
         out["by_weekday"] = [round(mean(by[i])) if by.get(i) else None for i in range(7)]
+    return out
+
+
+def _speeds(days: dict, keys: list[str]) -> list[int | None]:
+    """A stretch's mean speed (km/h) in each shown hour of these days."""
+    out = []
+    for h in HOURS:
+        vals = [days[d][h] for d in keys if days[d][h] is not None]
+        out.append(round(roadspeeds.PER / mean(vals)) if vals else None)
     return out
 
 
@@ -139,7 +180,7 @@ def squares(site: dict) -> dict:
             if v is not None and len(same) >= 3:
                 sd = pstdev(same)
                 odd = abs(v - mean(same)) > ODD * max(sd, 0.1 * b)
-            cells.append({"pct": _pct(v, b), "v": None if v is None else round(v, 1), "odd": odd})
+            cells.append({"pct": _pct(v, b), "v": _shown(site, v), "odd": odd})
         dt = date.fromisoformat(d)
         rows.append({"day": d, "label": f"{WD[dt.weekday()]} {dt.day}", "cells": cells})
     out["rows"] = rows
@@ -173,11 +214,24 @@ def quiet(site: dict, need: int = 2, start: int = 7, end: int = 18, weekend: boo
     return out[:3]
 
 
+def _slower(roads_: list[dict], part: str) -> list[float | None]:
+    """How much longer driving every one of these stretches takes in each shown hour than at full speed, per cent."""
+    out = []
+    for i in range(len(HOURS)):
+        got = [(p["km"], p[part][i], p["full"]) for p in roads_ if p.get("km") and p.get(part) and p[part][i]]
+        out.append(round(100 * (sum(km / v for km, v, _ in got) / sum(km / f for km, _, f in got) - 1), 1) if got else None)
+    return out
+
+
 def city(lat: float, lon: float, km: float, suburbs: list[dict] | None = None) -> dict:
-    """A city's counting places, the whole city's day (the mean of its hourly places), and which place each
-    suburb takes its colour from."""
-    places = [summary(s) for s in all_sites((lat, lon, km * 1.25))]
-    hourly = [p for p in places if p.get("weekday")]
+    """A city's counting places, the whole city's day, and which place each suburb takes its colour from. Where
+    there are stretches of road with speeds, the day is how much longer driving them all takes than at full speed;
+    elsewhere it is the mean of the hourly places against their own averages."""
+    sites = all_sites((lat, lon, km * 1.25))
+    lines = {s["id"]: s["line"] for s in sites if s.get("kind") == "speed"}
+    places = [summary(s) for s in sites]
+    speeds = [p for p in places if p["kind"] == "speed"]
+    hourly = [p for p in places if p.get("weekday") and (not speeds or p["kind"] == "speed")]
 
     def curve(part: str) -> list[float | None]:
         out = []
@@ -186,19 +240,28 @@ def city(lat: float, lon: float, km: float, suburbs: list[dict] | None = None) -
             out.append(round(mean(vals), 1) if vals else None)
         return out
 
+    # Each place's points (a road's whole line, else the place itself) end to end, so a suburb asks them all at once.
     link: dict[str, str] = {}
-    for f in suburbs or []:
-        p = f["properties"]
-        best = min(((S.km_between(p["lat"], p["lon"], q["lat"], q["lon"]), q["id"]) for q in hourly), default=None)
-        if best and best[0] <= NEAR_KM:
-            link[p["id"]] = best[1]
-    return {"hours": HOURS, "places": places, "hourly_count": len(hourly),
-            "curve": {"weekday": curve("weekday"), "weekend": curve("weekend")}, "suburb_place": link}
+    pts = [[xy for part in lines[q["id"]] for xy in part] if q["id"] in lines else [[q["lon"], q["lat"]]] for q in hourly]
+    if pts and suburbs:
+        ends = np.cumsum([0] + [len(x) for x in pts])[:-1]
+        every = np.array([xy for x in pts for xy in x], dtype=float)
+        for f in suburbs:
+            p = f["properties"]
+            near_km = np.minimum.reduceat(km_to_points(p["lat"], p["lon"], every), ends)
+            if near_km.min() <= NEAR_KM:
+                link[p["id"]] = hourly[int(near_km.argmin())]["id"]
+    days = {"weekday": _slower(speeds, "weekday_speed"), "weekend": _slower(speeds, "weekend_speed")} if speeds else \
+        {"weekday": curve("weekday"), "weekend": curve("weekend")}
+    return {"hours": HOURS, "places": places, "hourly_count": len(hourly), "curve_of": "speed" if speeds else "count",
+            "curve": days, "suburb_place": link}
 
 
 def site(site_id: str) -> dict | None:
     if site_id.startswith("cam:"):
         return next((dict(c, hourly=True) for c in camtrial.hourly_sites() if c["id"] == site_id), None)
+    if site_id.startswith("spd:"):
+        return next((x for x in speed_sites() if x["id"] == site_id), None)
     src, _, sid = site_id.partition(":")
     if src not in roads.SOURCES:
         return None

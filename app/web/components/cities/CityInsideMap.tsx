@@ -3,21 +3,24 @@
 // The city in 3D: OpenFreeMap's streets with buildings raised to their heights (Overture Maps' buildings coloured
 // by what they are, or the map detail's buildings coloured by height) and lit from where the sun is at the hour
 // shown; suburbs coloured by a census figure or by how busy their nearest counting place is against its own
-// average; the counting places as glowing dots.
+// average; the main roads coloured by their speed, one line each way; the counting places as glowing dots.
 
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { addPmtilesProtocol, quietMapErrors } from "@/lib/basemap";
-import { buildingColour, busyExpression, rampFor, sunAt, type Place, type Suburbs } from "@/lib/cityinside";
+import { buildingColour, busyExpression, rampFor, sunAt, type Place, type Roads, type Suburbs } from "@/lib/cityinside";
 import { startMap } from "@/lib/startmap";
 
 export type MapColour = { kind: "busy" } | { kind: "measure"; id: string; breaks: number[] } | { kind: "none" };
 export type Camera = { lon: number; lat: number; zoom: number; bearing: number; pitch: number };
 
+export type RoadLine = Roads["features"][number] & { colour: string };
+
 type Props = {
   lat: number; lon: number; km: number; dark: boolean; hour: number; hx: number; kinds: string | null; from: Camera | null; outlines: boolean; skyline: GeoJSON.FeatureCollection | null;
   suburbs: Suburbs | null; suburbPct: Record<string, number | null>; colour: MapColour;
+  roads: RoadLine[];
   places: (Place & { pct: number | null; colour: string })[]; picked: string[]; suburb: string | null;
   onSuburb: (id: string) => void; onPlace: (id: string) => void; onKinds?: (ok: boolean) => void;
 };
@@ -63,6 +66,7 @@ export default function CityInsideMap(p: Props) {
   const props = useRef(p);
   props.current = p;
   const draw = useRef<() => void>(() => {});
+  const roadsSet = useRef("");
   const skySet = useRef<GeoJSON.FeatureCollection | null>(null);
   const view = useRef<{ lon: number; lat: number; zoom: number; bearing: number; pitch: number } | null>(null);  // kept when dark/light redraws the map
   const [kindsFailed, setKindsFailed] = useState(false);
@@ -110,7 +114,13 @@ export default function CityInsideMap(p: Props) {
       m.setPaintProperty("inside-kinds", "fill-extrusion-base", tall(["coalesce", ["get", "min_height"], 0]));
       m.setLayoutProperty("inside-kinds", "visibility", useKinds ? "visible" : "none");
     }
-    const pts = q.places.map((x) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x.lon, x.lat] },
+    const wanted = `${q.roads.map((r) => r.properties.id + r.colour).join()}|${q.picked.join()}`;
+    if (roadsSet.current !== wanted) {
+      (m.getSource("inside-roads") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: q.roads.map((r) => ({
+        type: "Feature", geometry: r.geometry, properties: { id: r.properties.id, km: r.properties.km, colour: r.colour, picked: q.picked.includes(r.properties.id) } })) });
+      roadsSet.current = wanted;
+    }
+    const pts = q.places.filter((x) => x.kind !== "speed").map((x) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x.lon, x.lat] },
       properties: { id: x.id, colour: x.colour, camera: x.kind === "camera", picked: q.picked.includes(x.id), name: x.name ?? "" } }));
     (m.getSource("inside-places") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: pts });
   };
@@ -138,6 +148,15 @@ export default function CityInsideMap(p: Props) {
         m.addLayer({ id: "inside-suburb-fill", type: "fill", source: "inside-suburbs", paint: { "fill-color": "rgba(0,0,0,0)", "fill-opacity": 0.4 } }, firstLabel);
         m.addLayer({ id: "inside-suburb-line", type: "line", source: "inside-suburbs",
           paint: { "line-color": "#8892a6", "line-width": ["case", ["get", "picked"], 3, 0.6], "line-opacity": ["case", ["get", "picked"], 1, 0.55] } }, firstLabel);
+        // One line each way, on the left of the way it goes (New Zealand drives on the left); shorter stretches on top.
+        const wide = (z10: number, z15: number) => ["interpolate", ["linear"], ["zoom"], 10, z10, 15, z15] as unknown as maplibregl.ExpressionSpecification;
+        m.addSource("inside-roads", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        const line = { "line-cap": "round", "line-join": "round", "line-sort-key": ["-", 0, ["get", "km"]] } as maplibregl.LineLayerSpecification["layout"];
+        const speeds = { "line-color": ["get", "colour"], "line-width": wide(4, 11), "line-offset": wide(-3, -9) } as maplibregl.LineLayerSpecification["paint"];
+        m.addLayer({ id: "inside-road", type: "line", source: "inside-roads", layout: line, paint: speeds }, firstLabel);
+        m.addLayer({ id: "inside-road-picked", type: "line", source: "inside-roads", filter: ["get", "picked"], layout: line,
+          paint: { "line-color": q.dark ? "#ffffff" : "#212529", "line-width": wide(8, 17), "line-offset": wide(-3, -9) } }, firstLabel);
+        m.addLayer({ id: "inside-road-top", type: "line", source: "inside-roads", filter: ["get", "picked"], layout: line, paint: speeds }, firstLabel);
         m.addSource("inside-skyline", { type: "geojson", data: q.skyline ?? { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "inside-buildings-tall", type: "fill-extrusion", source: "inside-skyline", minzoom: SKYLINE_FROM, maxzoom: DETAIL_FROM,
           paint: { "fill-extrusion-color": "#59606e", "fill-extrusion-height": ["get", "h"], "fill-extrusion-base": ["get", "b"],
@@ -185,16 +204,19 @@ export default function CityInsideMap(p: Props) {
     m.on("click", (e) => {
       const hit = m.queryRenderedFeatures(e.point, { layers: ["inside-place-dot", "inside-place-glow"] })[0];
       if (hit) return props.current.onPlace(String(hit.properties?.id));
+      const near: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
+      const road = m.queryRenderedFeatures(near, { layers: ["inside-road"] })[0];
+      if (road) return props.current.onPlace(String(road.properties?.id));
       const sub = m.queryRenderedFeatures(e.point, { layers: ["inside-suburb-fill"] })[0];
       if (sub) props.current.onSuburb(String(sub.properties?.id));
     });
-    for (const layer of ["inside-place-dot", "inside-suburb-fill"]) {
+    for (const layer of ["inside-place-dot", "inside-road", "inside-suburb-fill"]) {
       m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
     }
     return () => {
       if (ready.current) { const at = m.getCenter(); view.current = { lon: at.lng, lat: at.lat, zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch() }; }
-      ready.current = false; skySet.current = null; m.remove(); map.current = null;
+      ready.current = false; skySet.current = null; roadsSet.current = ""; m.remove(); map.current = null;
     };
   }, [p.dark, p.kinds]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -204,7 +226,7 @@ export default function CityInsideMap(p: Props) {
   const centre = () => map.current?.easeTo({ center: [p.lon, p.lat], zoom: 12.6, pitch: 58, bearing: -18, duration: 900 });
   return (
     <div style={{ position: "absolute", inset: 0 }}>
-      <div ref={el} className="inside-map" aria-label="The city in 3D, with its suburbs and counting places" />
+      <div ref={el} className="inside-map" aria-label="The city in 3D, with its suburbs, main roads and counting places" />
       <span className="seg sub inside-view-btns">
         <button onClick={centre}>Centre in 3D</button>
         <button onClick={whole}>Whole city</button>

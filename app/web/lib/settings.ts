@@ -355,6 +355,8 @@ export const DEFAULT_SETTINGS: Settings = {
   map_city3d_names: true,
   city_skyline: true,
   city_building_kinds: true,
+  road_speeds: true,
+  road_speeds_every_min: 15,
   cam_trial: true,
   cam_trial_cameras: 4,
   cam_trial_hours: 24,

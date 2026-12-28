@@ -1,5 +1,6 @@
-// Inside a city: its suburbs and census figures, its counting places set against their own averages,
-// and the camera counting trial (API /cities/{id}/inside, /suburbs, /cities/inside/place/{id}, /camtrial).
+// Inside a city: its suburbs and census figures, its counting places set against their own averages, its main
+// roads' live speeds, and the camera counting trial (API /cities/{id}/inside, /suburbs, /roads,
+// /cities/inside/place/{id}, /camtrial).
 
 import type * as maplibregl from "maplibre-gl";
 import { get, send } from "@/lib/api";
@@ -15,10 +16,19 @@ export type Suburbs = {
 };
 
 export type Place = {
-  id: string; name: string | null; about?: string | null; kind: "road" | "camera"; lat: number; lon: number; unit: string;
+  id: string; name: string | null; about?: string | null; kind: "road" | "camera" | "speed"; lat: number; lon: number; unit: string;
   source: string; hourly: boolean; image?: string | null; days: number; average: number | null;
   weekday?: (number | null)[]; weekend?: (number | null)[]; peak_hour?: number | null; am_pm?: "am" | "pm" | "even" | null;
   by_weekday?: (number | null)[];
+  // a stretch of road with a live speed: km/h now, at full speed, and by hour
+  full?: number; now?: number | null; now_at?: number | null; km?: number; weekday_speed?: (number | null)[]; weekend_speed?: (number | null)[];
+};
+
+export type RoadProps = { id: string; name: string; km: number; full: number; now: number | null };
+export type Roads = {
+  state: "on" | "off" | "none"; at?: number | null; source?: string; link?: string; every_min?: number;
+  used?: { at?: number | null; since?: number | null; readings?: number | null; bytes_down?: number | null; error?: string | null; disk_bytes?: number };
+  features: { type: "Feature"; geometry: GeoJSON.MultiLineString; properties: RoadProps }[];
 };
 
 export type Cell = { pct: number | null; v: number | null; odd: boolean };
@@ -37,13 +47,14 @@ export type Inside = {
   city: { city_id: string; name: string; country: string | null; country_id: string; lat: number; lon: number; population: number | null; timezone: string | null };
   radius_km: number; suburbs_covered: boolean; suburbs_on: boolean; trial: Trial;
   trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number };
-  activity: { hours: number[]; places: Place[]; hourly_count: number; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
+  activity: { hours: number[]; places: Place[]; hourly_count: number; curve_of?: "speed" | "count"; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
     suburb_place: Record<string, string> };
 };
 
 export const insideApi = {
   inside: (id: string) => get<Inside>(`/cities/${encodeURIComponent(id)}/inside`),
   suburbs: (id: string, fresh = false) => get<Suburbs>(`/cities/${encodeURIComponent(id)}/suburbs`, fresh ? { fresh: "true" } : {}),
+  roads: (id: string) => get<Roads>(`/cities/${encodeURIComponent(id)}/roads`),
   place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean } = {}) =>
     get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined }),
   trial: () => get<Trial>("/camtrial"),
@@ -80,6 +91,25 @@ export const busyExpression = (stops = BUSY_STOPS) => {
   for (let i = 1; i < stops.length; i++) e.push(stops[i - 1][0], stops[i][1]);
   return ["case", ["==", ["typeof", ["get", "pct"]], "number"], e, "#5b6270"];
 };
+
+// A road's speed against its full speed, green (full speed) to dark red (crawling).
+const SLOW_STOPS: [number, string, string][] = [[0.9, "#2fb36b", "full speed"], [0.75, "#b9cf3f", "a little slower"], [0.6, "#f59f2f", "slow"],
+  [0.4, "#e8423f", "very slow"], [0, "#a3125a", "crawling"]];
+export const SLOW_KEY: [string, string][] = SLOW_STOPS.map(([, c, t]) => [t, c]);
+export function slowColour(speed: number | null | undefined, full: number | null | undefined): string {
+  if (!speed || !full) return "#5b6270";
+  return (SLOW_STOPS.find(([from]) => speed / full >= from) ?? SLOW_STOPS[SLOW_STOPS.length - 1])[1];
+}
+
+// How much longer driving all these roads takes than at full speed, in per cent.
+export function slower(roads: { km: number; full: number; speed: number | null }[]): number | null {
+  const got = roads.filter((r) => r.speed && r.full && r.km);
+  if (!got.length) return null;
+  const sum = (f: (r: (typeof got)[number]) => number) => got.reduce((t, r) => t + f(r), 0);
+  return Math.round(100 * (sum((r) => r.km / (r.speed ?? 1)) / sum((r) => r.km / r.full) - 1));
+}
+export const slowerColour = (pct: number | null | undefined) => (pct === null || pct === undefined ? "#5b6270" : slowColour(1 / (1 + Math.max(0, pct) / 100), 1));
+export const slowerText = (pct: number | null | undefined) => (pct === null || pct === undefined ? "no figure yet" : pct <= 0 ? "no longer" : `${pct}% longer`);
 
 // The peak hour as a colour: morning (blue) to evening (orange).
 export const PEAK_COLOURS: [number, string][] = [[6, "#4dabf7"], [9, "#74c0fc"], [11, "#c0eb75"], [13, "#ffd43b"], [15, "#ffa94d"], [17, "#ff6b6b"], [19, "#cc5de8"]];
@@ -158,3 +188,7 @@ export function placeAt(p: Place, hour: number, weekend: boolean): number | null
   const prof = weekend ? p.weekend : p.weekday;
   return prof?.[hour - FIRST_HOUR] ?? null;
 }
+
+// A road's usual speed (km/h) at a shown hour.
+export const speedAt = (p: Place, hour: number, weekend: boolean): number | null =>
+  (weekend ? p.weekend_speed : p.weekday_speed)?.[hour - FIRST_HOUR] ?? null;

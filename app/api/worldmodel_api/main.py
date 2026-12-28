@@ -105,6 +105,9 @@ def _start_background() -> wiki.Background:
 
             threading.Thread(target=camtrial.TRIAL.resume, daemon=True, name="camera-trial-resume").start()
         trains.TRAINS.start(local.load_settings)
+        from worldmodel_api import roadspeeds
+
+        roadspeeds.SPEEDS.start(local.load_settings)
         from worldmodel_api import gpsjam
 
         gpsjam.JAM.start(local.load_settings)

@@ -3699,6 +3699,7 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-clock { font-variant-numeric: tabular-nums; font-size: 1.15rem; min-width: 52px; }
 .inside-key { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; color: var(--inside-muted); }
 .inside-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.inside-chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .inside-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 @media (max-width: 900px) { .inside-grid { grid-template-columns: 1fr; } }
 .inside-col { display: grid; gap: 12px; }
