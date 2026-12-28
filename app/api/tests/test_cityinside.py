@@ -162,8 +162,34 @@ def test_letterbox_and_vehicle_rows():
     x, scale, left, top = camtrial.letterbox(Image.new("RGB", (320, 160), (255, 0, 0)))
     assert x.shape == (1, 3, 640, 640) and scale == 2 and top == 160 and left == 0
     assert abs(float(x[0, 0, 320, 320]) - 1.0) < 1e-6 and abs(float(x[0, 0, 10, 10]) - 114 / 255) < 1e-6
-    out = np.array([[[0, 0, 5, 5, 0.9, 2], [0, 0, 5, 5, 0.9, 7], [0, 0, 5, 5, 0.2, 2], [0, 0, 5, 5, 0.9, 0]]], dtype=np.float32)
-    assert camtrial.vehicles(out) == {"car": 1, "motorbike": 0, "bus": 0, "truck": 1}
+    out = np.array([[[100, 260, 140, 300, 0.9, 2], [10, 200, 30, 220, 0.9, 7], [0, 0, 5, 5, 0.2, 2], [0, 0, 5, 5, 0.9, 0]]], dtype=np.float32)
+    got = camtrial.finds(out, scale, left, top, 1000, 500, min_score=0.35)
+    assert got[:, 5].tolist() == [2, 7] and got[0, :4].tolist() == [1050, 550, 1070, 570]  # back on the whole picture
+    assert not len(camtrial.finds(np.zeros((0,)), 1, 0, 0))
+
+
+def test_a_vehicle_seen_twice_counts_once():
+    r = np.array([[0, 0, 100, 50, 0.5, 2], [2, 2, 60, 48, 0.8, 2], [90, 0, 190, 50, 0.6, 7], [300, 0, 310, 5, 0.3, 2]], dtype=float)
+    assert camtrial.once(r)[:, 4].tolist() == [0.8, 0.6, 0.3]  # the first is the second, cut by a piece's edge
+    assert camtrial.once(r[:0]).shape == (0, 6)
+
+
+def test_pieces_cover_the_picture_under_its_banner():
+    got = camtrial.pieces(480, 270, 3)
+    assert len(got) == 9 and camtrial.pieces(480, 270, 0) == []
+    seen = np.zeros((270, 480), dtype=int)
+    for x1, y1, x2, y2 in got:
+        assert x1 >= 0 and x2 <= 480 and y2 <= 270
+        seen[y1:y2, x1:x2] += 1
+    assert (seen[23:] >= 1).all() and not seen[:22].any() and seen.max() == 4
+
+
+def test_the_dark_and_the_notice_are_not_counted():
+    noon, night = 1798502400 - 3600, 1798460000  # 29 December 2026: 12 noon and 1 am in Auckland
+    assert camtrial.sun_up(noon, -36.85, 174.76) and not camtrial.sun_up(night, -36.85, 174.76)
+    card = Image.new("RGB", (640, 360))
+    card.paste((255, 255, 255), (200, 170, 440, 190))
+    assert camtrial.notice(card) and not camtrial.notice(Image.new("RGB", (640, 360), (60, 60, 60)))
 
 
 def _cams():
@@ -185,7 +211,7 @@ class _FakeSession:
 
     def run(self, _names, feed):
         assert feed["images"].shape == (1, 3, 640, 640)
-        return [np.array([[[0, 0, 5, 5, 0.9, 2], [0, 0, 5, 5, 0.8, 5]]], dtype=np.float32)]
+        return [np.array([[[100, 200, 110, 205, 0.9, 2], [200, 200, 210, 205, 0.8, 5]]], dtype=np.float32)]
 
 
 def _jpeg() -> bytes:
@@ -195,12 +221,12 @@ def _jpeg() -> bytes:
 
 
 def test_trial_round_counts_keeps_pictures_and_usage(home, monkeypatch):
-    monkeypatch.setattr(camtrial.COUNTER, "session", _FakeSession())
+    monkeypatch.setattr(camtrial.COUNTER, "sessions", {w["model"]: _FakeSession() for w in camtrial.WAYS.values()})
     pic = _jpeg()
     client = httpx.Client(transport=httpx.MockTransport(
         lambda r: httpx.Response(200, content=pic) if "/1.jpg" in str(r.url) or "/2.jpg" in str(r.url) else httpx.Response(404)))
     monkeypatch.setattr(camtrial.Trial, "_go", lambda self, c: None)  # no thread in tests
-    st = camtrial.TRIAL.start(CITY, {"cam_trial_cameras": 3, "cam_trial_hours": 24}, _cams(), seed=3)
+    st = camtrial.TRIAL.start(CITY, {"cam_trial_cameras": 3, "cam_trial_hours": 24, "cam_trial_close": False}, _cams(), seed=3)
     assert st["state"] == "running" and len(st["cameras"]) == 3
     raw = json.loads((camtrial.folder() / "trial.json").read_text())
     assert camtrial.TRIAL.round(raw, client) == 2
@@ -216,6 +242,11 @@ def test_trial_round_counts_keeps_pictures_and_usage(home, monkeypatch):
     cam = next(s for s in sites if s["days"])
     assert camtrial.picture(cam["id"][4:], "") is not None
     assert camtrial.TRIAL.stop()["state"] == "stopped"
+    raw["way"] = "close"  # the same cameras counted the other way: the quick counts are not mixed in
+    camtrial._write("trial.json", raw)
+    assert not any(s["days"] for s in camtrial.hourly_sites())
+    assert camtrial.TRIAL.round(raw, client) == 2
+    assert {l["n"] for l in camtrial.counts() if l["way"] == "close"} == {20}  # two in the whole picture and in each piece
 
 
 def test_trial_needs_cameras_near(home):

@@ -336,6 +336,7 @@ SETTINGS: dict[str, object] = {
     "cam_trial_cameras": 4,              # ... how many NZTA cameras it picks at random in the city
     "cam_trial_hours": 24,               # ... how long it runs
     "cam_trial_every_min": 15,           # ... minutes between pictures of each camera
+    "cam_trial_close": True,             # ... look closely: a larger model (62 MB), over the whole picture and nine pieces of it
     "road_counts_fetch": True,           # roadside traffic counts once a week (NZTA, England's WebTRIS, Transport for NSW with its key)
     "road_traffic_live": True,           # the map's Road traffic now layer (TomTom's live tiles with TOMTOM_API_KEY; shown, never saved)
     "trains_live": True,                 # the map's Trains now layer (Auckland, Wellington, Sydney with their free keys), read every 30 seconds

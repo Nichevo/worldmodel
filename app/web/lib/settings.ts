@@ -362,6 +362,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cam_trial_cameras: 4,
   cam_trial_hours: 24,
   cam_trial_every_min: 15,
+  cam_trial_close: true,
   road_counts_fetch: true,
   road_traffic_live: true,
   trains_live: true,
