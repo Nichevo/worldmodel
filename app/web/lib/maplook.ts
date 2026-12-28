@@ -109,7 +109,7 @@ export function refreshFill(m: maplibregl.Map, change: Partial<{ picture: boolea
   // The globe's space look has its own dark sea, which the detail's water takes on too.
   for (const l of m.getStyle()?.layers ?? []) {
     if (!(l.id.startsWith("bm-") && l.id.endsWith("-water"))) continue;
-    m.setPaintProperty(l.id, "fill-opacity", st.picture ? 0 : 0.9);
+    m.setPaintProperty(l.id, "fill-opacity", st.picture ? 0 : 1); // solid, so reaching coasts (below) never show through
     m.setPaintProperty(l.id, "fill-color", styleSeas.get(m) || seas.get(m) || getComputedStyle(document.documentElement).getPropertyValue("--map-water").trim() || "#c4e2ef");
   }
   // ...and so would its borders, beside ours (which stay on over a picture).
@@ -121,13 +121,53 @@ export function refreshFill(m: maplibregl.Map, change: Partial<{ picture: boolea
   // take over from our outline as you zoom in: they are drawn from street-level data, so they
   // line up with the roads and water instead of sitting a little off them.
   if (m.getLayer("line")) {
-    m.setPaintProperty("line", "line-opacity", st.detail && !st.picture
-      ? ["interpolate", ["linear"], ["zoom"], 4, 1, 5.5, 0] as unknown as ExpressionSpecification : 1);
+    m.setPaintProperty("line", "line-opacity", reaching.get(m) ? 0 : st.detail && !st.picture ? LINE_FADE : 1);
   }
   if (!st.picture && !st.detail) { m.setPaintProperty("fill", "fill-opacity", 1); return; }
   const expr = ["interpolate", ["linear"], ["zoom"],
     ...stops.flatMap(([z, o]) => [z, st.picture ? ["case", hasValue, o * k, 0] : o])] as unknown as ExpressionSpecification;
   m.setPaintProperty("fill", "fill-opacity", expr);
+}
+
+const LINE_FADE = ["interpolate", ["linear"], ["zoom"], 4, 1, 5.5, 0] as unknown as ExpressionSpecification;
+
+// Reaching coasts (lib/geo countryShapesReach): the country shapes run about 10 km out to sea
+// and the map detail's water, drawn over them, cuts them at the real coast. An outline drawn
+// from those shapes would trace that line out at sea (and across islands Natural Earth leaves
+// out), so while they are on, the outlines on top are hidden: the white country border gets a
+// copy under the water (only its land borders show, until the detail's own borders take over),
+// and a hovered, picked or outlined country is shaded instead, which follows the real coast.
+const OUTLINES = ["hover", "selected", "ov-depends", "ov-outline"];
+const TINTS = ["line-under", ...OUTLINES.map((x) => `${x}-tint`)];
+const reaching = new WeakMap<maplibregl.Map, boolean>();
+
+export function setReaching(m: maplibregl.Map, on: boolean) {
+  reaching.set(m, on);
+  syncCoastLines(m);
+}
+
+const HOVERED: ExpressionSpecification = ["any", ["boolean", ["feature-state", "hover"], false], ["boolean", ["feature-state", "linked"], false]];
+
+// Call again after changing the filter or colour of one of OUTLINES.
+export function syncCoastLines(m: maplibregl.Map) {
+  if (!m.getStyle()) return;
+  const layers = m.getStyle().layers ?? [];
+  const water = layers.find((l) => l.id.startsWith("bm-") && l.id.endsWith("-water"))?.id;
+  const on = !!reaching.get(m) && !!water;
+  for (const id of TINTS) if (m.getLayer(id)) m.removeLayer(id);
+  const line = layers.find((l) => l.id === "line");
+  if (on && line?.type === "line") m.addLayer({ ...line, id: "line-under", paint: { ...line.paint, "line-opacity": LINE_FADE } }, water);
+  for (const id of OUTLINES) {
+    const spec = layers.find((l) => l.id === id);
+    if (!spec || spec.type !== "line") continue;
+    m.setPaintProperty(id, "line-opacity", on ? 0 : 1);
+    if (!on) continue;
+    const colour = id === "hover" || id === "selected" ? (cssVar("--ink") || "#222") : spec.paint?.["line-color"] ?? "#222";
+    const opacity = id === "hover" ? ["case", HOVERED, 0.14, 0] as ExpressionSpecification : id === "selected" ? 0.12 : 0.22;
+    m.addLayer({ id: `${id}-tint`, type: "fill", source: "countries", ...(spec.filter ? { filter: spec.filter } : {}),
+      paint: { "fill-color": colour as never, "fill-opacity": opacity } }, water);
+  }
+  refreshFill(m);
 }
 
 export function removeLook(m: maplibregl.Map) {
