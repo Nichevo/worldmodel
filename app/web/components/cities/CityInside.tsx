@@ -9,17 +9,25 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import EChart from "@/components/EChart";
 import {
-  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, insideApi, LAST_HOUR, pctText, placeAt, trialPicture,
+  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
+  speedAt, trialPicture,
   type Inside, type Place, type PlaceDetail, type Suburbs, type Trial,
 } from "@/lib/cityinside";
 import { formatValue } from "@/lib/format";
 
 export type View = "hour" | "ampm" | "peak";
 
+const clock = (t: number) => new Date(t * 1000).toLocaleTimeString("en-NZ", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Pacific/Auckland" });
+
+const Chip = ({ c }: { c: string }) => <i className="inside-chip" style={{ background: c }} />;
+
 // ----------------------------------------------------------------------------- the day bar
-export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName }: {
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, speeds, live }: {
   hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
   curve: Inside["activity"]["curve"]; places: number; cityName: string;
+  suburbs: boolean;  // suburbs are coloured by how busy they are
+  speeds: boolean;   // the day is roads' speeds against full speed, not counts against their averages
+  live: { on: boolean; set: (on: boolean) => void; at: number | null; pct: number | null; roads: number } | null;   // roads' speeds now
 }) {
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -32,21 +40,23 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
   const option = useCallback((): echarts.EChartsOption => ({
     grid: { left: 36, right: 10, top: 10, bottom: 22 },
     xAxis: { type: "category", data: hours.map((h) => String(h).padStart(2, "0")), axisLabel: { color: "#adb5bd", fontSize: 10 } },
-    yAxis: { type: "value", axisLabel: { color: "#adb5bd", fontSize: 10, formatter: (v: number) => `${v > 0 ? "+" : ""}${v}%` },
+    yAxis: { type: "value", splitNumber: 2, axisLabel: { color: "#adb5bd", fontSize: 10, formatter: (v: number) => `${v > 0 ? "+" : ""}${v}%` },
       splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } } },
-    tooltip: { trigger: "axis", valueFormatter: (v) => pctText(typeof v === "number" ? v : null) },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (speeds ? slowerText : pctText)(typeof v === "number" ? v : null) },
     series: [{ type: "line", data: line, smooth: true, symbol: "none", lineStyle: { color: "#ff922b", width: 2.5 },
       areaStyle: { color: "rgba(255,146,43,0.18)" },
       markLine: { symbol: "none", silent: true, lineStyle: { color: "#ffffff", type: "solid", width: 1.5 },
         label: { show: false }, data: [{ xAxis: String(hour).padStart(2, "0") }] } }],
-  }), [line, hour]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [line, hour, speeds]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = line[hour - FIRST_HOUR];
   return (
     <section className="inside-panel inside-daybar">
       <div className="inside-row">
-        <button className="chip-btn on" onClick={() => setPlaying(!playing)} aria-pressed={playing}>{playing ? "Pause" : "Play the day"}</button>
-        <b className="inside-clock">{hourText(hour)}</b>
-        <input type="range" min={FIRST_HOUR} max={LAST_HOUR} value={hour} onChange={(e) => { setPlaying(false); setHour(Number(e.target.value)); }}
+        {live && <button className={`chip-btn${live.on ? " on" : ""}`} aria-pressed={live.on} onClick={() => { setPlaying(false); live.set(true); }}
+          title="The roads' speeds now, from NZTA">Now</button>}
+        <button className={`chip-btn${live?.on ? "" : " on"}`} onClick={() => { live?.set(false); setPlaying(!playing); }} aria-pressed={playing}>{playing ? "Pause" : "Play the day"}</button>
+        <b className="inside-clock">{live?.on && live.at ? clock(live.at) : hourText(hour)}</b>
+        <input type="range" min={FIRST_HOUR} max={LAST_HOUR} value={hour} onChange={(e) => { setPlaying(false); live?.set(false); setHour(Number(e.target.value)); }}
           aria-label="Hour of the day" style={{ flex: 1 }} />
         <span className="seg sub">
           <button className={!weekend ? "on" : ""} onClick={() => setWeekend(false)}>Weekdays</button>
@@ -60,19 +70,30 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
       </div>
       {places ? (
         <>
-          <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
+          {speeds ? (
+            <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
+              {live?.on ? <>{cityName} now: driving its main roads takes <Chip c={slowerColour(live.pct)} /><b>{slowerText(live.pct)}</b> than at full speed
+                ({live.roads} stretches of motorway and highway, NZTA).</>
+                : now === null || now === undefined ? <>No speeds kept yet for {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}. They build up while the app runs.</>
+                : <>{cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: driving its main roads usually takes <Chip c={slowerColour(now)} /><b>{slowerText(Math.round(now))}</b> than
+                  at full speed.</>}
+            </p>
+          ) : <p className="small inside-muted" style={{ margin: "4px 0 0" }}>
             {cityName} at {hourText(hour)} on {weekend ? "a weekend day" : "a weekday"}: <b style={{ color: busyColour(now) }}>{pctText(now)}</b> against
             its counting places&apos; usual daytime level ({places} place{places === 1 ? "" : "s"} counting by the hour, each against its own average).
-          </p>
-          <EChart option={option} height={80} label="The whole city's day against its usual level" />
+          </p>}
+          <EChart option={option} height={80} label={speeds ? "How much longer the main roads take than at full speed, by hour" : "The whole city's day against its usual level"} />
         </>
       ) : (
         <p className="small inside-muted" style={{ margin: "6px 0 0" }}>
           No counting place here counts by the hour yet, so the day curve and the hour colours are empty. New Zealand&apos;s state highway
-          counts are daily totals only: the camera counting trial below gives a first day of hourly figures.
+          counts are daily totals only: hourly figures come from NZTA&apos;s live road speeds (Settings › Inside a city) or the camera counting trial.
         </p>
       )}
-      <div className="inside-key small">{BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div>
+      <div className="inside-key small">
+        {speeds && view === "hour" && <><b>Roads</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}{suburbs && <b>Suburbs</b>}</>}
+        {(!speeds || suburbs) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
+      </div>
     </section>
   );
 }
@@ -81,6 +102,7 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
 function Squares({ d }: { d: PlaceDetail }) {
   if (!d.rows?.length) return <p className="small inside-muted">No hour-by-hour days yet.</p>;
   const hours = Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => FIRST_HOUR + i);
+  const speed = d.kind === "speed";
   return (
     <div className="inside-squares" role="table" aria-label="The last week hour by hour">
       <div className="inside-sq-row" role="row">
@@ -91,17 +113,18 @@ function Squares({ d }: { d: PlaceDetail }) {
         <div key={r.day} className="inside-sq-row" role="row">
           <span className="inside-sq-day">{r.label}</span>
           {r.cells.map((c, i) => (
-            <span key={i} className={`inside-sq${c.odd ? " odd" : ""}`} style={{ background: c.pct === null ? "var(--inside-line)" : busyColour(c.pct) }}
-              title={`${r.label} ${hourText(hours[i])}: ${c.v === null ? "no figure" : `${c.v} ${d.unit}`}, ${pctText(c.pct)} against its average${c.odd ? " (unusual for this hour)" : ""}`} />
+            <span key={i} className={`inside-sq${c.odd ? " odd" : ""}`} style={{ background: c.pct === null ? "var(--inside-line)" : speed ? slowColour(c.v, d.full) : busyColour(c.pct) }}
+              title={`${r.label} ${hourText(hours[i])}: ${c.v === null ? "no figure" : `${c.v} ${d.unit}${speed ? "" : `, ${pctText(c.pct)} against its average`}`}${c.odd ? " (unusual for this hour)" : ""}`} />
           ))}
         </div>
       ))}
-      <p className="caption">Each square is that hour against this place&apos;s own weekday daytime average ({d.average ?? "?"} {d.unit}). A ring marks an hour well off the same hour on other days.</p>
+      <p className="caption">{speed ? `Each square is that hour's speed against this road's full speed (${d.full} km/h): green is full speed, red very slow.`
+        : `Each square is that hour against this place's own weekday daytime average (${d.average ?? "?"} ${d.unit}).`} A ring marks an hour well off the same hour on other days.</p>
     </div>
   );
 }
 
-function Quiet({ id, weekend }: { id: string; weekend: boolean }) {
+function Quiet({ id, weekend, speed }: { id: string; weekend: boolean; speed: boolean }) {
   const [need, setNeed] = useState(2);
   const [start, setStart] = useState(7);
   const [end, setEnd] = useState(18);
@@ -119,13 +142,13 @@ function Quiet({ id, weekend }: { id: string; weekend: boolean }) {
   return (
     <div className="inside-quiet">
       <p className="small" style={{ margin: "6px 0 4px" }}>
-        <b>Quietest time</b> for {pick(need, setNeed, 1, 6, "Hours needed")} between {pick(start, setStart, 0, 22, "From")} and {pick(end, setEnd, 1, 24, "Until")}
+        <b>{speed ? "Fastest time" : "Quietest time"}</b> for {pick(need, setNeed, 1, 6, "Hours needed")} between {pick(start, setStart, 0, 22, "From")} and {pick(end, setEnd, 1, 24, "Until")}
         {weekend ? " at the weekend" : " on weekdays"}
       </p>
       {rows === null ? <p className="small inside-muted">Working out…</p> : rows.length === 0 ? <p className="small inside-muted">Not enough days yet.</p> : (
         <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
           {rows.map((r) => (
-            <li key={r.from}><b>{hourText(r.from)}–{hourText(r.to)}</b> · {pctText(r.pct)} against its average · quieter than the rest of that day on {r.held} of {r.of} days</li>
+            <li key={r.from}><b>{hourText(r.from)}–{hourText(r.to)}</b> · {speed ? `a trip takes ${!r.pct ? "the usual time" : `${Math.abs(r.pct)}% ${r.pct < 0 ? "less" : "more"} time than usual`}` : `${pctText(r.pct)} against its average`} · {speed ? "faster" : "quieter"} than the rest of that day on {r.held} of {r.of} days</li>
           ))}
         </ol>
       )}
@@ -145,7 +168,8 @@ export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; sl
   if (err) return <section className="inside-panel"><p className="small">{err}</p></section>;
   if (!d) return <section className="inside-panel"><p className="small inside-muted">Loading…</p></section>;
   const pct = d.hourly ? placeAt(d, hour, weekend) : null;
-  const camera = d.kind === "camera";
+  const camera = d.kind === "camera", speed = d.kind === "speed";
+  const usual = speed ? speedAt(d, hour, weekend) : null;
   return (
     <section className="inside-panel inside-place">
       <div className="inside-row" style={{ justifyContent: "space-between" }}>
@@ -168,12 +192,18 @@ export function PlaceCard({ id, slot, hour, weekend, onClear }: { id: string; sl
       )}
       {d.hourly ? (
         <>
-          <p style={{ margin: "4px 0" }}>
+          {speed ? (
+            <p style={{ margin: "4px 0" }}>
+              {d.now ? <>Now <Chip c={slowColour(d.now, d.full)} /><b>{d.now} km/h</b>{d.now_at ? ` (${clock(d.now_at)})` : ""}, full speed {d.full} km/h. </> : `Full speed ${d.full} km/h. `}
+              At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: {usual ? <><Chip c={slowColour(usual, d.full)} /><b>{usual} km/h</b> usually</> : "no speeds kept yet"}
+              {d.peak_hour !== null && d.peak_hour !== undefined && d.days > 1 ? <span className="small inside-muted"> · slowest at {hourText(d.peak_hour)}</span> : null}
+            </p>
+          ) : <p style={{ margin: "4px 0" }}>
             At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
-          </p>
+          </p>}
           <Squares d={d} />
-          <Quiet id={d.id} weekend={weekend} />
+          <Quiet id={d.id} weekend={weekend} speed={speed} />
         </>
       ) : (
         <div>
@@ -297,6 +327,10 @@ export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
         {n} NZTA cameras picked at random in the city, a picture of each every {every} minutes for {hours} hours (about {planned} pictures),
         vehicles counted on this PC&apos;s processor with a small model (9 MB, downloaded once). One small picture per camera per hour is kept.
         Change these in Settings › Inside a city.
+      </p>
+      <p className="caption" style={{ margin: "0 0 6px" }}>
+        A rough guide only: checked by eye in a first trial, it found about a third of the vehicles by day and almost none after dark. NZTA&apos;s
+        live road speeds are the better measure of how busy the roads are.
       </p>
       {trial.state !== "none" && (
         <>

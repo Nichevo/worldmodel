@@ -1,7 +1,7 @@
 "use client";
 
-// Inside a city: the city in 3D with its suburbs and counting places, play the day, two places compared,
-// suburb figures and the camera counting trial.
+// Inside a city: the city in 3D with its suburbs, main roads and counting places, play the day, two places
+// compared, suburb figures and the camera counting trial.
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -11,7 +11,8 @@ import { backToMap } from "@/lib/city3d";
 import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
 import { DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
 import {
-  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, insideApi, peakColour, placeAt, rampFor, type Inside, type Suburbs, type Trial,
+  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
+  type Suburbs, type Trial,
 } from "@/lib/cityinside";
 import { useTabName } from "@/lib/tabname";
 
@@ -37,6 +38,20 @@ export default function CityInsidePage() {
   const [shown, setShown] = useState(true);   // suburb colours and outlines on the map
   useEffect(() => { setShown(localStorage.getItem("inside_suburbs_shown") !== "0"); }, []);
   const show = (on: boolean) => { setShown(on); localStorage.setItem("inside_suburbs_shown", on ? "1" : "0"); };
+  const [roads, setRoads] = useState<Roads | null>(null);
+  const [roadsShown, setRoadsShown] = useState(true);   // roads coloured by speed
+  useEffect(() => { setRoadsShown(localStorage.getItem("inside_roads_shown") !== "0"); }, []);
+  const showRoads = (on: boolean) => { setRoadsShown(on); localStorage.setItem("inside_roads_shown", on ? "1" : "0"); };
+  const [live, setLive] = useState(true);   // the roads now, rather than at the hour shown
+  useEffect(() => {
+    let on = true;
+    setRoads(null); setLive(true);
+    const ask = () => insideApi.roads(id).then((r) => on && setRoads(r)).catch(() => {});
+    ask();
+    // NZTA's speeds are new every four minutes or so; the first answer may be from before the app read them again.
+    const soon = setTimeout(ask, 15_000), timer = setInterval(() => { if (!document.hidden) ask(); }, 120_000);
+    return () => { on = false; clearTimeout(soon); clearInterval(timer); };
+  }, [id]);
   const [measure, setMeasure] = useState("median_income");
   const [picked, setPicked] = useState<string[]>([]);
   const [suburb, setSuburb] = useState<string | null>(null);
@@ -85,14 +100,39 @@ export default function CityInsidePage() {
     return () => { live = false; };
   }, [id]);
 
+  // The first time ever, the roads' speeds are read after the city was: ask for its day again, now with them in it.
+  const [again, setAgain] = useState(false);
+  useEffect(() => { setAgain(false); }, [id]);
+  useEffect(() => {
+    if (!d || again || !roads?.features.length || d.activity.curve_of === "speed") return;
+    setAgain(true);
+    insideApi.inside(id).then((x) => setD((was) => (was && was.city.city_id === x.city.city_id ? { ...was, activity: x.activity } : was))).catch(() => {});
+  }, [d, roads, again, id]);
+
   const onTrial = useCallback((t: Trial) => setD((x) => (x ? { ...x, trial: t } : x)), []);
   const pick = useCallback((pid: string) => setPicked((p) => (p.includes(pid) ? p : [pid, ...p].slice(0, 2))), []);
 
+  const nowSpeed = useMemo(() => new Map((roads?.features ?? []).map((f) => [f.properties.id, f.properties.now])), [roads]);
+  const hasNow = (roads?.features ?? []).some((f) => f.properties.now);
+  const isLive = live && hasNow;
   const places = useMemo(() => (d?.activity.places ?? []).map((p) => {
-    const pct = p.hourly ? placeAt(p, hour, weekend) : null;
+    const now = nowSpeed.get(p.id);
+    // A road's speeds: longer than its usual trip is busier, as more vehicles than usual are at a counting place.
+    const pct = isLive && p.kind === "speed" ? (now && p.average ? Math.round(100 * (p.average / now - 1)) : null) : p.hourly ? placeAt(p, hour, weekend) : null;
     const colour = view === "peak" ? peakColour(p.peak_hour) : view === "ampm" ? (AMPM_COLOURS[p.am_pm ?? ""] ?? "#5b6270") : busyColour(pct);
     return { ...p, pct, colour };
-  }), [d, hour, weekend, view]);
+  }), [d, hour, weekend, view, isLive, nowSpeed]);
+
+  const roadLines = useMemo(() => {
+    if (!roadsShown) return [];
+    const by = new Map(places.map((p) => [p.id, p]));
+    return (roads?.features ?? []).map((f) => {
+      const p = by.get(f.properties.id);
+      const colour = view !== "hour" ? p?.colour ?? "#5b6270" : slowColour(isLive ? f.properties.now : p && speedAt(p, hour, weekend), f.properties.full);
+      return { ...f, colour };
+    });
+  }, [roads, places, roadsShown, view, isLive, hour, weekend]);
+  const livePct = useMemo(() => slower((roads?.features ?? []).map((f) => ({ ...f.properties, speed: f.properties.now }))), [roads]);
 
   const suburbPct = useMemo(() => {
     const out: Record<string, number | null> = {};
@@ -116,8 +156,9 @@ export default function CityInsidePage() {
   const legend = colour.kind === "measure" && subs ? subs.measures[colour.id] : null;
 
   const askAll = () => [
-    { key: "curve", kind: "data" as const, label: `${c.name}: the day against its usual level`, text: [
+    { key: "curve", kind: "data" as const, label: d.activity.curve_of === "speed" ? `${c.name}: how much longer its main roads take than at full speed` : `${c.name}: the day against its usual level`, text: [
       "Hour,Weekday %,Weekend %", ...d.activity.hours.map((h, i) => `${h},${d.activity.curve.weekday[i] ?? ""},${d.activity.curve.weekend[i] ?? ""}`)].join("\n") },
+    ...(hasNow ? [{ key: "now", kind: "data" as const, label: "Main roads now", text: ["Road,Speed now km/h,Full speed km/h", ...(roads?.features ?? []).map((f) => `${f.properties.name},${f.properties.now ?? ""},${f.properties.full}`)].join("\n") }] : []),
     { key: "places", kind: "data" as const, label: "Counting places", text: [
       "Place,Source,Days,Peak hour,Morning or evening", ...d.activity.places.map((p) => `${p.name},${p.source},${p.days},${p.peak_hour ?? ""},${p.am_pm ?? ""}`)].join("\n") },
     ...(subs ? [{ key: "city", kind: "data" as const, label: "City census figures", text: Object.entries(subs.measures).map(([k, m]) => `${m.name},${subs.city[k] ?? ""},${m.unit}`).join("\n") }] : []),
@@ -130,7 +171,7 @@ export default function CityInsidePage() {
     <div className={`inside-page inside-full${dark ? " dark" : ""}${dayOpen ? " day-open" : ""}${drawer ? " drawer-open" : ""}`}>
       <div className="inside-stage">
         <CityInsideMap lat={c.lat} lon={c.lon} km={d.radius_km} dark={dark} hour={hour} hx={hx} kinds={kinds.url} from={from} outlines={shown} skyline={sky} onKinds={setKindsOk} suburbs={subs} suburbPct={suburbPct} colour={colour}
-          places={places} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
+          roads={roadLines} places={places} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
 
         <div className="inside-left">
         <div className="inside-top inside-float">
@@ -153,6 +194,14 @@ export default function CityInsidePage() {
               </select>
             )}
           </div>
+          {!!roads?.features.length && (
+            <div className="inside-row">
+              <span className="seg sub" title="Motorways and highways coloured by their speed, from NZTA">
+                <button className={roadsShown ? "on" : ""} onClick={() => showRoads(true)}>Road speeds on</button>
+                <button className={!roadsShown ? "on" : ""} onClick={() => showRoads(false)}>Off</button>
+              </span>
+            </div>
+          )}
           <div className="inside-row">
             <label className="small" title="Buildings drawn taller than life, so the city stands out">Height ×
               <input type="range" min={1} max={3} step={0.25} value={hx} onChange={(e) => setHx(Number(e.target.value))} style={{ width: 70, verticalAlign: "middle" }} aria-label="Height" />
@@ -178,9 +227,16 @@ export default function CityInsidePage() {
             {drawer === "trial" && <TrialCard cityId={c.city_id} nz={c.country_id === "NZL"} trial={d.trial} settings={d.trial_settings} onChange={onTrial} onPick={pick} />}
             {drawer === "about" && (
               <section className="inside-panel small">
-                <p style={{ marginTop: 0 }}>Click a dot (a counting place or a trial camera) to open its card on the right, and a second to compare. Click a suburb for its figures.</p>
+                <p style={{ marginTop: 0 }}>Click a road or a dot (a counting place or a trial camera) to open its card on the right, and a second to compare. Click a suburb for its figures.</p>
                 <p>Buildings from Overture Maps (mostly OpenStreetMap; what each is comes from its tags, so many show as not known), heights{hx !== 1 ? ` drawn ×${hx}` : ""}. Seen from far out, the buildings 8 m or taller within 10 km stand up; closer in every building does, coloured by what it is. Light from where the sun is at the hour shown.</p>
-                <p style={{ marginBottom: 0 }}>Counting places: {d.activity.places.length} within {Math.round(d.radius_km * 1.25)} km ({d.activity.hourly_count} by the hour). Each is set against its own usual daytime level, never against another place.</p>
+                {roads && roads.state !== "none" && (
+                  <p>Road speeds: <a href={roads.link} target="_blank" rel="noreferrer">NZTA&apos;s Journey Planner</a>, {roads.features.length} stretches of motorway and highway, one line each way.
+                    They show how fast traffic moves, not how many vehicles there are, and leave out local streets. {roads.state === "off" ? "Reading them is switched off in Settings › Inside a city, so these are the last ones kept."
+                      : `Read every ${roads.every_min ?? 15} minutes while the app runs (more often while this page is open) and kept, so each hour's usual speed builds up.`}
+                    {roads.used?.readings ? ` So far: ${roads.used.readings} reading${roads.used.readings === 1 ? "" : "s"}, ${bytesText(roads.used.bytes_down)} downloaded, ${bytesText(roads.used.disk_bytes)} kept.` : ""}
+                    {roads.used?.error ? ` The last read failed: ${roads.used.error}` : ""}</p>
+                )}
+                <p style={{ marginBottom: 0 }}>Counting places: {d.activity.places.filter((p) => p.kind !== "speed").length} within {Math.round(d.radius_km * 1.25)} km ({d.activity.places.filter((p) => p.kind !== "speed" && p.hourly).length} by the hour). Each is set against its own usual daytime level, never against another place.</p>
               </section>
             )}
           </div>
@@ -217,7 +273,8 @@ export default function CityInsidePage() {
           {dayOpen ? (
             <div className="inside-float inside-day">
               <button className="link small inside-close" onClick={() => setDayOpen(false)} aria-label="Hide the day bar">▾ hide</button>
-              <DayBar hour={hour} setHour={setHour} weekend={weekend} setWeekend={setWeekend} view={view} setView={setView}
+              <DayBar hour={hour} setHour={setHour} weekend={weekend} setWeekend={(w) => { setWeekend(w); setLive(false); }} view={view} setView={setView}
+                suburbs={colour.kind === "busy"} speeds={d.activity.curve_of === "speed"} live={hasNow ? { on: isLive, set: setLive, at: roads?.at ?? null, pct: livePct, roads: roads?.features.length ?? 0 } : null}
                 curve={d.activity.curve} places={d.activity.hourly_count} cityName={c.name} />
             </div>
           ) : (

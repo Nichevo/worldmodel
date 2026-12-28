@@ -1,5 +1,5 @@
-"""Inside a city: its suburbs with their census figures, how busy its counting places are through the day,
-and the camera counting trial."""
+"""Inside a city: its suburbs with their census figures, how busy its counting places are through the day, its main
+roads' live speeds (New Zealand), and the camera counting trial."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import httpx
 from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 
-from worldmodel_api import camtrial, cityactivity, skyline, suburbs
+from worldmodel_api import camtrial, cityactivity, roadspeeds, skyline, suburbs
 from worldmodel_api.cameras import CAMERAS
 from worldmodel_api.routes.cities import DIST_KM, _city
 from worldmodel_contract import local
@@ -48,6 +48,29 @@ def city_inside(city_id: str):
     return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()),
             "suburbs_covered": S.covered(c["country_id"]), "suburbs_on": bool(s.get("city_suburbs_fetch", True)),
             "trial_settings": {k: s.get(k) for k in ("cam_trial_cameras", "cam_trial_hours", "cam_trial_every_min")}}
+
+
+@api.get("/cities/{city_id}/roads")
+def city_roads(city_id: str):
+    """The city's motorway and highway stretches with NZTA's live speed (New Zealand cities): their lines, speed now
+    and full speed. NZTA's file is read again in the background when the last read is over four minutes old, so ask
+    again after a few minutes; when nothing kept is recent enough to call now, this waits for that read."""
+    c = _with_people(_city(city_id))
+    if c["country_id"] != "NZL":
+        return {"state": "none", "features": []}
+    s = local.load_settings()
+    on = bool(s.get("road_speeds", True))
+    reach = (float(c["lat"]), float(c["lon"]), S.radius_km(c["population"]) * 1.25)
+    sites = cityactivity.speed_sites(reach)
+    if on and not any(x["now"] for x in sites):
+        roadspeeds.SPEEDS.fresh()
+        sites = cityactivity.speed_sites(reach)
+    elif on:
+        roadspeeds.SPEEDS.fresh_soon()
+    return {"state": "on" if on else "off", "at": sites[0]["now_at"] if sites else None, "source": roadspeeds.SOURCE,
+            "link": roadspeeds.LINK, "every_min": s.get("road_speeds_every_min"), "used": roadspeeds.SPEEDS.status(),
+            "features": [{"type": "Feature", "geometry": {"type": "MultiLineString", "coordinates": x["line"]},
+                          "properties": {k: x[k] for k in ("id", "name", "km", "full", "now")}} for x in sites]}
 
 
 @api.get("/cities/{city_id}/suburbs")
