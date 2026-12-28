@@ -34,6 +34,14 @@ _lock = threading.Lock()
 _kept: OrderedDict[tuple[str, str], dict] = OrderedDict()
 
 
+def forget() -> int:
+    """Drop the layers kept read (they are read again from disk when asked). How many were kept."""
+    with _lock:
+        n = len(_kept)
+        _kept.clear()
+    return n
+
+
 def big(q: Rows) -> list[str]:
     """The stored point layers big enough to be sent by window."""
     got = q("SELECT layer_id, length(geojson) AS bytes, kind FROM layers WHERE length(geojson) > ?", [int(BIG_MB * 1e6)])

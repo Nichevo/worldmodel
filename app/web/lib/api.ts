@@ -921,6 +921,8 @@ export type Settings = {
   ai_research_quotes: boolean; // studies from the reading list go with each question, to quote as [R1]
   ai_steps: boolean; // steps in the app under each answer (Do it / Undo)
   ai_gpu_pause: boolean; // another program (such as Forge) can pause the local AI with a file (docs/gpu-pause.md)
+  ai_gpu_pause_slim: boolean; // while paused, use less memory too (helper stopped, fewer readers, kept answers let go)
+  api_readers_paused: number; // readers left running while paused with ai_gpu_pause_slim on
   brave_daily_limit: number; // 0 = no limit
   ai_forecast_runs: number;
   ai_forecast_rounds: number;
@@ -1357,7 +1359,9 @@ export type AIStatus = {
 export type GpuStatus = {
   paused: boolean; by: string | null; reason: string | null; until: string | null; words: string | null;
   expired: boolean; ignored: boolean; folder: string; pause_file: string; state_file: string;
-  state: { busy: boolean; model: string | null; models: string[]; calls: number; ts: string };
+  state: { busy: boolean; model: string | null; models: string[]; calls: number; ts: string; memorySlim?: boolean };
+  memory?: { slim: boolean; on: boolean; since: number | null;
+    last: { before: number | null; after: number | null; helper_stopped: boolean; layers_dropped: number } | null };
 };
 export type WebResult = { title: string; url: string; snippet: string };
 export type WebSearch = { query: string; results: WebResult[]; engine?: string; usage?: SearchUsage };

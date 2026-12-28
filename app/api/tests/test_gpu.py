@@ -23,8 +23,13 @@ def folder(tmp_path, monkeypatch):
     monkeypatch.setattr(gpu, "CHECK_EVERY", 0.0)
     CALLS.clear()
     gpu.GUARD.used.clear()  # models other tests in this process asked for
+    from worldmodel_api import slim, warehouse
+
+    slim.state.update(slim=False, since=None, last=None)
     yield gpu.folder()
     gpu.GUARD.stop()
+    slim.state.update(slim=False, since=None, last=None)
+    warehouse.MEMORY_LIMIT = None
 
 
 def pause(folder, **fields):
@@ -201,3 +206,81 @@ def test_forecast_job_stops_with_the_reason(folder, monkeypatch):
     pause(folder, by="Forge", reason="Render job")
     with pytest.raises(gpu.Paused):
         AF._chat("m:8b", {"ai_temperature": 0.3, "ai_context_tokens": 4096}, "sys", "user", {"type": "object"})
+
+
+# ----------------------------------------------------------------------------- less memory while paused (slim.py)
+def _db_limit() -> str:
+    cur = core.warehouse.cursor()
+    try:
+        return cur.execute("SELECT current_setting('memory_limit')").fetchone()[0]
+    finally:
+        cur.close()
+
+
+def test_pause_uses_less_memory_and_gives_it_back(folder, monkeypatch):
+    from worldmodel_api import layerwin, offload, prebuilt, slim
+
+    monkeypatch.setattr(ai, "_client", ollama())
+    core.warehouse = Warehouse(str(SAMPLE))
+    normal = _db_limit()
+    layerwin._kept[("b", "quakes")] = {"x": 1}
+    prebuilt._mem["pressures"] = ("b", {"big": 1})
+    stopped = []
+    monkeypatch.setattr(offload, "release_idle", lambda: stopped.append(1) or True)
+    gpu.GUARD.start(every=3600)
+    pause(folder, by="Forge")
+    gpu.GUARD.tick()
+    assert slim.state["slim"] and stopped and not layerwin._kept and "pressures" not in prebuilt._mem
+    assert _db_limit() != normal and _db_limit().startswith(("953", "1.0", "1000"))  # DuckDB writes 1GB its own way
+    st = json.loads((folder / gpu.STATE).read_text(encoding="utf-8"))
+    assert st["memorySlim"] is True
+    assert gpu.status()["memory"]["slim"]
+    (folder / gpu.PAUSE).unlink()
+    gpu.GUARD.tick()
+    assert not slim.state["slim"] and _db_limit() == normal
+    st = json.loads((folder / gpu.STATE).read_text(encoding="utf-8"))
+    assert st["memorySlim"] is False and not st["paused"]
+
+
+def test_slim_setting_off_keeps_memory(folder, monkeypatch):
+    from worldmodel_api import slim
+    from worldmodel_contract import local
+
+    real = local.load_settings
+    monkeypatch.setattr(local, "load_settings", lambda *a, **k: {**real(), "ai_gpu_pause_slim": False})
+    core.warehouse = Warehouse(str(SAMPLE))
+    gpu.GUARD.start(every=3600)
+    pause(folder, by="Forge")
+    gpu.GUARD.tick()
+    assert gpu.paused() and not slim.state["slim"]
+
+
+def test_helper_stops_only_when_idle(monkeypatch):
+    from worldmodel_api import offload
+
+    class Pool:
+        down = False
+
+        def shutdown(self, wait=True, cancel_futures=False):
+            Pool.down = True
+    monkeypatch.setattr(offload, "_pool", Pool())
+    monkeypatch.setattr(offload, "_running", 1)
+    assert offload.release_idle() is False and not Pool.down
+    monkeypatch.setattr(offload, "_running", 0)
+    assert offload.release_idle() is True and Pool.down and offload._pool is None
+    assert offload.release_idle() is False  # none up
+
+
+def test_front_door_keeps_fewer_readers_while_paused(folder, monkeypatch):
+    from worldmodel_api import front
+    from worldmodel_contract import local
+
+    house = front.House(3, say=lambda _t: None)
+    assert house.readers_now() == 3
+    pause(folder, by="Forge")
+    assert house.readers_now() == 1
+    real = local.load_settings
+    monkeypatch.setattr(local, "load_settings", lambda *a, **k: {**real(), "api_readers_paused": 0})
+    assert house.readers_now() == 0
+    monkeypatch.setattr(local, "load_settings", lambda *a, **k: {**real(), "ai_gpu_pause_slim": False})
+    assert house.readers_now() == 3

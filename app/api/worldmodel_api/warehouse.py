@@ -85,6 +85,25 @@ def _set_threads(o: "Opened") -> None:
     o.meta["_threads"] = str(want)
 
 
+MEMORY_LIMIT: str | None = None  # DuckDB's memory_limit for the API's reads; None = DuckDB's own (most of the RAM)
+
+
+def _set_memory(o: "Opened") -> None:
+    """Keep the connection's memory_limit at MEMORY_LIMIT. Lowered while another program has the GPU paused
+    (slim.py): DuckDB then drops the parts of the file it kept read, and reads them again when asked."""
+    want = MEMORY_LIMIT or ""
+    if o.meta.get("_memory") == want:  # None at first: set once on each new connection
+        return
+    cur = o.con.cursor()
+    try:
+        cur.execute(f"SET memory_limit = '{want}'" if want else "RESET memory_limit")
+    except duckdb.Error:
+        pass
+    finally:
+        cur.close()
+    o.meta["_memory"] = want
+
+
 class Warehouse:
     """One read-only connection, reopened when the live build changes."""
 
@@ -126,6 +145,7 @@ class Warehouse:
                 # nothing uses it any more.
                 self._opened = o = self._open(path)
             _set_threads(o)
+            _set_memory(o)
             return o
 
     def has_filled(self) -> bool:

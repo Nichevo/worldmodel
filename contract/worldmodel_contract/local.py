@@ -525,6 +525,8 @@ SETTINGS: dict[str, object] = {
     "ai_research_quotes": True,      # studies from the reading list (research.yaml) that fit the question go to the model to quote
     "ai_steps": True,                # under each answer, steps in the app it points to (open a country, compare, two periods) with Do it / Undo
     "ai_gpu_pause": True,            # another program (such as Forge) can pause the local AI with a file (docs/gpu-pause.md); off ignores it
+    "ai_gpu_pause_slim": True,       # while paused, the app also uses less memory (helper stopped, fewer readers, kept answers and database memory let go)
+    "api_readers_paused": 1,         # readers left running while paused with ai_gpu_pause_slim on (the others stop and start again after)
     "brave_daily_limit": 30,         # Brave searches a day; 0 = no limit
     "brave_monthly_limit": 0,        # Brave searches a month; 0 = no limit
     "brave_free_monthly": 1000,      # searches the monthly credit covers ($5 at $5 per 1,000)
@@ -737,7 +739,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "nas_backup_days": (1, 90), "nas_backup_full_days": (7, 365), "nas_backup_keep": (1, 52), "nas_backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),
-          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "api_readers": (0, 6)}
+          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "api_readers": (0, 6), "api_readers_paused": (0, 6)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
 # Disk categories, in display order. "pictures" is media/ and has its own limit.
