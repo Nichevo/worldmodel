@@ -177,6 +177,8 @@ export default function AskAI() {
           <button className="link small" onClick={() => loadStatus(s.ai_compare_default, s.ai_model_compare, true)}>Try again</button>
         </p>
       )}
+      {status?.gpu?.paused && <p className="warn-text small">{status.gpu.words} Questions wait for it: ask once it lets go.{" "}
+        <button className="link small" onClick={() => loadStatus(s.ai_compare_default, s.ai_model_compare, true)}>Check again</button></p>}
       {status?.ollama.ok && !models.length && <p className="error small">No models installed in Ollama. Install one, for example: <code>ollama pull qwen3:32b</code></p>}
 
       <details className="ask-context" open={turns.length === 0}>

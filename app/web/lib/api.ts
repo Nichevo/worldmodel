@@ -913,6 +913,7 @@ export type Settings = {
   ai_search_default: boolean; // Search the web ticked when the box opens
   ai_research_quotes: boolean; // studies from the reading list go with each question, to quote as [R1]
   ai_steps: boolean; // steps in the app under each answer (Do it / Undo)
+  ai_gpu_pause: boolean; // another program (such as Forge) can pause the local AI with a file (docs/gpu-pause.md)
   brave_daily_limit: number; // 0 = no limit
   ai_forecast_runs: number;
   ai_forecast_rounds: number;
@@ -1343,6 +1344,13 @@ export type AIStatus = {
   enabled: boolean; ollama: { url: string; ok: boolean; error: string | null; version: string | null };
   models: AIModel[]; default_model: string | null; compare_model: string | null;
   search: { engine: string; ready: boolean; why: string | null; brave_key: boolean; usage: SearchUsage };
+  gpu?: GpuStatus;
+};
+/** Another program (such as Forge) pausing the local AI: GET /gpu (docs/gpu-pause.md). */
+export type GpuStatus = {
+  paused: boolean; by: string | null; reason: string | null; until: string | null; words: string | null;
+  expired: boolean; ignored: boolean; folder: string; pause_file: string; state_file: string;
+  state: { busy: boolean; model: string | null; models: string[]; calls: number; ts: string };
 };
 export type WebResult = { title: string; url: string; snippet: string };
 export type WebSearch = { query: string; results: WebResult[]; engine?: string; usage?: SearchUsage };
@@ -2469,6 +2477,7 @@ export const api = {
     send<NumbeoPrices>("POST", `/${kind}/${encodeURIComponent(id)}/numbeo`, { name: name || null }),
   meta: () => get<Meta>("/meta"),
   aiStatus: () => get<AIStatus>("/ai/status"),
+  gpuStatus: () => get<GpuStatus>("/gpu"),
   aiSearch: (question: string, model?: string, query?: string) => send<WebSearch>("POST", "/ai/search", { question, model, query }),
   aiAnswers: (q: { q?: string; entity?: string; indicator?: string; model?: string; limit?: number } = {}) => get<AIAnswer[]>("/ai/answers", q),
   aiPatchAnswer: (id: string, patch: { rating?: -1 | 0 | 1; tags?: string[] | string; note?: string }) => send<AIAnswer>("PATCH", `/ai/answers/${id}`, patch),

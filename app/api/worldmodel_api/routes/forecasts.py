@@ -14,7 +14,7 @@ import httpx
 
 from worldmodel_contract import crowd as crowd_terms
 from worldmodel_contract.schema import EVENT_KINDS
-from worldmodel_api import ai, attention, core, crowd, outlook, predictions, releases, userdata
+from worldmodel_api import ai, attention, gpu, core, crowd, outlook, predictions, releases, userdata
 from worldmodel_api.core import _build_id, api, rows, split
 from worldmodel_api.routes.basics import _wiki_facts, wiki_target
 
@@ -137,12 +137,12 @@ def predictions_draft(body: dict = Body(..., examples=[{"url": "https://example.
     if not model:
         raise HTTPException(422, "No local AI model is installed (Settings: Local AI)")
     try:
-        with httpx.Client(timeout=300) as c:
-            r = c.post(f"{ai.ollama_url(s)}/api/chat", json={"model": model, "stream": False, "format": "json",
-                       "messages": [{"role": "user", "content": predictions.DRAFT_PROMPT.format(url=url or "pasted text", text=text[:12000])}],
-                       "options": {"temperature": 0, "num_ctx": s["ai_context_tokens"]}})
-            r.raise_for_status()
-            answer = (r.json().get("message") or {}).get("content") or ""
+        reply = ai.chat(s, {"model": model, "format": "json",
+                            "messages": [{"role": "user", "content": predictions.DRAFT_PROMPT.format(url=url or "pasted text", text=text[:12000])}],
+                            "options": {"temperature": 0, "num_ctx": s["ai_context_tokens"]}}, timeout=300)
+        answer = (reply.get("message") or {}).get("content") or ""
+    except gpu.Paused as e:
+        raise HTTPException(503, str(e))
     except httpx.HTTPError as e:
         raise HTTPException(502, f"The local AI did not answer ({e.__class__.__name__})")
     try:

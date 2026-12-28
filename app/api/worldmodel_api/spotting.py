@@ -48,7 +48,7 @@ from worldmodel_contract.spotting import (CHANGE_IDS, CHANGE_MIN_PIXELS, CHANGE_
                                           WHERE_CELLS, change_kind)
 from worldmodel_contract.thennow import (AERIAL_PICTURE_ZOOM, AERIAL_SCAN_ZOOM, AERIAL_TAGS, AERIAL_TOWN_KM, in_nz,
                                          layer_ok)
-from worldmodel_api import ai, tiles
+from worldmodel_api import ai, gpu, tiles
 
 log = logging.getLogger(__name__)
 Q = Callable[[str, list], list[dict]]
@@ -746,14 +746,14 @@ def _json_answer(text: str) -> dict:
 
 def look(model: str, jpeg: bytes, prompt: str, schema: dict, settings: dict, timeout: float = 300) -> dict:
     """One picture and question to a local model, answered as JSON in the shape of schema."""
-    body = {"model": model, "stream": False, "format": schema, "keep_alive": "15m",
+    body = {"model": model, "format": schema, "keep_alive": "15m",
             "options": {"temperature": 0, "num_ctx": 4096},
             "messages": [{"role": "user", "content": prompt, "images": [base64.b64encode(jpeg).decode()]}]}
-    with httpx.Client(timeout=httpx.Timeout(timeout, connect=5)) as c:
-        r = c.post(f"{ai.ollama_url(settings)}/api/chat", json=body)
-    if r.status_code != 200:
-        raise RuntimeError(f"Ollama answered {r.status_code}: {ai._ollama_error_text(r)}")
-    return _json_answer((r.json().get("message") or {}).get("content", ""))
+    try:
+        reply = ai.chat(settings, body, timeout=timeout)  # raises gpu.Paused while another program has the GPU
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(f"Ollama answered {exc.response.status_code}: {exc}") from exc
+    return _json_answer((reply.get("message") or {}).get("content", ""))
 
 
 def scan_schema(tags: list[str]) -> dict:
@@ -1030,11 +1030,17 @@ def run_scan(sid: str, fetch: Fetch | None = None, settings: dict | None = None,
             if cur.get("state") != "running":  # paused or stopped from the page
                 return cur
         item = m["todo"][m["done"]]
+        if gpu.paused() and not _wait_for_gpu(sid):
+            return _read(_meta_path(sid), {})
         t0 = time.monotonic()
         try:
             hits = (_look_aerial(m, item, s, fetch, looker) if m.get("picture") == "aerial" else _look_square(m, item, s, fetch, looker)) \
                 if m["mode"] == "scan" else _look_place(m, item, s, fetch, looker)
             errors_in_row = 0
+        except gpu.Paused:  # another program took the GPU part-way: this square again once it lets go
+            if not _wait_for_gpu(sid):
+                return _read(_meta_path(sid), {})
+            continue
         except (httpx.HTTPError, RuntimeError, ValueError) as exc:
             m["errors"] += 1
             errors_in_row += 1
@@ -1071,6 +1077,26 @@ def run_scan(sid: str, fetch: Fetch | None = None, settings: dict | None = None,
         _write(_meta_path(sid), cur)
         _write(_found_path(sid), found)
     return cur
+
+
+def _wait_for_gpu(sid: str) -> bool:
+    """While another program (Forge) has the GPU: the scan says so on the page and waits. False when it was
+    paused or stopped from the page meanwhile."""
+    def mark(words: str | None) -> bool:
+        with _scan_lock:
+            cur = _read(_meta_path(sid), {})
+            if words:
+                cur["waiting"] = words
+            else:
+                cur.pop("waiting", None)
+            _write(_meta_path(sid), cur)
+            return cur.get("state") == "running"
+
+    if not mark(gpu.words()):
+        mark(None)
+        return False
+    ok = gpu.wait(lambda: _read(_meta_path(sid), {}).get("state") == "running")
+    return mark(None) and ok
 
 
 def _cell_point(z: int, x: int, y: int, where: str) -> tuple[float, float]:

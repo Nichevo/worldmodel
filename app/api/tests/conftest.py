@@ -6,6 +6,15 @@ from worldmodel_api import tiles
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _gpu_files_inside(tmp_path_factory):
+    """The GPU pause and state files (gpu.py) in a folder of the run's own, not %LOCALAPPDATA%\\Worldmodel:
+    on a PC where another program has paused the AI, the tests would otherwise see that pause."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("WORLDMODEL_GPU_DIR", str(tmp_path_factory.mktemp("gpu")))
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _no_starter_tiles():
     """The app's start-up queues the starter map copies 30 seconds after any test that runs the
     app's lifespan (`with TestClient(...)`). Left on, that timer can fire in the middle of a later

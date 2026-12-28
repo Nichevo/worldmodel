@@ -553,6 +553,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ai_search_default: true,
   ai_research_quotes: true,
   ai_steps: true,
+  ai_gpu_pause: true,
   brave_daily_limit: 30,
   ai_forecast_runs: 3,
   ai_forecast_rounds: 4,

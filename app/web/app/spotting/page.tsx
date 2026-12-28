@@ -658,7 +658,8 @@ function ScansTab({ terms, models }: { terms: SpotTerms | null; models: VisionMo
             <tbody>{list.scans.map((s) => (
               <tr key={s.id} className={open === s.id ? "on" : ""}>
                 <td><button className="link" onClick={() => setOpen(s.id)}>{s.name}</button><br /><span className="muted">{timeText(s.created)} · {s.state}</span>
-                  {s.error && <><br /><span className="error">{s.error}</span></>}{s.note && <><br /><span className="muted">{s.note}</span></>}</td>
+                  {s.error && <><br /><span className="error">{s.error}</span></>}{s.note && <><br /><span className="muted">{s.note}</span></>}
+                  {s.waiting && s.state === "running" && <><br /><span className="warn-text">{s.waiting} Waiting, then carrying on.</span></>}</td>
                 <td>{s.model}</td>
                 <td style={{ minWidth: 140 }}>{s.done.toLocaleString()} of {s.total.toLocaleString()}{s.skipped ? ` (${s.skipped.toLocaleString()} sea)` : ""}
                   <span className="progress"><span style={{ width: `${s.total ? s.done / s.total * 100 : 0}%` }} /></span>

@@ -239,7 +239,12 @@ async def lifespan(_app: FastAPI):
     except Exception:  # noqa: BLE001 - the default then
         pass
     background = _start_background() if background_on() else None
+    from worldmodel_api import gpu
+
+    if not procs.is_reader():  # the keeper watches the GPU pause file (docs/gpu-pause.md) and writes the state file
+        gpu.GUARD.start()
     yield
+    gpu.GUARD.stop()
     speed.BOOK.write()  # the day's timings, as far as they go
     if background:
         background.close()
