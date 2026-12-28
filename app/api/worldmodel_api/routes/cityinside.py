@@ -30,7 +30,7 @@ def _kept_suburbs(c: dict) -> dict | None:
 def _trial_public(st: dict) -> dict:
     if not st:
         return {"state": "none"}
-    keep = ("city_id", "city", "started", "ends", "every_min", "state", "error", "last_round", "finished", "stopped", "used", "running")
+    keep = ("city_id", "city", "started", "ends", "every_min", "way", "dark", "state", "error", "last_round", "finished", "stopped", "used", "running")
     out = {k: st.get(k) for k in keep if k in st}
     out["cameras"] = [{k: c.get(k) for k in ("id", "name", "about", "lat", "lon")} for c in st.get("cameras") or []]
     return out
@@ -54,7 +54,7 @@ def city_inside(city_id: str, week: str = ""):
     s = local.load_settings()
     return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()),
             "suburbs_covered": S.covered(c["country_id"]), "suburbs_on": bool(s.get("city_suburbs_fetch", True)),
-            "trial_settings": {k: s.get(k) for k in ("cam_trial_cameras", "cam_trial_hours", "cam_trial_every_min")}}
+            "trial_settings": {k: s.get(k) for k in ("cam_trial_cameras", "cam_trial_hours", "cam_trial_every_min", "cam_trial_close")}}
 
 
 @api.get("/cities/{city_id}/roads")

@@ -48,14 +48,14 @@ export type TrialUse = { pictures?: number; failed?: number; bytes_down?: number
   model_load_s?: number; disk_bytes?: number };
 export type Trial = {
   state: "none" | "running" | "done" | "stopped" | "failed"; city_id?: string; city?: string; started?: number; ends?: number;
-  every_min?: number; error?: string; last_round?: number; finished?: number; stopped?: number; running?: boolean;
+  every_min?: number; way?: "close" | "quick"; dark?: boolean; error?: string; last_round?: number; finished?: number; stopped?: number; running?: boolean;
   used?: TrialUse; cameras?: { id: string; name: string | null; about?: string | null; lat: number; lon: number }[];
 };
 
 export type Inside = {
   city: { city_id: string; name: string; country: string | null; country_id: string; lat: number; lon: number; population: number | null; timezone: string | null };
   radius_km: number; suburbs_covered: boolean; suburbs_on: boolean; trial: Trial;
-  trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number };
+  trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number; cam_trial_close?: boolean };
   activity: { hours: number[]; places: Place[]; hourly_count: number; curve_of?: "speed" | "count"; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
     week?: WeekKind | null; week_curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
     suburb_place: Record<string, string> };

@@ -722,6 +722,7 @@ export type Settings = {
   cam_trial_cameras: number; // cameras the trial picks
   cam_trial_hours: number; // how long the trial runs
   cam_trial_every_min: number; // minutes between pictures
+  cam_trial_close: boolean; // count with the larger model, in pieces
   road_counts_fetch: boolean; // roadside traffic counts weekly (NZTA, WebTRIS, NSW)
   road_traffic_live: boolean; // the map's Road traffic now layer (TomTom tiles, not saved)
   trains_live: boolean; // the map's Trains now layer

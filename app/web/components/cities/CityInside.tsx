@@ -347,7 +347,8 @@ export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
   const here = trial.city_id === cityId;
   const per = u.pictures ? (u.count_seconds ?? 0) / u.pictures : null;
   const n = settings.cam_trial_cameras ?? 4, hours = settings.cam_trial_hours ?? 24, every = settings.cam_trial_every_min ?? 15;
-  const planned = Math.round((n * hours * 60) / every);
+  const close = trial.state === "running" ? trial.way === "close" : settings.cam_trial_close !== false;
+  const counted = u.pictures ? trial.way === "close" : close;   // the way the counts on show were made
   const act = (f: () => Promise<Trial>) => { setBusy(true); setErr(null); f().then(onChange).catch((e) => setErr(String(e.message || e))).finally(() => setBusy(false)); };
   return (
     <section className="inside-panel">
@@ -356,13 +357,14 @@ export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
         <span className="small inside-muted">{trial.state === "none" ? "not run yet" : `${trial.state}${trial.city && !here ? ` in ${trial.city}` : ""}`}</span>
       </div>
       <p className="small" style={{ margin: "6px 0" }}>
-        {n} NZTA cameras picked at random in the city, a picture of each every {every} minutes for {hours} hours (about {planned} pictures),
-        vehicles counted on this PC&apos;s processor with a small model (9 MB, downloaded once). One small picture per camera per hour is kept.
-        Change these in Settings › Inside a city.
+        {n} NZTA cameras picked at random in the city, a picture of each every {every} minutes for {hours} hours while the sun is up,
+        vehicles counted on this PC&apos;s processor ({close ? "looking closely: a 62 MB model" : "the quick way: a 9 MB model"}, downloaded once). One small picture per
+        camera per hour is kept. Change these in Settings › Inside a city.
       </p>
       <p className="caption" style={{ margin: "0 0 6px" }}>
-        A rough guide only: checked by eye in a first trial, it found about a third of the vehicles by day and almost none after dark. NZTA&apos;s
-        live road speeds are the better measure of how busy the roads are.
+        {counted ? "Checked by eye on 36 daylight pictures, this way finds about 6 in 10 of the vehicles a person can make out: most of the near ones, few of the far-off ones."
+          : "Checked by eye, the quick way finds a third of the vehicles at best, and about 1 in 8 on wide motorway views."} So compare a camera only with itself.
+        NZTA&apos;s live road speeds are the better measure of how busy the roads are.
       </p>
       {trial.state !== "none" && (
         <>
@@ -374,9 +376,10 @@ export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
               <tr><td>Counting time on the processor</td><td className="num">{Math.round(u.count_seconds ?? 0)} s{per !== null ? ` · ${per.toFixed(2)} s a picture` : ""}</td></tr>
               <tr><td>Disk used</td><td className="num">{bytesText(u.disk_bytes)}</td></tr>
               <tr><td>Graphics card</td><td className="num">not used</td></tr>
-              {per !== null && <tr><td>At this rate, all ~300 NZ cameras every 15 min</td><td className="num">about {Math.round((29000 * per) / 60)} min of counting a day</td></tr>}
+              {per !== null && <tr><td>At this rate, all ~100 Auckland cameras every 15 min in daylight</td><td className="num">about {Math.round((100 * 48 * per) / 60)} min of counting a day</td></tr>}
             </tbody>
           </table>
+          {trial.state === "running" && trial.dark && <p className="small" style={{ margin: "6px 0 0" }}>The sun is down, so the next pictures are read after sunrise.</p>}
           {trial.error && <p className="small error">{trial.error}</p>}
           {trial.cameras && here && (
             <p className="small" style={{ margin: "6px 0 0" }}>Cameras: {trial.cameras.map((c, i) => (
