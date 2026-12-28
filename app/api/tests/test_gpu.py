@@ -22,6 +22,7 @@ def folder(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
     monkeypatch.setattr(gpu, "CHECK_EVERY", 0.0)
     CALLS.clear()
+    gpu.GUARD.used.clear()  # models other tests in this process asked for
     yield gpu.folder()
     gpu.GUARD.stop()
 
