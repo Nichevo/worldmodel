@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from worldmodel_api import camtrial, cityactivity, roadspeeds, skyline, suburbs
 from worldmodel_api.cameras import CAMERAS
 from worldmodel_api.routes.cities import DIST_KM, _city
-from worldmodel_contract import local
+from worldmodel_contract import local, nzdays
 from worldmodel_contract import suburbs as S
 from worldmodel_api.core import _has_cities, api, rows
 
@@ -36,14 +36,21 @@ def _trial_public(st: dict) -> dict:
     return out
 
 
+def _week(week: str) -> str | None:
+    if week and week not in nzdays.WEEKS:
+        raise HTTPException(422, f"week must be one of: {', '.join(nzdays.WEEKS)}")
+    return week or None
+
+
 @api.get("/cities/{city_id}/inside")
-def city_inside(city_id: str):
+def city_inside(city_id: str, week: str = ""):
     """What the city view needs first: the city, how far its suburbs reach, its counting places with their
-    average weekday and weekend, the whole city's day, and the camera trial's state."""
+    average weekday and weekend, the whole city's day, and the camera trial's state. week picks the kind of week
+    New Zealand's road speeds are for (term, holidays or christmas; else this week's kind)."""
     c = _with_people(_city(city_id))
     km = S.radius_km(c["population"])
     kept = _kept_suburbs(c)
-    act = cityactivity.city(float(c["lat"]), float(c["lon"]), km, (kept or {}).get("features"))
+    act = cityactivity.city(float(c["lat"]), float(c["lon"]), km, (kept or {}).get("features"), _week(week))
     s = local.load_settings()
     return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()),
             "suburbs_covered": S.covered(c["country_id"]), "suburbs_on": bool(s.get("city_suburbs_fetch", True)),
@@ -54,7 +61,8 @@ def city_inside(city_id: str):
 def city_roads(city_id: str):
     """The city's motorway and highway stretches with NZTA's live speed (New Zealand cities): their lines, speed now
     and full speed. NZTA's file is read again in the background when the last read is over four minutes old, so ask
-    again after a few minutes; when nothing kept is recent enough to call now, this waits for that read."""
+    again after a few minutes; when nothing kept is recent enough to call now, this waits for that read. With it: what
+    the app is learning or checking today, and how much of each kind of week it has learned."""
     c = _with_people(_city(city_id))
     if c["country_id"] != "NZL":
         return {"state": "none", "features": []}
@@ -69,6 +77,7 @@ def city_roads(city_id: str):
         roadspeeds.SPEEDS.fresh_soon()
     return {"state": "on" if on else "off", "at": sites[0]["now_at"] if sites else None, "source": roadspeeds.SOURCE,
             "link": roadspeeds.LINK, "every_min": s.get("road_speeds_every_min"), "used": roadspeeds.SPEEDS.status(),
+            "today": roadspeeds.SPEEDS.today(s), "weeks": roadspeeds.SPEEDS.progress(s),
             "features": [{"type": "Feature", "geometry": {"type": "MultiLineString", "coordinates": x["line"]},
                           "properties": {k: x[k] for k in ("id", "name", "km", "full", "now")}} for x in sites]}
 
@@ -128,10 +137,10 @@ def city_near(lat: float = Query(..., ge=-90, le=90), lon: float = Query(..., ge
 
 @api.get("/cities/inside/place/{place_id:path}")
 def city_place(place_id: str, need: int = Query(2, ge=1, le=8), start: int = Query(7, ge=0, le=23),
-               end: int = Query(18, ge=1, le=24), weekend: bool = False):
-    """One counting place: its last seven days hour by hour against its own average (unusual hours marked),
+               end: int = Query(18, ge=1, le=24), weekend: bool = False, week: str = ""):
+    """One counting place: its last seven days (a road's usual week) hour by hour against its own average (unusual hours marked),
     its average weekday and weekend, and its quietest stretches of `need` hours between `start` and `end`."""
-    site = cityactivity.site(place_id)
+    site = cityactivity.site(place_id, _week(week))
     if not site:
         raise HTTPException(404, "No such counting place")
     out = cityactivity.squares(site) if site.get("hourly") else cityactivity.summary(site)

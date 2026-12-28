@@ -12,7 +12,7 @@ import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/
 import { DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
 import {
   AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
-  type Suburbs, type Trial,
+  type Suburbs, type Trial, type WeekKind, WEEK_LABEL,
 } from "@/lib/cityinside";
 import { useTabName } from "@/lib/tabname";
 
@@ -109,6 +109,13 @@ export default function CityInsidePage() {
     insideApi.inside(id).then((x) => setD((was) => (was && was.city.city_id === x.city.city_id ? { ...was, activity: x.activity } : was))).catch(() => {});
   }, [d, roads, again, id]);
 
+  // Another kind of week: the same places with that week's speeds.
+  const week = d?.activity.week ?? null;
+  const setWeek = (w: WeekKind) => {
+    setLive(false);
+    insideApi.inside(id, w).then((x) => setD((was) => (was && was.city.city_id === x.city.city_id ? { ...was, activity: x.activity } : was))).catch(() => {});
+  };
+
   const onTrial = useCallback((t: Trial) => setD((x) => (x ? { ...x, trial: t } : x)), []);
   const pick = useCallback((pid: string) => setPicked((p) => (p.includes(pid) ? p : [pid, ...p].slice(0, 2))), []);
 
@@ -158,6 +165,10 @@ export default function CityInsidePage() {
   const askAll = () => [
     { key: "curve", kind: "data" as const, label: d.activity.curve_of === "speed" ? `${c.name}: how much longer its main roads take than at full speed` : `${c.name}: the day against its usual level`, text: [
       "Hour,Weekday %,Weekend %", ...d.activity.hours.map((h, i) => `${h},${d.activity.curve.weekday[i] ?? ""},${d.activity.curve.weekend[i] ?? ""}`)].join("\n") },
+    ...(Object.entries(d.activity.week_curves ?? {}) as [WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }][])
+      .filter(([k, v]) => k !== week && v.weekday.concat(v.weekend).some((x) => x !== null))
+      .map(([k, v]) => ({ key: `curve-${k}`, kind: "data" as const, label: `${c.name}: the same, ${WEEK_LABEL[k].toLowerCase()}`, text: [
+        "Hour,Weekday %,Weekend %", ...d.activity.hours.map((h, i) => `${h},${v.weekday[i] ?? ""},${v.weekend[i] ?? ""}`)].join("\n") })),
     ...(hasNow ? [{ key: "now", kind: "data" as const, label: "Main roads now", text: ["Road,Speed now km/h,Full speed km/h", ...(roads?.features ?? []).map((f) => `${f.properties.name},${f.properties.now ?? ""},${f.properties.full}`)].join("\n") }] : []),
     { key: "places", kind: "data" as const, label: "Counting places", text: [
       "Place,Source,Days,Peak hour,Morning or evening", ...d.activity.places.map((p) => `${p.name},${p.source},${p.days},${p.peak_hour ?? ""},${p.am_pm ?? ""}`)].join("\n") },
@@ -232,7 +243,8 @@ export default function CityInsidePage() {
                 {roads && roads.state !== "none" && (
                   <p>Road speeds: <a href={roads.link} target="_blank" rel="noreferrer">NZTA&apos;s Journey Planner</a>, {roads.features.length} stretches of motorway and highway, one line each way.
                     They show how fast traffic moves, not how many vehicles there are, and leave out local streets. {roads.state === "off" ? "Reading them is switched off in Settings › Inside a city, so these are the last ones kept."
-                      : `Read every ${roads.every_min ?? 15} minutes while the app runs (more often while this page is open) and kept, so each hour's usual speed builds up.`}
+                      : `One usual week is learned for each kind of week (read every ${roads.every_min ?? 15} minutes from 6 am to 10 pm while the app runs); after that ${roads.today?.a_day ?? 4} random checks a day look for odd days and changes. While this page is open they are read about every four minutes.`}
+                    {roads.weeks ? ` Learned so far: ${roads.weeks.map((w) => `${WEEK_LABEL[w.id].toLowerCase()} ${w.done} of ${w.of} hours`).join(", ")}.` : ""}
                     {roads.used?.readings ? ` So far: ${roads.used.readings} reading${roads.used.readings === 1 ? "" : "s"}, ${bytesText(roads.used.bytes_down)} downloaded, ${bytesText(roads.used.disk_bytes)} kept.` : ""}
                     {roads.used?.error ? ` The last read failed: ${roads.used.error}` : ""}</p>
                 )}
@@ -248,7 +260,7 @@ export default function CityInsidePage() {
             {suburb && subs && <div className="inside-float inside-suburb"><SuburbCard s={subs} id={suburb} place={linkedPlace} onClose={() => setSuburb(null)} /></div>}
             {picked.map((pid, i) => (
               <div key={pid} className="inside-float">
-                <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />
+                <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} week={week} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />
               </div>
             ))}
           </div>
@@ -275,6 +287,7 @@ export default function CityInsidePage() {
               <button className="link small inside-close" onClick={() => setDayOpen(false)} aria-label="Hide the day bar">▾ hide</button>
               <DayBar hour={hour} setHour={setHour} weekend={weekend} setWeekend={(w) => { setWeekend(w); setLive(false); }} view={view} setView={setView}
                 suburbs={colour.kind === "busy"} speeds={d.activity.curve_of === "speed"} live={hasNow ? { on: isLive, set: setLive, at: roads?.at ?? null, pct: livePct, roads: roads?.features.length ?? 0 } : null}
+                week={week && roads?.weeks ? { on: week, set: setWeek, all: roads.weeks, today: roads.today ?? null, curves: d.activity.week_curves ?? {} } : null}
                 curve={d.activity.curve} places={d.activity.hourly_count} cityName={c.name} />
             </div>
           ) : (

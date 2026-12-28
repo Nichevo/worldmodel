@@ -715,8 +715,9 @@ export type Settings = {
   map_city3d_names: boolean;
   city_skyline: boolean; // city view: taller buildings from far out (read once per city)
   city_building_kinds: boolean; // city view: colour buildings by what they are (Overture Maps)
-  road_speeds: boolean; // city view: NZTA's live road speeds, read and kept while the app runs
-  road_speeds_every_min: number; // minutes between reads
+  road_speeds: boolean; // city view: learn New Zealand's usual road speeds from NZTA's live ones, then only check
+  road_speeds_every_min: number; // minutes between reads while a week is being learned
+  road_speeds_checks: number; // random checks a day after that
   cam_trial: boolean; // city view: allow the camera counting trial
   cam_trial_cameras: number; // cameras the trial picks
   cam_trial_hours: number; // how long the trial runs

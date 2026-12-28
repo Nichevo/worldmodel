@@ -136,7 +136,7 @@ def test_quiet_finder_picks_the_lunch_dip():
 
 
 def test_city_curve_and_suburb_link(home, monkeypatch):
-    monkeypatch.setattr(cityactivity, "all_sites", lambda within=None: [_site()])
+    monkeypatch.setattr(cityactivity, "all_sites", lambda within=None, week=None: [_site()])
     sub = [{"properties": {"id": "100100", "lat": -36.86, "lon": 174.77}},
            {"properties": {"id": "999", "lat": -37.5, "lon": 175.5}}]
     got = cityactivity.city(-36.85, 174.76, 20, sub)
@@ -227,8 +227,8 @@ def test_routes(home, monkeypatch):
     from worldmodel_api.routes import cityinside
 
     monkeypatch.setattr(cityinside, "_city", lambda cid: dict(CITY, country="New Zealand", geonames_population=1_000_000))
-    monkeypatch.setattr(cityactivity, "all_sites", lambda within=None: [_site()])
-    monkeypatch.setattr(cityactivity, "site", lambda sid: _site() if sid == "webtris:1" else None)
+    monkeypatch.setattr(cityactivity, "all_sites", lambda within=None, week=None: [_site()])
+    monkeypatch.setattr(cityactivity, "site", lambda sid, week=None: _site() if sid == "webtris:1" else None)
     c = TestClient(main.app)
     r = c.get("/api/v1/cities/2193733/inside")
     assert r.status_code == 200, r.text

@@ -21,12 +21,21 @@ export type Place = {
   weekday?: (number | null)[]; weekend?: (number | null)[]; peak_hour?: number | null; am_pm?: "am" | "pm" | "even" | null;
   by_weekday?: (number | null)[];
   // a stretch of road with a live speed: km/h now, at full speed, and by hour
-  full?: number; now?: number | null; now_at?: number | null; km?: number; weekday_speed?: (number | null)[]; weekend_speed?: (number | null)[];
+  // of the kind of week shown
+  week?: WeekKind; full?: number; now?: number | null; now_at?: number | null; km?: number; weekday_speed?: (number | null)[]; weekend_speed?: (number | null)[];
 };
+
+// The kinds of week the roads' usual speeds are kept for, and what the app is doing about today.
+export type WeekKind = "term" | "holidays" | "christmas";
+export type Week = { id: WeekKind; name: string; done: number; of: number; days: number; now: boolean; again: string | null; next: string | null };
+export type RoadCheck = { t: number; area: string; share: number; pct: number; odd: boolean };
+export type RoadsToday = { week: WeekKind; state: "learning" | "checking" | "odd" | "holiday"; reason: string | null; checks: RoadCheck[]; a_day: number };
+export const WEEK_LABEL: Record<WeekKind, string> = { term: "Term time", holidays: "School holidays", christmas: "Christmas break" };
+export const IN_WEEK: Record<WeekKind, string> = { term: "in term time", holidays: "in the school holidays", christmas: "in the Christmas break" };
 
 export type RoadProps = { id: string; name: string; km: number; full: number; now: number | null };
 export type Roads = {
-  state: "on" | "off" | "none"; at?: number | null; source?: string; link?: string; every_min?: number;
+  state: "on" | "off" | "none"; at?: number | null; source?: string; link?: string; every_min?: number; today?: RoadsToday; weeks?: Week[];
   used?: { at?: number | null; since?: number | null; readings?: number | null; bytes_down?: number | null; error?: string | null; disk_bytes?: number };
   features: { type: "Feature"; geometry: GeoJSON.MultiLineString; properties: RoadProps }[];
 };
@@ -48,15 +57,16 @@ export type Inside = {
   radius_km: number; suburbs_covered: boolean; suburbs_on: boolean; trial: Trial;
   trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number };
   activity: { hours: number[]; places: Place[]; hourly_count: number; curve_of?: "speed" | "count"; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
+    week?: WeekKind | null; week_curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
     suburb_place: Record<string, string> };
 };
 
 export const insideApi = {
-  inside: (id: string) => get<Inside>(`/cities/${encodeURIComponent(id)}/inside`),
+  inside: (id: string, week?: WeekKind | null) => get<Inside>(`/cities/${encodeURIComponent(id)}/inside`, week ? { week } : {}),
   suburbs: (id: string, fresh = false) => get<Suburbs>(`/cities/${encodeURIComponent(id)}/suburbs`, fresh ? { fresh: "true" } : {}),
   roads: (id: string) => get<Roads>(`/cities/${encodeURIComponent(id)}/roads`),
-  place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean } = {}) =>
-    get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined }),
+  place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean; week?: WeekKind | null } = {}) =>
+    get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined, week: q.week ?? undefined }),
   trial: () => get<Trial>("/camtrial"),
   skyline: (id: string) => get<{ state?: "working" | "failed" | "off"; error?: string; retry_in?: number; features?: GeoJSON.Feature[] }>(`/cities/${encodeURIComponent(id)}/skyline`),
   buildings: () => get<{ url: string | null; release?: string | null; note?: string | null }>("/cities/inside/buildings"),

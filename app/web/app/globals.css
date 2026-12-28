@@ -3682,6 +3682,7 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px; }
 .inside-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .inside-muted { color: var(--inside-muted); }
+.inside-today { display: block; }
 .inside-stage { position: relative; }
 
 
