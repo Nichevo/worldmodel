@@ -356,6 +356,9 @@ export default function SettingsPage() {
         <NumberField k="db_threads" label="Threads for each warehouse read" unit="threads" value={s.db_threads} min={0} max={256} step={1}
           note="How many CPU threads the app's data reads may use. A few (4) keeps the many small reads a page makes quick: with every core (0) each one spent most of its time waiting for the others, about 0.6 s per chart on this PC. Higher can make the few big scans (indicator years, the Scorecard) quicker but every chart slower. Takes effect within a few seconds."
           save={(v) => save({ db_threads: v })} />
+        <Toggle k="memory_record" label="Note the memory each refresh and build uses"
+          hint="The most memory in use per source, build step and the work after a build, DuckDB's share, and the lowest free memory on the PC, shown on Data status > Refreshes; a few KB a run in var\reports\memory, kept 90 days. Off: no memory is shown there, and no note when a run uses far more than usual or leaves the PC short. Takes effect at the next run."
+          on={s.memory_record} set={(v) => save({ memory_record: v })} />
       </Sec>
 
       <MapDetail s={s} save={save} />

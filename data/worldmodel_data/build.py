@@ -23,6 +23,7 @@ import duckdb
 
 from worldmodel_contract import SCHEMA_VERSION, catalogue, estimates, sureness
 from worldmodel_contract.schema import TABLES
+from worldmodel_data import memwatch
 from worldmodel_data import (__version__, cities, crowd_tables, episodes, fields, gates, history, hospitals, layer_tables, mines, nature_tables, network_tables,
                              osint_tables, port_causes, port_pressure, projects, stepcache)
 from worldmodel_data.config import Paths
@@ -103,12 +104,16 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
         now = time.monotonic()
         took[step] = took.get(step, 0.0) + now - clock[0]
         clock[0] = now
+        memwatch.ended(f"build: {step}")  # and the most memory it used (Data status > Refreshes)
 
+    memwatch.begin("build: sources")
     try:
         con = duckdb.connect(str(tmp))
+        db = memwatch.add_db(con)
         try:
             left_out = _load_sources(con, paths, manifests, cache)
         finally:
+            memwatch.drop_db(db)
             con.close()
         lap("sources")
 
@@ -119,6 +124,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                                       + ", ".join(f"{n} {t:.0f} s" for n, t in dbt_slow)))
 
         con = duckdb.connect(str(tmp))
+        db = memwatch.add_db(con)
         try:
             if dbt_ok:  # the Python gates read tables dbt skips once a test fails
                 found = episodes.compute(con)
@@ -248,6 +254,7 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
                 _compact(con, compact)
                 lap("copy into a fresh file")
         finally:
+            memwatch.drop_db(db)
             con.close()
         if failed or not dbt_ok:
             kept = paths.builds / f"{build_id}.failed.duckdb"
@@ -493,7 +500,8 @@ def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check], list[tuple[str, fl
         args = ["build", "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR),
                 "--target-path", str(Path(work) / "target"), "--log-path", str(Path(work) / "logs"),
                 "--quiet", "--no-use-colors", "--no-send-anonymous-usage-stats"]
-        res = dbtRunner().invoke(args)
+        with memwatch.dbt_models(db_path) as callback:  # the most memory while each model runs (Data status > Refreshes)
+            res = dbtRunner(callbacks=[callback]).invoke(args)
         checks = []
         failing_sql = {}
         slow = []
@@ -584,7 +592,8 @@ def _finish(con: duckdb.DuckDBPyConnection, build_id: str, started, checks: list
     }
     con.execute("CREATE OR REPLACE TABLE meta (key VARCHAR, value VARCHAR)")
     con.executemany("INSERT INTO meta VALUES (?, ?)", list(meta.items()))
-    con.execute("CHECKPOINT")
+    with memwatch.db_quiet():  # the memory record's reading must not be open alongside it
+        con.execute("CHECKPOINT")
 
 
 def _compact(con: duckdb.DuckDBPyConnection, dest: Path) -> None:

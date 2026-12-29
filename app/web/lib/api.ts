@@ -815,6 +815,7 @@ export type Settings = {
   speed_slow_page_s: number;
   speed_slow_layer_s: number;
   speed_keep_days: number;
+  memory_record: boolean; // note the memory each refresh and build uses (Data status > Refreshes)
   db_threads: number; // CPU threads for the API's warehouse reads (0 = every core)
   api_readers: number; // extra API processes that only answer reads (0 = one process); next start.bat
   api_same_page: boolean; // a page's calls keep to one of them
@@ -1436,6 +1437,30 @@ export interface BuildRow {
 export interface BuildList {
   live: string | null; newest: string | null; went_back: boolean; builds: BuildRow[];
   history: { build_id: string; made: string | null; seconds: number; steps: Record<string, number>; status: string }[];
+}
+
+export interface MemoryGroup { group: string; peak: number; seconds: number }
+export interface MemoryStage {
+  name: string; group: string; at: number; seconds: number; peak: number; peak_db: number | null;
+  low_free: number | null; with?: string[]; running?: boolean;
+}
+export interface MemoryRun {
+  file: string; kind: string; label: string; started_at: string; finished_at: string | null;
+  state: "finished" | "failed" | "stopped" | "running" | "stopped partway"; seconds: number; peak: number;
+  peak_stage: string | null; peak_db: number | null; commit_peak: number | null; start_bytes: number | null;
+  pc_total: number | null; low_free: number | null; low_free_stage: string | null; short: boolean;
+  stage_now: string | null; db_limit: string | null; db_threads: number | null; groups: MemoryGroup[];
+  usual?: number | null; over?: boolean;
+  // one run in full (/memory-runs/{file}, and "newest")
+  stages?: MemoryStage[];
+  models?: { name: string; at: number; seconds: number; peak: number; peak_db: number | null; alongside: number; running?: boolean }[];
+  points?: [number, number, number | null, number | null][];
+  others_when_low?: { name: string; bytes: number; count: number }[]; args?: string[];
+}
+export interface MemoryRuns {
+  runs: MemoryRun[]; newest: MemoryRun | null; folder: string;
+  note: { file: string; label: string; started_at: string; words: string; over: boolean; short: boolean; peak_stage: string | null } | null;
+  rules: { over_times: number; over_gb: number; low_free_gb: number; low_free_share: number };
 }
 
 export async function send<T>(method: "PUT" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
@@ -2562,6 +2587,8 @@ export const api = {
   keepAsIs: (key: string) => send<{ warn_days: number; items: Expiring[] }>("POST", `/storage/expiring/${encodeURIComponent(key)}/keep`),
   refreshLog: () => get<RefreshRun[]>("/refresh-log"),
   builds: () => get<BuildList>("/builds"),
+  memoryRuns: () => get<MemoryRuns>("/memory-runs"),
+  memoryRun: (file: string) => get<MemoryRun>(`/memory-runs/${encodeURIComponent(file)}`),
   useBuild: (id: string) => send<BuildList>("POST", `/builds/${encodeURIComponent(id)}/use`),
   problems: () => get<Problem[]>("/problems"),
   acceptShrink: (source_id: string) =>

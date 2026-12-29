@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import concurrent.futures as cf
+import functools
 import json
 import logging
 import os
@@ -32,7 +33,7 @@ import typer
 from worldmodel_contract import catalogue, local
 from worldmodel_contract.queries import series_sql, stream_query
 from worldmodel_data import build as build_mod
-from worldmodel_data import gates, manual, methods, monitor
+from worldmodel_data import gates, manual, memwatch, methods, monitor
 from worldmodel_data.config import load_env, paths
 from worldmodel_data.connectors import CONNECTORS
 from worldmodel_data.connectors.base import ConnectorWaiting
@@ -41,6 +42,22 @@ from worldmodel_data.vintage_store import VintageStore, now_utc
 log = logging.getLogger(__name__)
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Worldmodel data pipeline.")
+
+
+def watched(kind: str):
+    """Record the memory this command uses, per stage (worldmodel_data.memwatch; Data status > Refreshes).
+    A command run by another (refresh builds, inbox loads) is part of the outer one's record."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def run(*args, **kwargs):
+            how = kind
+            if kind == "refresh":
+                how = ("refresh --due" if kwargs.get("due") and not kwargs.get("only")
+                       else "refresh --only" if kwargs.get("only") else "refresh")
+            with memwatch.watching(paths().home, how, sys.argv[1:]):
+                return fn(*args, **kwargs)
+        return run
+    return wrap
 
 
 @app.callback()
@@ -90,6 +107,7 @@ def fetch(
 
 
 @app.command()
+@watched("load")
 def load(
     source: Optional[str] = typer.Argument(None, help="A source; leave out to load every folder in the manual downloads folder."),
     file: Optional[Path] = typer.Argument(None, help="A file or folder from elsewhere; it is copied into the source's folder."),
@@ -160,6 +178,7 @@ def load(
 
 
 @app.command()
+@watched("build")
 def build(allow_shrink: bool = typer.Option(False, help="Do not fail when a series loses rows."),
           force: bool = typer.Option(False, "--force", help="Build even when nothing has changed since the live build.")):
     """Build a new warehouse, run the validation gates and swap it in if they pass. Skipped when
@@ -191,6 +210,7 @@ def _build_and_log(allow_shrink: bool, record: dict, force: bool = True) -> None
         typer.echo(f"Nothing new since build {same}: the warehouse is left as it is (no rebuild needed).")
         _log(p, {**record, "status": "ok", "build_id": same, "build_skipped": True,
                  "note": "nothing new since the live build; not rebuilt"})
+        memwatch.begin("after: catching up on the live build")
         _catch_up(p, previous)
         return
     # If the build stops without a report (a crash inside a library, or an error no check catches),
@@ -247,10 +267,15 @@ def _build_and_log(allow_shrink: bool, record: dict, force: bool = True) -> None
         typer.echo(f"  went live with fewer rows: {c['check_id'].split(':', 1)[1]}: {c['detail']}")
     for line in storage:
         typer.echo(line)
+    memwatch.begin("after: grades")
     _quality_after(p, result.path, result.build_id, record)
+    memwatch.begin("after: gone-quiet check")
     _quiet_after(p, result.path, result.build_id)
+    memwatch.begin("after: relationship scan")
     _scan_after(p, result.path, result.build_id)
+    memwatch.begin("after: Discover finds")
     _discover_after(p, result.path, result.build_id)
+    memwatch.begin("after: finishing")
 
 
 def _quality_after(p, warehouse: Path, build_id: str, record: dict | None = None) -> None:
@@ -370,6 +395,9 @@ def _echo_problems(p) -> None:
 def _log(p, record: dict) -> None:
     record["finished_at"] = now_utc().isoformat()
     record["disk"] = local.disk_usage(p.home, max_age=120)
+    mem = memwatch.summary()  # so far; the run's file (var/reports/memory) has the rest
+    if mem:
+        record["memory"] = mem
     try:
         monitor.append(p, record)
     except OSError as exc:  # the log is a nice-to-have; never fail a refresh over it
@@ -381,6 +409,7 @@ LANES = 4  # slow sites fetched beside the main list at once (each site still on
 
 
 @app.command()
+@watched("refresh")
 def refresh(allow_shrink: bool = typer.Option(False),
             only: Optional[str] = typer.Option(None, "--only", help="Comma-separated sources: fetch just these (even if not due), then build."),
             nightly: bool = typer.Option(False, "--nightly", help="As the scheduled task runs it: noted for the Briefing's morning note, then a backup."),
@@ -401,6 +430,7 @@ def refresh(allow_shrink: bool = typer.Option(False),
         plan = _due_plan(p, store)
         typer.echo(plan["words"])
         if not plan["sources"]:
+            memwatch.begin("after: zones and fields")
             _due_extras(p, plan)
             return
         picked = plan["sources"]
@@ -631,8 +661,10 @@ def refresh(allow_shrink: bool = typer.Option(False),
             progress.finish()
     if plan is not None:
         plan["result"] = f"{tally['new']} new, {tally['unchanged']} unchanged, {tally['error']} failed"
+        memwatch.begin("after: zones and fields")
         _due_extras(p, plan)
     if nightly:
+        memwatch.begin("after: backup")
         _nightly_backup(p)
     if failed:
         _echo_problems(p)
@@ -753,6 +785,7 @@ def _due_extras(p, plan: dict) -> None:
     settings = local.load_settings(p.home)
     notes = {g: plan.get("result", "") for g in plan["groups"]}
     if "zones" in plan["extras"] and settings.get("zones_on", True):
+        memwatch.begin("after: watched zones")
         try:
             from worldmodel_api import zonewatch
 
@@ -765,6 +798,7 @@ def _due_extras(p, plan: dict) -> None:
             notes["zones"] = f"failed: {exc}"
             typer.echo(f"zones: FAILED {exc}", err=True)
     if "fields" in plan["extras"] and settings.get("watch_fields", True):
+        memwatch.begin("after: farming fields")
         try:
             from worldmodel_api import fieldwatch
 
@@ -898,6 +932,7 @@ def _keep_schedule() -> None:
 
 
 @app.command()
+@watched("upgrade")
 def upgrade():
     """After a code update: stage again any stored vintage whose loader has since been fixed,
     and if that happened, or the live warehouse was built in an older format than this code
@@ -923,6 +958,7 @@ def upgrade():
     except OSError:
         pass
     _keep_schedule()
+    memwatch.begin("upgrade: staging again with fixed loaders")
     restaged = _restage_stale(VintageStore(paths()))
     if restaged:
         typer.echo(f"Staged again with fixed loaders: {', '.join(restaged)}")
@@ -1312,6 +1348,7 @@ def _file_inbox(p) -> list[str]:
 
 
 @app.command("inbox")
+@watched("inbox")
 def inbox_cmd(build_after: bool = typer.Option(True, "--build/--no-build", help="Build afterwards when something loaded.")):
     """File the files waiting in var\\inbox (and recent downloads whose source is certain) into
     their sources' folders, load them, and build."""
