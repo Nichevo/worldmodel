@@ -215,14 +215,11 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
         </span>
       </div>
       <p className="small inside-muted" style={{ margin: "2px 0 6px" }}>{d.source}{d.about ? ` · ${d.about}` : ""}{d.days ? ` · ${d.days} day${d.days === 1 ? "" : "s"} kept${d.week ? ` ${IN_WEEK[d.week]}` : ""}` : ""}</p>
-      {camera && (
-        <figure className="inside-pic">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={trialPicture(d.id.slice(4), hour)} alt={`${d.name} camera, around ${hourText(hour)}`} onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} />
-          <figcaption className="caption">The kept picture nearest {hourText(hour)}. Counts are vehicles in view in a still picture (parked ones too), not vehicles passing.</figcaption>
-        </figure>
-      )}
-      {d.hourly ? (
+      {camera && <CameraPicture d={d} hour={hour} />}
+      {camera && !d.rows?.length ? (
+        <p className="small">{d.counted ? "The first counts come with the next round of the cameras."
+          : "Vehicles are not counted in this camera. To count them, open Camera counts and start counting in all the cameras."}</p>
+      ) : d.hourly ? (
         <>
           {speed ? (
             <p style={{ margin: "4px 0" }}>
@@ -238,17 +235,92 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
           <Quiet id={d.id} weekend={weekend} speed={speed} week={week} />
         </>
       ) : (
-        <div>
-          <p className="small">Counts by the day only, so no hour squares. Average by day of the week:</p>
-          <div className="inside-weekbars">
-            {(d.by_weekday ?? []).map((v, i) => {
-              const top = Math.max(1, ...(d.by_weekday ?? []).map((x) => x ?? 0));
-              return <span key={i} title={`${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]}: ${v ?? "no figure"}`}>
-                <i style={{ height: `${Math.round(((v ?? 0) / top) * 48)}px` }} />{["M", "T", "W", "T", "F", "S", "S"][i]}</span>;
-            })}
-          </div>
-        </div>
+        <>
+          {d.by_weekday && <Bars title="Vehicles on an average day, by day of the week" rows={d.by_weekday.map((v, i) => [["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i], v])} />}
+          {d.yearly && <Bars title={`Vehicles on an average day, by year${d.by_weekday ? "" : " (NZTA gives no daily counts here)"}`}
+            rows={d.yearly.map((v, i, a) => [d.year ? String(d.year - (a.length - 1 - i)) : i === a.length - 1 ? "latest" : `${i - a.length + 1}`, v])} />}
+          <p className="caption">A road counter, not a camera. It has no figures by the hour, so it doesn&apos;t change with the time of day.</p>
+        </>
       )}
+    </section>
+  );
+}
+
+// A row of bars with their values, for a road counter's few figures.
+function Bars({ title, rows }: { title: string; rows: [string, number | null][] }) {
+  const top = Math.max(1, ...rows.map(([, v]) => v ?? 0));
+  const short = (v: number | null) => (v === null ? "–" : v >= 10_000 ? `${Math.round(v / 1000)}k` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+  return (
+    <div>
+      <p className="small" style={{ margin: "6px 0 2px" }}>{title}</p>
+      <div className="inside-weekbars">
+        {rows.map(([k, v]) => (
+          <span key={k} title={`${k}: ${v === null ? "no figure" : `${Math.round(v).toLocaleString("en-NZ")} vehicles a day`}`}>
+            <b>{short(v)}</b><i style={{ height: `${Math.round(((v ?? 0) / top) * 48)}px` }} />{k}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// A camera's picture: NZTA's own now (asked for again every minute), or the kept one nearest the hour shown.
+function CameraPicture({ d, hour }: { d: PlaceDetail; hour: number }) {
+  const [now, setNow] = useState(true);
+  const [tick, setTick] = useState(0);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!now) return;
+    const t = setInterval(() => { if (!document.hidden) setTick((n) => n + 1); }, 60_000);
+    return () => clearInterval(t);
+  }, [now]);
+  const live = now && d.image;
+  const src = live ? `${d.image}${d.image!.includes("?") ? "&" : "?"}t=${Math.floor(Date.now() / 60_000)}` : trialPicture(d.id.slice(4), hour);
+  return (
+    <figure className="inside-pic">
+      {d.counted && d.image && (
+        <span className="seg sub" style={{ marginBottom: 6 }}>
+          <button className={now ? "on" : ""} onClick={() => setNow(true)}>Now</button>
+          <button className={!now ? "on" : ""} onClick={() => setNow(false)}>Around {hourText(hour)}</button>
+        </span>
+      )}
+      {failed === src ? <p className="small inside-muted">{live ? "NZTA's picture did not load. It is tried again every minute." : "No picture kept for this camera yet."}</p>
+        // eslint-disable-next-line @next/next/no-img-element
+        : <img key={tick} src={src} alt={`${d.name} camera, ${live ? "now" : `around ${hourText(hour)}`}`} referrerPolicy="no-referrer" onError={() => setFailed(src)} />}
+      {d.counted && <figcaption className="caption">{live ? "" : `The kept picture nearest ${hourText(hour)}. `}Counts are vehicles in view in a still picture (parked ones too), not vehicles passing.</figcaption>}
+    </figure>
+  );
+}
+
+// Every camera in reach by name, to open without hunting for it on the map.
+export function CameraList({ cams, picked, onPick }: { cams: Place[]; picked: string[]; onPick: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const counted = cams.some((c) => c.average !== null);
+  const rows = useMemo(() => {
+    const want = q.trim().toLowerCase();
+    return cams.filter((c) => !want || `${c.name} ${c.about ?? ""}`.toLowerCase().includes(want))
+      .sort((a, b) => (b.average ?? -1) - (a.average ?? -1) || (a.name ?? "").localeCompare(b.name ?? "", "en", { numeric: true }));
+  }, [cams, q]);
+  if (!cams.length) return null;
+  return (
+    <section className="inside-panel">
+      <div className="inside-row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+        <h3 style={{ margin: 0 }}>All {cams.length} cameras</h3>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a camera" aria-label="Find a camera" style={{ width: 150 }} />
+      </div>
+      <div className="inside-table">
+        <table className="summary-table small">
+          <thead><tr><th>Camera</th>{counted && <><th className="num" title="Average vehicles in view on weekdays, 6 am to 10 pm">In view</th><th className="num">Busiest</th></>}</tr></thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr key={c.id} className={picked.includes(c.id) ? "on" : ""}>
+                <td><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(c.id)}>{c.name}</button>{c.about ? <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{c.about}</div> : null}</td>
+                {counted && <><td className="num">{c.average ?? "–"}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && <p className="small inside-muted">No camera matches.</p>}
+      </div>
     </section>
   );
 }
@@ -347,11 +419,11 @@ function countsText(c: Counts): string {
 
 const LINES: ["weekday" | "weekend", string, string][] = [["weekday", "Weekdays", "#ff922b"], ["weekend", "Weekend", "#4dabf7"]];
 
-export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string; city: string; trialOn: boolean; onState: (on: boolean) => void }) {
+export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string; city: string; trialOn: boolean; onState: (on: boolean, rounds: number) => void }) {
   const [c, setC] = useState<Counts | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const got = useCallback((x: Counts) => { setC(x); setErr(null); onState(x.state === "on"); }, [onState]);
+  const got = useCallback((x: Counts) => { setC(x); setErr(null); onState(x.state === "on", x.used?.readings ?? 0); }, [onState]);
   useEffect(() => {
     let live = true;
     const ask = () => insideApi.counts(cityId).then((x) => live && got(x)).catch((e) => live && setErr(String(e.message || e)));
@@ -402,7 +474,7 @@ export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string;
       )}
       <p className="caption" style={{ margin: "6px 0" }}>
         It finds about 6 in 10 of the vehicles a person can make out by day, and none after dark. Single pictures jump about, so go by the hourly averages, and compare a camera only with
-        itself. Click a camera&apos;s dot on the map for its own hours.
+        itself. Pick a camera on the map or in the list below for its picture and its own hours.
       </p>
       {!!u.pictures && (
         <table className="summary-table small">

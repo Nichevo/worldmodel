@@ -3,7 +3,8 @@
 // The city in 3D: OpenFreeMap's streets with buildings raised to their heights (Overture Maps' buildings coloured
 // by what they are, or the map detail's buildings coloured by height) and lit from where the sun is at the hour
 // shown; suburbs coloured by a census figure or by how busy their nearest counting place is against its own
-// average; the main roads coloured by their speed, one line each way; the counting places as glowing dots.
+// average; the main roads coloured by their speed, one line each way; road counters as dots, and on top of them the
+// cameras, each a ringed camera sign.
 
 import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
@@ -21,7 +22,7 @@ type Props = {
   lat: number; lon: number; km: number; dark: boolean; hour: number; hx: number; kinds: string | null; from: Camera | null; outlines: boolean; skyline: GeoJSON.FeatureCollection | null;
   suburbs: Suburbs | null; suburbPct: Record<string, number | null>; colour: MapColour;
   roads: RoadLine[];
-  places: (Place & { pct: number | null; colour: string })[]; picked: string[]; suburb: string | null;
+  places: (Place & { pct: number | null; colour: string })[]; shows: (p: Place) => boolean; picked: string[]; suburb: string | null;
   onSuburb: (id: string) => void; onPlace: (id: string) => void; onKinds?: (ok: boolean) => void;
 };
 
@@ -38,6 +39,18 @@ function boxAround(lat: number, lon: number, km: number): [[number, number], [nu
   return [[lon - dLon, lat - dLat], [lon + dLon, lat + dLat]];
 }
 
+
+// A camera, 20 by 14, drawn at three times its size.
+function cameraSign(colour: string): ImageData {
+  const c = document.createElement("canvas");
+  c.width = 60; c.height = 42;
+  const x = c.getContext("2d")!;
+  x.scale(3, 3);
+  x.fillStyle = colour;
+  x.beginPath(); x.roundRect(3, 3, 9.5, 8, 1.6); x.fill();
+  x.beginPath(); x.moveTo(13.2, 6.4); x.lineTo(17, 3.8); x.lineTo(17, 10.2); x.lineTo(13.2, 7.6); x.closePath(); x.fill();
+  return x.getImageData(0, 0, 60, 42);
+}
 
 function light(m: maplibregl.Map, hour: number, lat: number, dark: boolean) {
   const sun = sunAt(hour + 0.5, lat);
@@ -120,9 +133,11 @@ export default function CityInsideMap(p: Props) {
         type: "Feature", geometry: r.geometry, properties: { id: r.properties.id, km: r.properties.km, colour: r.colour, picked: q.picked.includes(r.properties.id) } })) });
       roadsSet.current = wanted;
     }
-    const pts = q.places.filter((x) => x.kind !== "speed").map((x) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x.lon, x.lat] },
-      properties: { id: x.id, colour: x.colour, camera: x.kind === "camera", picked: q.picked.includes(x.id), name: x.name ?? "" } }));
-    (m.getSource("inside-places") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: pts });
+    const pts = (camera: boolean) => ({ type: "FeatureCollection" as const, features: q.places.filter((x) => x.kind === (camera ? "camera" : "road") && (q.shows(x) || q.picked.includes(x.id)))
+      .map((x) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x.lon, x.lat] },
+        properties: { id: x.id, colour: x.colour, hourly: x.hourly, picked: q.picked.includes(x.id), name: x.name ?? "" } })) });
+    (m.getSource("inside-places") as GeoJSONSource | undefined)?.setData(pts(false));
+    (m.getSource("inside-cameras") as GeoJSONSource | undefined)?.setData(pts(true));
   };
 
   useEffect(() => {
@@ -185,15 +200,28 @@ export default function CityInsideMap(p: Props) {
           });
         }
         m.addSource("inside-places", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        m.addLayer({ id: "inside-place-glow", type: "circle", source: "inside-places",
+        m.addLayer({ id: "inside-place-glow", type: "circle", source: "inside-places", filter: ["any", ["get", "hourly"], ["get", "picked"]],
           paint: { "circle-radius": ["case", ["get", "picked"], 22, 14], "circle-color": ["get", "colour"], "circle-blur": 1, "circle-opacity": 0.75 } });
         m.addLayer({ id: "inside-place-dot", type: "circle", source: "inside-places",
-          paint: { "circle-radius": ["case", ["get", "picked"], 7, 5], "circle-color": ["get", "colour"],
-            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", ["get", "camera"], props.current.dark ? "#e9ecef" : "#212529", props.current.dark ? "rgba(0,0,0,0)" : "#ffffff"],
-            "circle-stroke-width": ["case", ["get", "picked"], 2.5, ["get", "camera"], 1.5, props.current.dark ? 0 : 1.5] } });
-        m.addLayer({ id: "inside-place-label", type: "symbol", source: "inside-places", filter: ["get", "picked"],
-          layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
-          paint: { "text-color": props.current.dark ? "#ffffff" : "#212529", "text-halo-color": props.current.dark ? "#000000" : "#ffffff", "text-halo-width": 1.4 } });
+          paint: { "circle-radius": ["case", ["get", "picked"], 7, ["get", "hourly"], 5, 3], "circle-color": ["get", "colour"],
+            "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", props.current.dark ? "rgba(0,0,0,0)" : "#ffffff"],
+            "circle-stroke-width": ["case", ["get", "picked"], 2.5, props.current.dark ? 0 : 1] } });
+        // Cameras: a disc with a camera on it, ringed in the colour of how busy it is now.
+        const grow = (z9: number, z12: number, z15: number) => ["interpolate", ["linear"], ["zoom"], 9, z9, 12, z12, 15, z15] as unknown as maplibregl.ExpressionSpecification;
+        const picked = (a: number, b: number) => ["case", ["get", "picked"], a, b] as unknown as maplibregl.ExpressionSpecification;
+        const sign = q.dark ? "#ffffff" : "#212529";
+        if (!m.hasImage("inside-camera")) m.addImage("inside-camera", cameraSign(sign), { pixelRatio: 3 });
+        m.addSource("inside-cameras", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({ id: "inside-camera-ring", type: "circle", source: "inside-cameras",
+          paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, picked(8, 5), 12, picked(13, 9), 15, picked(16, 12)] as unknown as maplibregl.ExpressionSpecification,
+            "circle-color": q.dark ? "#12151c" : "#ffffff", "circle-stroke-color": ["case", ["get", "picked"], "#ff922b", ["get", "colour"]], "circle-stroke-width": picked(4, 2.5) } });
+        m.addLayer({ id: "inside-camera", type: "symbol", source: "inside-cameras",
+          layout: { "icon-image": "inside-camera", "icon-size": grow(0.5, 0.85, 1.1), "icon-allow-overlap": true, "icon-ignore-placement": true } });
+        for (const source of ["inside-places", "inside-cameras"]) {
+          m.addLayer({ id: `${source}-label`, type: "symbol", source, filter: ["get", "picked"],
+            layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.5], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
+            paint: { "text-color": sign, "text-halo-color": q.dark ? "#000000" : "#ffffff", "text-halo-width": 1.4 } });
+        }
       }
       ready.current = true;
       draw.current();
@@ -202,7 +230,8 @@ export default function CityInsideMap(p: Props) {
     };
     m.on("load", setup);
     m.on("click", (e) => {
-      const hit = m.queryRenderedFeatures(e.point, { layers: ["inside-place-dot", "inside-place-glow"] })[0];
+      const at = (layers: string[]) => m.queryRenderedFeatures(e.point, { layers })[0];
+      const hit = at(["inside-camera-ring"]) ?? at(["inside-place-dot", "inside-place-glow"]);
       if (hit) return props.current.onPlace(String(hit.properties?.id));
       const near: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]];
       const road = m.queryRenderedFeatures(near, { layers: ["inside-road"] })[0];
@@ -210,7 +239,7 @@ export default function CityInsideMap(p: Props) {
       const sub = m.queryRenderedFeatures(e.point, { layers: ["inside-suburb-fill"] })[0];
       if (sub) props.current.onSuburb(String(sub.properties?.id));
     });
-    for (const layer of ["inside-place-dot", "inside-road", "inside-suburb-fill"]) {
+    for (const layer of ["inside-camera-ring", "inside-place-dot", "inside-road", "inside-suburb-fill"]) {
       m.on("mouseenter", layer, () => { m.getCanvas().style.cursor = "pointer"; });
       m.on("mouseleave", layer, () => { m.getCanvas().style.cursor = ""; });
     }

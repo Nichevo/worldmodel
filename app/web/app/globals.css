@@ -3716,9 +3716,15 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-sq-h, .inside-sq-day { font-size: 0.7rem; color: var(--inside-muted); }
 .inside-table { max-height: 420px; overflow-y: auto; }
 .inside-table tr.on td { background: rgba(255,146,43,0.18); }
-.inside-weekbars { display: flex; gap: 6px; align-items: end; height: 70px; }
+.inside-weekbars { display: flex; gap: 8px; align-items: end; min-height: 82px; }
+.inside-weekbars b { font-size: 0.72rem; font-weight: 600; color: var(--inside-ink); }
+.inside-shows { gap: 4px 14px; }
+.inside-shows label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.inside-shows svg { fill: var(--inside-ink); }
+.inside-shows svg circle { fill: var(--inside-panel); stroke: #c8b48a; stroke-width: 2; }
+.inside-shows i { width: 8px; height: 8px; border-radius: 50%; background: #7d8697; }
 .inside-weekbars span { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--inside-muted); justify-content: end; }
-.inside-weekbars i { display: block; width: 18px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
+.inside-weekbars i { display: block; width: 24px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
 
 
 /* Satellite > Who watched here: map beside the pictures, one above the other on narrow screens */

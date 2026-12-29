@@ -132,6 +132,10 @@ def fetch_nzta(client: httpx.Client, today: date) -> int:
     sites = nzta_sites(feats)
     if sites:
         _write("nzta_sites.json", sites)
+        # "1 year ago" in the list is the last whole year before the list was made.
+        edited = ((client.get(NZTA_SITES.removesuffix("/query"), params={"f": "json"}).json().get("editingInfo") or {}).get("dataLastEditDate"))
+        if edited:
+            _write("nzta_about.json", {"year": datetime.fromtimestamp(edited / 1000, UTC).year - 1})
     counts = _read("nzta_counts.json", {})
     last = max((d for v in counts.values() for d in v), default=None)
     start = (date.fromisoformat(last) - timedelta(days=21)) if last else today - timedelta(days=FIRST_DAYS)
@@ -387,6 +391,29 @@ def _sources() -> dict[str, tuple[dict, dict]]:
 
 
 _feats_kept: dict = {}
+
+
+def nzta_places(refs: list[str]) -> list[dict]:
+    """NZTA's sites (these refs, or their twins) as places. Its list has nearly every site twice: under a long ref
+    (01N40449, the one the daily counts use) with the yearly averages up to a year earlier, and under that ref's last
+    five characters with them up to the last year. Each becomes one place, with the years of both."""
+    sites, counts, last = _read("nzta_sites.json", {}), _read("nzta_counts.json", {}), _read("nzta_about.json", {}).get("year")
+    groups: dict[tuple, list[str]] = {}
+    for r in refs:
+        s = sites[r]
+        groups.setdefault((s.get("name"), round(s["lon"], 4), round(s["lat"], 4), r[-5:]), []).append(r)
+    out = []
+    for same in groups.values():
+        long, short = max(same, key=len), min(same, key=len)
+        years = [v or None for v in sites[short].get("aadt") or []]
+        if short != long:
+            years = [(sites[long].get("aadt") or [None])[0] or None, *years]
+        elif len(long) > 5:
+            years.append(None)
+        ref = max(same, key=lambda r: (len(counts.get(r) or {}), len(r)))
+        name = re.sub(r"^SH\S+ (?=SH ?\d)", "", sites[ref].get("name") or "")  # "SH20 SH20 Puhinui..."
+        out.append(dict(sites[ref], ref=ref, name=name, days=counts.get(ref) or {}, yearly=years if any(years) else None, year=last))
+    return out
 
 
 def _all_features() -> list[dict]:

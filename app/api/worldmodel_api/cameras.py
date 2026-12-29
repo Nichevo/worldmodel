@@ -363,6 +363,16 @@ class Cameras:
             kept, failed = self.lists.get(source), self.failed.get(source)
         return (kept[1] if kept else []), (failed[1] if failed else None)
 
+    def kept(self, source: str) -> list[dict]:
+        """An agency's list as it is kept, without waiting: when it is due it is read again in the background."""
+        with self.lock:
+            self._open(source)
+            t = self.loading.get(source)
+            if not (t and t.is_alive()) and self._due(source):
+                self.loading[source] = t = threading.Thread(target=self._load, args=(source,), name=f"cameras-{source}", daemon=True)
+                t.start()
+            return self.lists[source][1] if source in self.lists else []
+
     def _windy(self, bx: list, client: httpx.Client) -> tuple[list[dict], str | None]:
         key = (os.environ.get("WINDY_WEBCAMS_API_KEY") or "").strip()
         if not key:
