@@ -220,14 +220,15 @@ class Guard:
                 "paused": p["paused"], "pausedBy": p.get("by") if p["paused"] else None,
                 "pausedSince": _iso(p.get("since")) if p["paused"] else None,
                 "pausedUntil": _iso(p.get("until")) if p["paused"] else None,
-                "pauseFileExpired": p["expired"], "pauseIgnored": bool(p.get("ignored")), "ts": _iso(time.time())}
+                "pauseFileExpired": p["expired"], "pauseIgnored": bool(p.get("ignored")), "memorySlim": _slim_on(),
+                "ts": _iso(time.time())}
 
     def write_state(self, force: bool = False) -> dict:
         s = self.state()
         if self._thread is None and not force:
             return s                        # not watching (a reader process, or a test): no state file
         key = (s["busy"], tuple(s["models"]), s["paused"], s["pausedBy"], s["pausedUntil"], s["pauseFileExpired"],
-               s["pauseIgnored"])
+               s["pauseIgnored"], s["memorySlim"])
         if force or key != self._last or time.time() - self._last_write >= 60:
             f = folder() / STATE
             tmp = f.with_suffix(f".{os.getpid()}.tmp")
@@ -242,6 +243,8 @@ class Guard:
     # --- watching the pause file ---------------------------------------------------------
     def tick(self) -> None:
         """Look at the pause file once: on a new or changed pause, stop running calls and unload."""
+        from worldmodel_api import slim
+
         p = pause_info()
         if p["paused"] and p["mtime"] != self._seen_mtime:
             self._seen_mtime = p["mtime"]
@@ -254,6 +257,16 @@ class Guard:
                 self.unload()
         elif not p["paused"]:
             self._seen_mtime = None
+        try:  # the rest of the app's memory (slim.py): less while paused, back after
+            if p["paused"] and slim.wanted():
+                if not slim.state["slim"]:
+                    slim.shrink()
+                else:
+                    slim.helper_again()
+            else:
+                slim.restore()
+        except Exception:  # noqa: BLE001 - the pause itself holds whatever happens here
+            log.exception("Using less memory while paused failed")
         self.write_state()
 
     def unload(self) -> None:
@@ -308,7 +321,19 @@ def status() -> dict:
             "words": words(p) if p["paused"] else None,
             "expired": p["expired"], "ignored": bool(p.get("ignored")),
             "folder": str(folder()), "pause_file": str(folder() / PAUSE), "state_file": str(folder() / STATE),
-            "state": GUARD.state()}
+            "state": GUARD.state(), "memory": _slim_status()}
+
+
+def _slim_on() -> bool:
+    from worldmodel_api import slim
+
+    return bool(slim.state["slim"])
+
+
+def _slim_status() -> dict:
+    from worldmodel_api import slim
+
+    return slim.status()
 
 
 GUARD = Guard()

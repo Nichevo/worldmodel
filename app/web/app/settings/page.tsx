@@ -1391,6 +1391,11 @@ function AISettings({ s, save }: { s: Settings; save: (patch: Partial<Settings>)
       <Toggle k="ai_gpu_pause" label="Let other programs pause the local AI"
         hint={`Another program on this PC (such as Forge) can stop the app using AI models while it needs the graphics card, by writing a file: ${status?.gpu?.pause_file ?? "gpu-pause.json in %LOCALAPPDATA%\\Worldmodel"}. While paused, Ask AI and the AI forecaster say why and wait for you to ask again, and satellite scans wait and carry on after. The app says what it is using in gpu-state.json beside it. Off ignores the file, so the app may hold the graphics card while the other program needs it.${status?.gpu?.paused ? ` Now: ${status.gpu.words}` : ""}`}
         on={s.ai_gpu_pause !== false} set={(v) => save({ ai_gpu_pause: v })} />
+      <Toggle k="ai_gpu_pause_slim" label="Use less memory while paused"
+        hint={`While another program has the AI paused, the app also gives back memory it can do without: the helper for heavy jobs stops (it starts again for the next job), all but ${s.api_readers_paused ?? 1} of the extra reading processes stop, and figures and map layers kept read are let go and read from disk again when a page asks. Pages, ships, planes, cameras and refreshes keep working; some pages are slower at first. Everything comes back when the pause ends. Off keeps the usual memory (about 8 GB in all) during a pause. A database rebuild runs as its own program and is not held back.${status?.gpu?.memory?.last?.before && status?.gpu?.memory?.last?.after ? ` Last pause: main process ${Math.round(status.gpu.memory.last.before / 1e6).toLocaleString()} MB to ${Math.round(status.gpu.memory.last.after / 1e6).toLocaleString()} MB.` : ""}`}
+        on={s.ai_gpu_pause_slim !== false} set={(v) => save({ ai_gpu_pause_slim: v })} />
+      <NumberField k="api_readers_paused" label="Reading processes kept while paused" value={s.api_readers_paused ?? 1} min={0} max={6} step={1}
+        save={(v) => save({ api_readers_paused: v })} />
       <NumberField k="ai_search_results" label="Web results per question" value={s.ai_search_results} min={1} max={20} step={1} save={(v) => save({ ai_search_results: v })} />
     </Sec>
     <Sec id="ai-forecaster" title="AI forecaster">

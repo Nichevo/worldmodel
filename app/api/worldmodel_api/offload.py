@@ -33,6 +33,7 @@ _pool: cf.ProcessPoolExecutor | None = None
 _pool_lock = threading.Lock()
 _progress_file: str | None = None  # in the helper: where the running job reports how far it has got
 _failed_at = 0.0  # when the helper last could not start or stopped: work inside the API for a while
+_running = 0  # jobs sent to the helper and not yet answered (release_idle stops it only when there are none)
 RETRY_AFTER = 3600
 ENABLED = True  # tests switch it off; the setting background_process does it in the app
 WORKERS = 2
@@ -67,6 +68,18 @@ def _drop_pool(failed: bool = True) -> None:
         if _pool is not None:
             _pool.shutdown(wait=False, cancel_futures=True)
             _pool = None
+
+
+def release_idle() -> bool:
+    """Stop the helper's workers when no job is running, giving back the memory their biggest job left them
+    (about 1.6 GB on 28 Dec 2026). The next job starts them again. False when a job is running or none were up."""
+    global _pool
+    with _pool_lock:
+        if _pool is None or _running:
+            return False
+        _pool.shutdown(wait=False)
+        _pool = None
+    return True
 
 
 def shutdown() -> None:
@@ -121,6 +134,9 @@ def run(fn: Callable, *args, progress: Callable[..., None] | None = None, **kwar
     if progress:
         fd, pfile = tempfile.mkstemp(prefix="worldmodel-progress-", suffix=".json")
         os.close(fd)
+    global _running
+    with _pool_lock:
+        _running += 1
     try:
         try:
             fut = _get_pool().submit(_call, fn, args, kwargs, pfile)
@@ -150,6 +166,8 @@ def run(fn: Callable, *args, progress: Callable[..., None] | None = None, **kwar
                     except (ValueError, TypeError):
                         pass
     finally:
+        with _pool_lock:
+            _running -= 1
         if pfile:
             for p in (pfile, pfile + ".tmp"):
                 try:

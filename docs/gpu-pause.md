@@ -27,6 +27,25 @@ pictures and everything else carry on.
 - A watched-zone check made during a pause has no AI note; its pictures and figures are kept.
 - The query builder reads plain words only.
 
+## Less memory while paused
+
+With Settings > Local AI > "Use less memory while paused" on (the default), a pause also shrinks the app's
+ordinary memory (about 8 GB in all while idle on the PC it was measured on, 28 Dec 2026):
+
+- the helper program's idle workers stop (about 1.6 GB); a job started during the pause starts them, and they
+  stop again once it is done;
+- all but one of the extra reading processes stop (about 0.45 GB each; "Reading processes kept while paused");
+  their calls go to the ones left;
+- the main process lets go of the answers and map layers it kept read from disk, holds its database to 1 GB, and
+  hands the freed memory back to Windows.
+
+Pages, the ship, plane and camera collectors and refreshes keep going; some pages are slower the first time they
+are opened. When the pause ends the readers start again, the database gets its usual room back, and the rest fills
+up again as pages are opened. A database rebuild (after a refresh finds new data) is a program of its own and can
+use far more memory; it is not held back by a pause.
+
+`memorySlim` in the state file is true while this holds.
+
 ## Pause file `gpu-pause.json` (the other program writes it)
 
 The app is paused while this file exists, or until its `until` time. It can be empty. If it isn't,
@@ -53,12 +72,13 @@ API runs. It is written to a temp file and renamed, so a reader never sees half 
 {"v": 1, "helper": "0.1.0", "app": "worldmodel", "pid": 12345, "busy": false, "busySince": null,
  "provider": null, "model": null, "models": [], "calls": 0, "paused": true, "pausedBy": "Forge",
  "pausedSince": "2026-12-28T00:20:00.000Z", "pausedUntil": null, "pauseFileExpired": false,
- "pauseIgnored": false, "ts": "2026-12-28T00:20:01.000Z"}
+ "pauseIgnored": false, "memorySlim": true, "ts": "2026-12-28T00:20:01.000Z"}
 ```
 
-The fields Newsdesk writes mean the same here. Three are extra: `models` and `calls` (the app can
-run more than one call at once, for example two models side by side; `model` is the newest), and
-`pauseIgnored` (the setting above is off, so the pause file is there but not obeyed).
+The fields Newsdesk writes mean the same here. Four are extra: `models` and `calls` (the app can
+run more than one call at once, for example two models side by side; `model` is the newest),
+`pauseIgnored` (the setting above is off, so the pause file is there but not obeyed) and
+`memorySlim` (the app is using less memory for the pause, see above).
 
 - **GPU free:** `paused` is true and `busy` is false, or about 3 seconds after the pause file is
   written.

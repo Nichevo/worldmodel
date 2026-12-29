@@ -168,6 +168,7 @@ class House:
         self.stopping = False
         self.tasks: list[asyncio.Task] = []
         self.client: httpx.AsyncClient | None = None
+        self.parked: set[str] = set()  # readers stopped while another program has the GPU paused (gpu.py, slim.py)
 
     @property
     def all(self) -> list[Child]:
@@ -181,7 +182,33 @@ class House:
             return False
         self.tasks = [asyncio.create_task(self._look_after(c)) for c in self.all]
         self.tasks.append(asyncio.create_task(self._sample()))
+        self.tasks.append(asyncio.create_task(self._watch_pause()))
         return True
+
+    def readers_now(self) -> int:
+        """How many readers should run now: fewer (api_readers_paused) while a GPU pause holds and the setting
+        "Use less memory while paused" is on."""
+        try:
+            from worldmodel_api import gpu, slim
+
+            if gpu.paused() and slim.wanted():
+                return max(0, min(len(self.readers), int(local.load_settings().get("api_readers_paused", 1))))
+        except Exception:  # noqa: BLE001 - all of them, as usual
+            pass
+        return len(self.readers)
+
+    async def _watch_pause(self) -> None:
+        while not self.stopping:
+            n = await asyncio.to_thread(self.readers_now)
+            want = {c.name for c in self.readers[n:]}
+            if want != self.parked:
+                if want - self.parked:
+                    self.say(f"The GPU is paused by another program: {len(want)} reader{'s' if len(want) != 1 else ''} "
+                             "stopped to use less memory; their calls go to the others meanwhile.")
+                elif self.parked:
+                    self.say("The GPU pause is over: starting the readers again.")
+                self.parked = want
+            await asyncio.sleep(2.0)
 
     async def _answers(self, c: Child) -> bool:
         """Waits until a process just started answers; False when it ends first."""
@@ -198,6 +225,16 @@ class House:
     async def _look_after(self, c: Child) -> None:
         wait = 1.0
         while not self.stopping:
+            if c.name in self.parked:
+                if c.up:
+                    c.up = False  # no new calls; those on hand finish first (30 s at most)
+                    end = time.monotonic() + 30
+                    while c.now > 0 and time.monotonic() < end and not self.stopping:
+                        await asyncio.sleep(0.25)
+                    c.ask_to_stop()
+                wait = 1.0
+                await asyncio.sleep(1.0)
+                continue
             if c.up:
                 if not c.ended():
                     await asyncio.sleep(0.5)
