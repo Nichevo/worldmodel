@@ -1,7 +1,7 @@
 "use client";
 
 // Inside a city: the city in 3D with its suburbs, main roads and counting places, play the day, two places
-// compared, suburb figures and the camera counting trial.
+// compared, suburb figures and counting in the city's cameras.
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { backToMap } from "@/lib/city3d";
 import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
-import { DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
+import { CountsCard, DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
 import {
   AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
   type Suburbs, type Trial, type WeekKind, WEEK_LABEL,
@@ -29,6 +29,7 @@ export default function CityInsidePage() {
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<Inside | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [counting, setCounting] = useState(false);   // every camera is being counted, so no trial
   const [subs, setSubs] = useState<Suburbs | null>(null);
   const [subErr, setSubErr] = useState<string | null>(null);
   const [hour, setHour] = useState(8);
@@ -91,6 +92,7 @@ export default function CityInsidePage() {
     insideApi.inside(id).then((x) => {
       if (!live) return;
       setD(x);
+      setCounting(x.counting);
       setHour(startHour(x.city.timezone));
       setPicked([]);
       if (x.suburbs_covered) {
@@ -226,7 +228,7 @@ export default function CityInsidePage() {
           </div>
           <div className="seg sub inside-drawer-btns">
             {subs && drawerBtn("list", `Suburbs (${subs.features.length})`)}
-            {drawerBtn("trial", d.trial.state === "running" ? "Camera trial ●" : "Camera trial")}
+            {drawerBtn("trial", d.trial.state === "running" || counting ? "Camera counts ●" : "Camera counts")}
             {drawerBtn("about", "About")}
           </div>
         </div>
@@ -235,10 +237,11 @@ export default function CityInsidePage() {
           <div className="inside-drawer inside-float">
             <button className="link small inside-close" onClick={() => setDrawer(null)} aria-label="Close">✕</button>
             {drawer === "list" && subs && <SuburbTable s={subs} measure={measure} setMeasure={(m) => { setMeasure(m); setColourBy(m); show(true); }} picked={suburb} onPick={setSuburb} />}
-            {drawer === "trial" && <TrialCard cityId={c.city_id} nz={c.country_id === "NZL"} trial={d.trial} settings={d.trial_settings} onChange={onTrial} onPick={pick} />}
+            {drawer === "trial" && c.country_id === "NZL" && <CountsCard cityId={c.city_id} city={c.name} trialOn={d.trial.state === "running"} onState={setCounting} />}
+            {drawer === "trial" && !counting && <TrialCard cityId={c.city_id} nz={c.country_id === "NZL"} trial={d.trial} settings={d.trial_settings} onChange={onTrial} onPick={pick} />}
             {drawer === "about" && (
               <section className="inside-panel small">
-                <p style={{ marginTop: 0 }}>Click a road or a dot (a counting place or a trial camera) to open its card on the right, and a second to compare. Click a suburb for its figures.</p>
+                <p style={{ marginTop: 0 }}>Click a road or a dot (a counting place or a camera) to open its card on the right, and a second to compare. Click a suburb for its figures.</p>
                 <p>Buildings from Overture Maps (mostly OpenStreetMap; what each is comes from its tags, so many show as not known), heights{hx !== 1 ? ` drawn ×${hx}` : ""}. Seen from far out, the buildings 8 m or taller within 10 km stand up; closer in every building does, coloured by what it is. Light from where the sun is at the hour shown.</p>
                 {roads && roads.state !== "none" && (
                   <p>Road speeds: <a href={roads.link} target="_blank" rel="noreferrer">NZTA&apos;s Journey Planner</a>, {roads.features.length} stretches of motorway and highway, one line each way.

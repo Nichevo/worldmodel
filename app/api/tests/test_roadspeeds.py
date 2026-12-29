@@ -173,8 +173,8 @@ def test_after_that_only_random_checks(speeds):
     today = speeds.today(S)
     assert len(today["checks"]) == 4 and today["state"] == "checking"
     assert speeds.sites()[0]["days_kept"] == 8  # an ordinary day's checks count towards the usual week
-    assert roadspeeds.check_times(S, day.date()) == roadspeeds.check_times(S, day.date()) != roadspeeds.check_times(S, (day + timedelta(days=1)).date())
-    assert roadspeeds.check_times({"road_speeds_checks": 0}, day.date()) == []
+    assert speeds.check_times(S, day.date()) == speeds.check_times(S, day.date()) != speeds.check_times(S, (day + timedelta(days=1)).date())
+    assert speeds.check_times({"road_speeds_checks": 0}, day.date()) == []
 
 
 def test_an_odd_day_is_left_alone_and_left_out(speeds):

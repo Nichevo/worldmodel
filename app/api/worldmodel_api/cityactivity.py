@@ -1,7 +1,8 @@
 """How busy a city is through the day: its hourly counting places, each set against its own average.
 
 A place is a road counting site that counts by the hour (England's WebTRIS, Transport for NSW), a stretch of New
-Zealand motorway or highway with a live speed (roadspeeds.py), or a camera of the counting trial (camtrial.py). New
+Zealand motorway or highway with a live speed (roadspeeds.py), or a camera whose vehicles are
+counted here (camcounts.py, or a trial of a few: camtrial.py). New
 Zealand's state highway sites count by the day only: they are listed (for their day-of-week pattern) but cannot fill
 the hour squares.
 
@@ -20,7 +21,7 @@ from statistics import mean, pstdev
 
 import numpy as np
 
-from worldmodel_api import camtrial, roads, roadspeeds
+from worldmodel_api import camcounts, camtrial, roads, roadspeeds
 from worldmodel_contract import nzdays
 from worldmodel_contract import suburbs as S
 
@@ -65,9 +66,16 @@ def speed_sites(within: tuple[float, float, float] | None = None, week: str | No
     return roadspeeds.SPEEDS.sites((lambda line: km_to_line(within[0], within[1], line) <= within[2]) if within else None, week)
 
 
+def camera_sites(week: str | None = None) -> list[dict]:
+    """The cameras being counted (in this kind of week), and those of a trial that are not among them."""
+    cams = camcounts.sites(week)
+    have = {c["id"] for c in cams}
+    return cams + [dict(c, hourly=True) for c in camtrial.hourly_sites() if c["id"] not in have]
+
+
 def all_sites(within: tuple[float, float, float] | None = None, week: str | None = None) -> list[dict]:
     """Every counting place (or only those within km of lat, lon)."""
-    cams = [dict(c, hourly=True) for c in camtrial.hourly_sites()]
+    cams = camera_sites(week)
     if within:
         cams = near(cams, *within)
     return cams + speed_sites(within, week) + _road_sites(within)
@@ -126,8 +134,10 @@ def summary(site: dict) -> dict:
     out = {k: site.get(k) for k in ("id", "name", "about", "kind", "lat", "lon", "unit", "source", "hourly", "image")}
     out["days"] = site.get("days_kept", len(keys))
     out["average"] = _shown(site, b)
+    if site.get("week"):
+        out["week"] = site["week"]
     if site.get("kind") == "speed":
-        out.update({k: site.get(k) for k in ("full", "now", "now_at", "km", "week")})
+        out.update({k: site.get(k) for k in ("full", "now", "now_at", "km")})
         for part, we in (("weekday_speed", False), ("weekend_speed", True)):
             out[part] = _speeds(site["days"], [d for d in keys if _weekend(d) == we])
     if b:
@@ -184,7 +194,7 @@ def squares(site: dict) -> dict:
                 odd = abs(v - mean(same)) > ODD * max(sd, 0.1 * b)
             cells.append({"pct": _pct(v, b), "v": _shown(site, v), "odd": odd})
         dt = date.fromisoformat(d)
-        rows.append({"day": d, "label": WD[dt.weekday()] + ("" if site.get("kind") == "speed" else f" {dt.day}"), "cells": cells})
+        rows.append({"day": d, "label": WD[dt.weekday()] + ("" if site.get("week") else f" {dt.day}"), "cells": cells})
     out["rows"] = rows
     return out
 
@@ -253,7 +263,7 @@ def city(lat: float, lon: float, km: float, suburbs: list[dict] | None = None, w
 
 def site(site_id: str, week: str | None = None) -> dict | None:
     if site_id.startswith("cam:"):
-        return next((dict(c, hourly=True) for c in camtrial.hourly_sites() if c["id"] == site_id), None)
+        return next((c for c in camera_sites(week) if c["id"] == site_id), None)
     if site_id.startswith("spd:"):
         return next((x for x in speed_sites(week=week) if x["id"] == site_id), None)
     src, _, sid = site_id.partition(":")

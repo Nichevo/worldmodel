@@ -718,6 +718,9 @@ export type Settings = {
   road_speeds: boolean; // city view: learn New Zealand's usual road speeds from NZTA's live ones, then only check
   road_speeds_every_min: number; // minutes between reads while a week is being learned
   road_speeds_checks: number; // random checks a day after that
+  cam_counts: boolean; // city view: allow counting vehicles in all of a NZ city's cameras
+  cam_counts_every_min: number; // minutes between rounds while a week is being learned
+  cam_counts_checks: number; // random rounds a day after that
   cam_trial: boolean; // city view: allow the camera counting trial
   cam_trial_cameras: number; // cameras the trial picks
   cam_trial_hours: number; // how long the trial runs

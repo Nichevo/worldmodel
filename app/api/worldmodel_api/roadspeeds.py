@@ -1,17 +1,10 @@
 """How fast New Zealand's main roads are moving now, and how that changes through the day.
 
 NZTA's Journey Planner map reads one open file (no key) with the speed now on about 500 stretches of motorway and
-state highway, made new every four minutes or so (about 1.2 MB a read). It is not read all the time:
-
-- One usual week is learned for each kind of week (contract nzdays.py: term time, school holidays, the Christmas
-  break): every road_speeds_every_min minutes (15 to start with) from 06:00 to 21:59, until each hour of each day
-  of the week has its readings. Hours missed because the app was closed are learned the next week.
-- After that only road_speeds_checks random hours a day (4 to start with) are read, each set against that kind of
-  week's usual speeds. When an area looks odd (far more of its roads than normal well off their usual speed) it is
-  read again half an hour later; odd twice makes it an odd day, so reading stops until tomorrow and the day is left
-  out of the usual speeds. An ordinary day's checks are added to them.
-- When half of the last ten checked days of a kind were odd, traffic has changed: that week is learned again.
-- Public holidays, and the days when only some schools are back, are never read or used.
+state highway, made new every four minutes or so (about 1.2 MB a read). It is not read all the time: one usual week is
+learned for each kind of week (a read every road_speeds_every_min minutes, 15 to start with), then only
+road_speeds_checks random hours a day (4 to start with) are read, to find odd days and changes (usualweeks.py). An area
+looks odd when far more of its roads than normal are well off their usual speed.
 
 While someone looks at a city view it is read again once it is over four minutes old, whatever the day.
 
@@ -28,49 +21,38 @@ from __future__ import annotations
 
 import json
 import logging
-import random
 import threading
 import time
-from datetime import date, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import httpx
 import numpy as np
-from worldmodel_contract import local, nzdays
+from worldmodel_contract import local
+
+from worldmodel_api.usualweeks import AGAIN, FIRST, LAST, TZ, WEEK_DAYS, UsualWeeks, mean_of, read_json, write_json  # noqa: F401
 
 log = logging.getLogger(__name__)
 
 UA = {"User-Agent": "worldmodel (personal research tool)"}
 URL = "https://www.journeys.nzta.govt.nz/assets/map-data-cache/keyJourneys.json"
 LINK = "https://www.journeys.nzta.govt.nz/regions/auckland/traffic-dashboard"
-TZ = ZoneInfo("Pacific/Auckland")
 SOURCE = "NZTA Journey Planner, live road speeds"
 FRESH = 4 * 60             # while a city view is open, read again once the last read is this old
 NOW_FOR = 40 * 60          # a reading older than this is no longer "now"
 REFUSED_WAIT = 6 * 3600    # after a refusal (401, 403, 429), leave NZTA alone this long
-FIRST, LAST = 6, 21        # the hours the city view shows (06:00 to 21:59), so the ones learned and checked
-DAYS_READ = 400            # days of kept readings the usual weeks are worked out from (a year holds every kind)
 OFF = 0.25                 # a stretch is well off its usual speed when driving it takes this much more or less time
 ODD_SHARE = 0.2            # an area looks odd when this share of its stretches is well off, and ...
 ODD_TIMES = 2.0            # ... when that is this many times the share between ordinary days at that hour
-AGAIN = 30 * 60            # an odd-looking check is followed by another this much later
-CHECK_FOR = 20 * 60        # a check the app missed (it was closed) is dropped after this long
-CHANGED = (5, 10)          # this many odd days in the last so many checked: learn that kind of week again
 AREAS = {"Auckland": (-36.85, 174.76), "Hamilton": (-37.79, 175.28), "Tauranga": (-37.69, 176.17), "Rotorua": (-38.14, 176.25),
          "Napier": (-39.5, 176.9), "New Plymouth": (-39.06, 174.08), "Palmerston North": (-40.35, 175.6), "Wellington": (-41.2, 174.85),
          "Queenstown": (-45.03, 168.7)}
 AREA_LEAST = 20            # an area with fewer stretches than this is not judged
-WEEK_DAYS = [f"2024-01-{d:02d}" for d in range(1, 8)]  # the dates (a Monday to a Sunday) a usual week is given under
 PER = 600.0                # minutes to drive 10 km = PER / km/h: what the hourly means are taken over
 
 
 def clock() -> float:
     return time.time()
-
-
-def _now() -> datetime:
-    return datetime.fromtimestamp(clock(), TZ)
 
 
 def folder() -> Path:
@@ -80,17 +62,11 @@ def folder() -> Path:
 
 
 def _read(name: str, default):
-    try:
-        return json.loads((folder() / name).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
+    return read_json(folder() / name, default)
 
 
 def _write(name: str, data) -> None:
-    path = folder() / name
-    tmp = local.spare(path)
-    tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    local.swap(tmp, path)
+    write_json(folder() / name, data)
 
 
 # ----------------------------------------------------------------------------- NZTA's file
@@ -155,22 +131,23 @@ def covered(roads: dict[str, dict], near_km: float = 0.15, share: float = 0.9) -
     return out
 
 
-class Speeds:
+class Speeds(UsualWeeks):
+    file, setting = "speeds", "road_speeds"
+
     def __init__(self) -> None:
+        super().__init__()
         self.thread: threading.Thread | None = None
-        self.reading = threading.Lock()
-        self.lock = threading.RLock()
-        self._forget()
 
-    def _forget(self) -> None:
-        self.where: str | None = None
-        self.seen: dict[str, int] = {}                          # file -> bytes of it already added up
-        self.days: dict[str, tuple[np.ndarray, np.ndarray]] = {}  # day -> (sum, count) of minutes per 10 km, [hour, stretch]
-        self.reads: dict[str, np.ndarray] = {}                  # day -> readings in each hour
-        self.last: dict | None = None
-        self.weeks: dict[str, np.ndarray] = {}                  # kind of week -> its usual [weekday, hour, stretch]
+    def folder(self) -> Path:
+        return folder()
 
-    # ------------------------------------------------------------------------- when to read NZTA
+    def clock(self) -> float:
+        return clock()
+
+    def values(self, figures: list) -> np.ndarray:
+        """Minutes per 10 km."""
+        return PER / np.array([x if x else np.nan for x in figures], dtype=np.float64)
+
     def start(self, settings_fn) -> None:
         if self.thread and self.thread.is_alive():
             return
@@ -189,115 +166,6 @@ class Speeds:
         self.thread = threading.Thread(target=run, daemon=True, name="road-speeds")
         self.thread.start()
 
-    def step(self, s: dict, now: float | None = None, client: httpx.Client | None = None) -> str | None:
-        """Read NZTA's file if this is a time to learn from or to check; which of the two it was."""
-        now = now or clock()
-        why = self.why(s, now)
-        if why == "learn":
-            self.fresh(_every(s) - 30, client)
-        elif why == "check":
-            self.check(client, now)
-        return why
-
-    def why(self, s: dict, now: float) -> str | None:
-        """What a reading now would be for: "learn" (this hour of this kind of week has too few), "check" (one of
-        today's random checks, or a second look after an odd one), or None."""
-        when = datetime.fromtimestamp(now, TZ)
-        day = when.date()
-        if not FIRST <= when.hour <= LAST or nzdays.odd(day):
-            return None
-        with self.lock:
-            self._catch_up()
-            if not self._learned(nzdays.week(day), _need(s))[day.weekday(), when.hour]:
-                return "learn"
-        plan = _read("plan.json", {})
-        if day.isoformat() in (plan.get("odd") or {}):
-            return None
-        done = (plan.get("checks") or {}).get(day.isoformat()) or []
-        if done and done[-1]["odd"]:
-            return "check" if now >= done[-1]["at"] + AGAIN else None
-        return "check" if any(t <= now < t + CHECK_FOR and not any(c["at"] >= t for c in done) for t in check_times(s, day)) else None
-
-    def _kept_days(self, kind: str) -> tuple[list[str], list[str]]:
-        """The kept days that count towards this kind of week: (those since it was last found to have changed, those
-        from before that)."""
-        plan = _read("plan.json", {})
-        since = (plan.get("again") or {}).get(kind) or ""
-        odd = plan.get("odd") or {}
-        ok = [d for d in sorted(self.days) if d not in odd and self.reads[d][FIRST:LAST + 1].any()
-              and nzdays.week(date.fromisoformat(d)) == kind and not nzdays.odd(date.fromisoformat(d))]
-        return [d for d in ok if d >= since], [d for d in ok if d < since]
-
-    def _learned(self, kind: str, need: int) -> np.ndarray:
-        """[weekday, hour]: whether this kind of week has its readings for that hour."""
-        n = np.zeros((7, 24), dtype=int)
-        for d in self._kept_days(kind)[0]:
-            n[date.fromisoformat(d).weekday()] += self.reads[d]
-        return n >= need
-
-    def _week(self, kind: str) -> np.ndarray:
-        """A kind of week's usual minutes per 10 km, [weekday, hour, stretch]: the mean over its days of each day's
-        mean in that hour. Days from before traffic changed fill only the hours not learned again yet."""
-        if kind in self.weeks:
-            return self.weeks[kind]
-        wide = max((t.shape[1] for t, _ in self.days.values()), default=0)
-        out = np.full((7, 24, wide), np.nan)
-        for days in self._kept_days(kind)[::-1]:
-            total, n = np.zeros((7, 24, wide)), np.zeros((7, 24, wide))
-            for d in days:
-                t, c = self.days[d]
-                has = c > 0
-                w = date.fromisoformat(d).weekday()
-                total[w, :, : t.shape[1]] += np.divide(t, c, out=np.zeros(t.shape), where=has)
-                n[w, :, : t.shape[1]] += has
-            out = np.divide(total, n, out=out, where=n > 0)
-        self.weeks[kind] = out
-        return out
-
-    # ------------------------------------------------------------------------- the random checks
-    def check(self, client: httpx.Client | None = None, now: float | None = None) -> dict | None:
-        """Read the file and set it against the usual speeds as they were before it; the check, kept in plan.json."""
-        with self.lock:
-            self._catch_up()
-            usual = {k: self._week(k) for k in nzdays.WEEKS}
-            before = self.last["t"] if self.last else 0
-        self.fresh(FRESH, client)
-        with self.lock:
-            self._catch_up()
-            row = self.last
-        if not row or row["t"] <= before:
-            return None
-        when = datetime.fromtimestamp(row["t"], TZ)
-        day = when.date()
-        got = self.judge(row["s"], usual[nzdays.week(day)], day.weekday(), when.hour)
-        if got is None:
-            return None
-        got = {"at": round(now or clock()), "t": row["t"], **got}
-        plan = _read("plan.json", {})
-        checks = plan.setdefault("checks", {})
-        today = checks.setdefault(day.isoformat(), [])
-        today.append(got)
-        if sum(c["odd"] for c in today) >= 2:
-            plan.setdefault("odd", {})[day.isoformat()] = got
-            self._changed(plan, day)
-        first = (day - timedelta(days=DAYS_READ)).isoformat()
-        for part in ("checks", "odd"):
-            plan[part] = {d: v for d, v in (plan.get(part) or {}).items() if d >= first}
-        _write("plan.json", plan)
-        with self.lock:
-            self.weeks = {}
-        return got
-
-    @staticmethod
-    def _changed(plan: dict, day: date) -> None:
-        """Half of this kind of week's latest checked days were odd: from tomorrow it is learned again."""
-        kind = nzdays.week(day)
-        since = (plan.get("again") or {}).get(kind) or ""
-        odd = plan["odd"]
-        judged = [d for d, c in sorted(plan["checks"].items()) if d >= since and nzdays.week(date.fromisoformat(d)) == kind and (len(c) > 1 or d in odd)]
-        if sum(d in odd for d in judged[-CHANGED[1]:]) >= CHANGED[0]:
-            plan.setdefault("again", {})[kind] = (day + timedelta(days=1)).isoformat()
-
     def judge(self, speeds: list, week: np.ndarray, weekday: int, hour: int) -> dict | None:
         """How a reading compares with the usual speeds: the area with most stretches well off theirs, that share and
         how much longer (or less long) driving its stretches took (both per cent), and whether that is odd."""
@@ -305,7 +173,7 @@ class Speeds:
         got = np.array([PER / x if x else np.nan for x in speeds[: len(v)]], dtype=float)
         v[: len(got)] = got
         group = week[slice(0, 5) if weekday < 5 else slice(5, 7), hour]
-        usual = np.where(np.isnan(week[weekday, hour]), _mean(group), week[weekday, hour])
+        usual = np.where(np.isnan(week[weekday, hour]), mean_of(group), week[weekday, hour])
         kept = _read("roads.json", {})
         km = np.array([kept["roads"][i]["km"] for i in kept.get("ids") or []] + [0.0] * len(v))[: len(v)]
         best = None
@@ -322,21 +190,8 @@ class Speeds:
                                        "pct": round(100 * (float((v[idx] * w).sum() / (usual[idx] * w).sum()) - 1)) if w.sum() else 0}
         return best[1] if best else None
 
-    def due(self, older: float) -> bool:
-        st = _read("status.json", {})
-        now = clock()
-        return now - float(st.get("at") or 0) >= older and now >= float(st.get("wait_until") or 0)
-
     def fresh(self, older: float = FRESH, client: httpx.Client | None = None) -> None:
-        """Read NZTA's file when the last read is at least this many seconds old."""
-        if not self.due(older) or not self.reading.acquire(blocking=False):
-            return
-        try:
-            self.read(client)
-        except Exception as exc:  # noqa: BLE001 - kept in status.json and shown in the city view
-            log.info("road speeds: %s", exc)
-        finally:
-            self.reading.release()
+        super().fresh(older, client)
 
     def fresh_soon(self) -> None:
         if self.due(FRESH):
@@ -386,61 +241,7 @@ class Speeds:
         if ids != kept.get("ids") or roads != kept.get("roads"):
             same = {i: r["line"] for i, r in roads.items()} == {i: r["line"] for i, r in (kept.get("roads") or {}).items()}
             _write("roads.json", {"ids": ids, "roads": roads, "covered": kept.get("covered") if same else sorted(covered(roads))})
-        path = folder() / f"speeds-{datetime.fromtimestamp(at, TZ):%Y-%m}.jsonl"
-        last = _last_line(path)
-        if last and float(last.get("t") or 0) >= at:
-            return False
-        line = json.dumps({"t": round(at), "s": [(got.get(i) or {}).get("now") for i in ids]}, separators=(",", ":"))
-        with open(path, "a", encoding="utf-8", newline="\n") as f:
-            f.write(line + "\n")
-        return True
-
-    # ------------------------------------------------------------------------- the kept readings
-    def _catch_up(self) -> None:
-        """Add up the lines written since last time (all of the last two months' the first time)."""
-        here = str(folder())
-        if self.where != here:
-            self._forget()
-            self.where = here
-        first = _now() - timedelta(days=DAYS_READ)
-        for path in sorted(folder().glob("speeds-*.jsonl")):
-            if path.stem[7:] < f"{first:%Y-%m}":
-                continue
-            done = self.seen.get(path.name, 0)
-            if path.stat().st_size <= done:
-                continue
-            with open(path, "rb") as f:
-                f.seek(done)
-                more = f.read()
-            more = more[: more.rfind(b"\n") + 1]  # a line still being written waits for next time
-            self.seen[path.name] = done + len(more)
-            self.weeks = {}
-            for raw in more.splitlines():
-                try:
-                    row = json.loads(raw)
-                    v = np.array([x if x else np.nan for x in row["s"]], dtype=np.float64)
-                    when = datetime.fromtimestamp(float(row["t"]), TZ)
-                except (ValueError, KeyError, TypeError):
-                    continue
-                if self.last is None or row["t"] > self.last["t"]:
-                    self.last = row
-                if when < first:
-                    continue
-                self._add(when, PER / v)
-        for d in [d for d in self.days if d < first.date().isoformat()]:
-            del self.days[d], self.reads[d]
-
-    def _add(self, when: datetime, v: np.ndarray) -> None:
-        day = when.date().isoformat()
-        total, n = self.days.get(day) or (np.zeros((24, len(v)), dtype=np.float32), np.zeros((24, len(v)), dtype=np.int16))
-        if total.shape[1] < len(v):
-            grow = ((0, 0), (0, len(v) - total.shape[1]))
-            total, n = np.pad(total, grow), np.pad(n, grow)
-        ok = ~np.isnan(v)
-        total[when.hour, : len(v)][ok] += v[ok]
-        n[when.hour, : len(v)][ok] += 1
-        self.days[day] = (total, n)
-        self.reads.setdefault(day, np.zeros(24, dtype=int))[when.hour] += 1
+        return self.add_line(at, [(got.get(i) or {}).get("now") for i in ids])
 
     def sites(self, near=None, kind: str | None = None) -> list[dict]:
         """Each stretch with its speed now and its usual week: minutes per 10 km by hour for each day of the week, under
@@ -469,14 +270,6 @@ class Speeds:
                             "km": r["km"], "full": r["full"], "now": last["s"][i] if i < len(last["s"]) else None, "now_at": last["t"], "line": r["line"]})
             return out
 
-    def shows(self, today: date | None = None) -> str:
-        """The kind of week to show first: today's, or while nothing is kept for it the one with most days."""
-        with self.lock:
-            self._catch_up()
-            days = {k: sum(map(len, self._kept_days(k))) for k in nzdays.WEEKS}
-        now = nzdays.week(today or _now().date())
-        return now if days[now] or not any(days.values()) else max(days, key=lambda k: days[k])
-
     def slower(self, kind: str, sites: list[dict]) -> dict[str, list[float | None]]:
         """How much longer driving every one of these stretches takes than at full speed in each shown hour of this kind
         of week, per cent, on weekdays and at the weekend."""
@@ -489,62 +282,16 @@ class Speeds:
         idx, km, full = idx[ok].astype(int), km[ok], full[ok]
         out = {}
         for part, days in (("weekday", slice(0, 5)), ("weekend", slice(5, 7))):
-            v = _mean(week[days][:, FIRST:LAST + 1][:, :, idx])
+            v = mean_of(week[days][:, FIRST:LAST + 1][:, :, idx])
             has = ~np.isnan(v)
             took, free = np.where(has, v * km, 0).sum(1), (has * km * PER / full).sum(1)
             out[part] = [round(100 * (t / f - 1), 1) if f else None for t, f in zip(took.tolist(), free.tolist())]
         return out
 
-    def progress(self, s: dict) -> list[dict]:
-        """Each kind of week: how many of its hours are learned, on how many days, and whether it is this week's."""
-        today = _now().date()
-        again = _read("plan.json", {}).get("again") or {}
-        out = []
-        with self.lock:
-            self._catch_up()
-            for k, name in nzdays.WEEKS.items():
-                new, old = self._kept_days(k)
-                can = sorted(nzdays.weekdays(k, today))
-                got = self._learned(k, _need(s))[can, FIRST:LAST + 1]
-                out.append({"id": k, "name": name, "done": int(got.sum()), "of": got.size, "days": len(new or old), "now": nzdays.week(today) == k,
-                            "again": again.get(k), "next": None if nzdays.week(today) == k else nzdays.starts(k, today).isoformat()})
-        return out
-
-    def today(self, s: dict) -> dict:
-        """What the app is doing about today: learning, checking, or leaving it alone, and why."""
-        when = _now()
-        day = when.date()
-        plan = _read("plan.json", {})
-        checks = (plan.get("checks") or {}).get(day.isoformat()) or []
-        odd = (plan.get("odd") or {}).get(day.isoformat())
-        with self.lock:
-            self._catch_up()
-            learned = self._learned(nzdays.week(day), _need(s))[day.weekday(), FIRST:LAST + 1]
-        reason = nzdays.odd(day)
-        state = "holiday" if reason else "odd" if odd else "checking" if learned.all() else "learning"
-        return {"week": nzdays.week(day), "state": state, "reason": reason, "checks": checks, "a_day": int(s.get("road_speeds_checks", 4))}
-
     def status(self) -> dict:
         st = _read("status.json", {})
         disk = sum(p.stat().st_size for p in folder().glob("*") if p.is_file())
         return {k: st.get(k) for k in ("at", "since", "readings", "bytes_down", "error")} | {"disk_bytes": disk}
-
-
-def _every(s: dict) -> float:
-    return max(5.0, float(s.get("road_speeds_every_min") or 15)) * 60
-
-
-def _need(s: dict) -> int:
-    """Readings an hour needs before it counts as learned: three of the four that every 15 minutes gives."""
-    return max(1, round(0.75 * 3600 / _every(s)))
-
-
-def check_times(s: dict, day: date) -> list[float]:
-    """The day's random check times: the same all day, however often the app restarts. They fall around the half
-    hour, as the usual speed they are set against is the whole hour's."""
-    pick = random.Random(day.isoformat())
-    n = min(LAST - FIRST + 1, max(0, int(s.get("road_speeds_checks", 4))))
-    return [datetime(day.year, day.month, day.day, h, pick.randint(15, 35), tzinfo=TZ).timestamp() for h in sorted(pick.sample(range(FIRST, LAST + 1), n))]
 
 
 def _areas(kept: dict) -> dict[str, np.ndarray]:
@@ -563,35 +310,16 @@ def _areas(kept: dict) -> dict[str, np.ndarray]:
     return {k: np.array(v) for k, v in out.items()}
 
 
-def _mean(v: np.ndarray) -> np.ndarray:
-    """The mean over the first axis of what is there (not a number where nothing is)."""
-    has = ~np.isnan(v)
-    n = has.sum(0)
-    return np.divide(np.where(has, v, 0).sum(0), n, out=np.full(v.shape[1:], np.nan), where=n > 0)
-
-
 def _between(group: np.ndarray) -> float:
     """How large a share of stretches is well off on an ordinary day: each day of the group [day, stretch] set against
     the mean of its other days."""
     got = []
     for d in range(len(group)):
-        others = _mean(np.delete(group, d, axis=0))
+        others = mean_of(np.delete(group, d, axis=0))
         ok = ~np.isnan(others) & ~np.isnan(group[d])
         if ok.any():
             got.append(float((np.abs(group[d][ok] / others[ok] - 1) >= OFF).mean()))
     return sum(got) / len(got) if got else 0.0
-
-
-def _last_line(path: Path) -> dict | None:
-    try:
-        with open(path, "rb") as f:
-            f.seek(0, 2)
-            size = f.tell()
-            f.seek(max(0, size - 64_000))
-            lines = f.read().splitlines()
-        return json.loads(lines[-1]) if lines else None
-    except (OSError, ValueError):
-        return None
 
 
 SPEEDS = Speeds()

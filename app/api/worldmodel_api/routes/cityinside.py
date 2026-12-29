@@ -1,5 +1,5 @@
 """Inside a city: its suburbs with their census figures, how busy its counting places are through the day, its main
-roads' live speeds (New Zealand), and the camera counting trial."""
+roads' live speeds (New Zealand), and the vehicles counted in its traffic cameras."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import httpx
 from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 
-from worldmodel_api import camtrial, cityactivity, roadspeeds, skyline, suburbs
+from worldmodel_api import camcounts, camtrial, cityactivity, roadspeeds, skyline, suburbs
 from worldmodel_api.cameras import CAMERAS
 from worldmodel_api.routes.cities import DIST_KM, _city
 from worldmodel_contract import local, nzdays
@@ -52,7 +52,7 @@ def city_inside(city_id: str, week: str = ""):
     kept = _kept_suburbs(c)
     act = cityactivity.city(float(c["lat"]), float(c["lon"]), km, (kept or {}).get("features"), _week(week))
     s = local.load_settings()
-    return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()),
+    return {"city": c, "radius_km": km, "activity": act, "trial": _trial_public(camtrial.TRIAL.state()), "counting": camcounts.of(str(c["city_id"])).on(),
             "suburbs_covered": S.covered(c["country_id"]), "suburbs_on": bool(s.get("city_suburbs_fetch", True)),
             "trial_settings": {k: s.get(k) for k in ("cam_trial_cameras", "cam_trial_hours", "cam_trial_every_min", "cam_trial_close")}}
 
@@ -148,6 +148,54 @@ def city_place(place_id: str, need: int = Query(2, ge=1, le=8), start: int = Que
     return out
 
 
+def _nzta_cameras() -> list[dict]:
+    with httpx.Client(timeout=30, follow_redirects=True) as client:
+        cams, err = CAMERAS._source("nzta", client)
+    if not cams:
+        raise HTTPException(502, err or "Could not read NZTA's camera list.")
+    return cams
+
+
+@api.get("/cities/{city_id}/camcounts")
+def camcounts_state(city_id: str):
+    """Counting the vehicles in all of a New Zealand city's traffic cameras: whether it is on, what it has learned and
+    used, today's checks, the city's day by hour, and what a day of it costs (also before it is started)."""
+    c = _with_people(_city(city_id))
+    s = local.load_settings()
+    if c["country_id"] != "NZL":
+        return {"state": "none", "cameras": 0}
+    got = camcounts.of(str(c["city_id"])).state(s)
+    if got["state"] == "none":
+        near = camtrial.pick_cameras(_nzta_cameras(), float(c["lat"]), float(c["lon"]), S.radius_km(c["population"]) * camcounts.REACH, 1000)
+        got.update(cameras=len(near), cost=camcounts.cost(len(near), s))
+    return dict(got, allowed=bool(s.get("cam_counts", True)))
+
+
+@api.post("/cities/{city_id}/camcounts")
+def camcounts_start(city_id: str):
+    """Start counting in all of a New Zealand city's cameras. It goes on, also after a restart, until it is stopped."""
+    c = _with_people(_city(city_id))
+    if not local.load_settings().get("cam_counts", True):
+        raise HTTPException(409, "Counting in all cameras is switched off in Settings > Inside a city.")
+    if c["country_id"] != "NZL":
+        raise HTTPException(422, "The counting uses NZTA's cameras, so it runs in New Zealand cities only.")
+    if camtrial.TRIAL.state().get("state") == "running":
+        raise HTTPException(409, "The camera trial is running: stop it first.")
+    try:
+        camcounts.of(str(c["city_id"])).start(c, _nzta_cameras())
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+    camcounts.RUNNER.now.set()
+    return camcounts_state(city_id)
+
+
+@api.post("/cities/{city_id}/camcounts/stop")
+def camcounts_stop(city_id: str):
+    """Stop counting. What it has learned stays."""
+    camcounts.of(str(_city(city_id)["city_id"])).stop()
+    return camcounts_state(city_id)
+
+
 @api.get("/camtrial")
 def camtrial_state():
     """The camera counting trial: which cameras, when it ends, and what it has used so far."""
@@ -163,10 +211,9 @@ def camtrial_start(city_id: str):
         raise HTTPException(409, "The camera counting trial is switched off in Settings > Cities.")
     if c["country_id"] != "NZL":
         raise HTTPException(422, "The counting trial uses NZTA's cameras, so it runs in New Zealand cities only.")
-    with httpx.Client(timeout=30, follow_redirects=True) as client:
-        cams, err = CAMERAS._source("nzta", client)
-    if not cams:
-        raise HTTPException(502, err or "Could not read NZTA's camera list.")
+    cams = _nzta_cameras()
+    if camcounts.any_on():
+        raise HTTPException(409, "All the cameras are being counted already: stop that first.")
     try:
         return _trial_public(camtrial.TRIAL.start(c, local.load_settings(), cams))
     except RuntimeError as exc:
@@ -180,9 +227,9 @@ def camtrial_stop():
 
 @api.get("/camtrial/picture")
 def camtrial_picture(cam: str, hour: str = ""):
-    """A kept picture from the trial: the camera's picture in that local hour (YYYY-MM-DD-HH, or just HH for the
+    """A kept picture from the counting or a trial: the camera's picture in that local hour (YYYY-MM-DD-HH, or just HH for the
     latest such), else its latest."""
-    p = camtrial.picture(cam, hour)
+    p = camcounts.picture(cam, hour) or camtrial.picture(cam, hour)
     if not p:
         raise HTTPException(404, "No picture kept for that camera yet")
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=300"})

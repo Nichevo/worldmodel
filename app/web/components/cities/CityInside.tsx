@@ -2,7 +2,7 @@
 
 // The panels of a city's Inside the city page: the day bar (play the day, the whole city's curve), a counting
 // place's card (picture, now against its own average, the last week's squares, the quiet-time finder), the
-// suburb card and table, and the camera counting trial with what it has used.
+// suburb card and table, and counting in the city's cameras (all of them, or a trial of a few) with what it has used.
 
 import type * as echarts from "echarts";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,7 +11,7 @@ import EChart from "@/components/EChart";
 import {
   busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
   speedAt, trialPicture, WEEK_LABEL,
-  type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Week, type WeekKind,
+  type Counts, type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Week, type WeekKind,
 } from "@/lib/cityinside";
 import { dayText, formatValue } from "@/lib/format";
 
@@ -118,7 +118,7 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
       ) : (
         <p className="small inside-muted" style={{ margin: "6px 0 0" }}>
           No counting place here counts by the hour yet, so the day curve and the hour colours are empty. New Zealand&apos;s state highway
-          counts are daily totals only: hourly figures come from NZTA&apos;s live road speeds (Settings › Inside a city) or the camera counting trial.
+          counts are daily totals only: hourly figures come from NZTA&apos;s live road speeds (Settings › Inside a city) or from counting its cameras.
         </p>
       )}
       <div className="inside-key small">
@@ -330,6 +330,104 @@ export function SuburbTable({ s, measure, setMeasure, picked, onPick }: {
   );
 }
 
+// ----------------------------------------------------------------------------- counting in every camera
+function countsText(c: Counts): string {
+  const t = c.today, w = c.weeks?.find((x) => x.id === t?.week);
+  if (!t) return "";
+  const last = t.checks[t.checks.length - 1];
+  const off = (pct: number) => `${Math.abs(pct)}% ${pct < 0 ? "fewer" : "more"} vehicles than usual`;
+  if (c.round) return `Counting now: ${c.round.done} of ${c.round.of} cameras read.`;
+  if (t.state === "holiday") return `Not counting today: ${t.reason}, so it can't stand for a usual week.`;
+  if (t.state === "odd" && last) return `Today is an odd day: ${off(last.pct)} (${t.checks.filter((x) => x.odd).map((x) => clock(x.t)).join(" and ")}). Counting has stopped until tomorrow and today is left out.`;
+  if (c.dark) return "The sun is down, so the next round is after sunrise.";
+  if (t.state === "learning") return `Learning a usual week ${IN_WEEK[t.week]}: ${w?.done ?? 0} of ${w?.of ?? 0} hours so far${w?.again ? ", as traffic had changed" : ""}.`;
+  if (!last) return t.a_day ? `Usual for today is known. ${t.a_day} random check${t.a_day === 1 ? "" : "s"} today will tell if it is an odd day.` : "Usual for today is known, and random checks are off.";
+  return last.odd ? `The ${clock(last.t)} check looked odd (${off(last.pct)}); looking again within the hour.` : `Today looks usual: ${t.checks.length} of ${t.a_day} random checks made.`;
+}
+
+const LINES: ["weekday" | "weekend", string, string][] = [["weekday", "Weekdays", "#ff922b"], ["weekend", "Weekend", "#4dabf7"]];
+
+export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string; city: string; trialOn: boolean; onState: (on: boolean) => void }) {
+  const [c, setC] = useState<Counts | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const got = useCallback((x: Counts) => { setC(x); setErr(null); onState(x.state === "on"); }, [onState]);
+  useEffect(() => {
+    let live = true;
+    const ask = () => insideApi.counts(cityId).then((x) => live && got(x)).catch((e) => live && setErr(String(e.message || e)));
+    ask();
+    const t = setInterval(() => { if (!document.hidden) ask(); }, 30_000);
+    return () => { live = false; clearInterval(t); };
+  }, [cityId, got]);
+  const act = (f: () => Promise<Counts>) => { setBusy(true); f().then(got).catch((e) => setErr(String(e.message || e))).finally(() => setBusy(false)); };
+  const shown = c?.today && c.curves?.[c.today.week] ? c.today.week : (Object.keys(c?.curves ?? {}) as WeekKind[])[0];
+  const curve = shown ? c?.curves?.[shown] : undefined;
+  const option = useCallback((): echarts.EChartsOption => ({
+    grid: { left: 28, right: 8, top: 8, bottom: 20 },
+    xAxis: { type: "category", data: Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => String(FIRST_HOUR + i).padStart(2, "0")), axisLabel: { color: "#adb5bd", fontSize: 10 } },
+    yAxis: { type: "value", splitNumber: 2, axisLabel: { color: "#adb5bd", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(128,128,128,0.18)" } } },
+    tooltip: { trigger: "axis", valueFormatter: (v) => (typeof v === "number" ? `${v} vehicles` : "no figure") },
+    series: LINES.map(([k, name, color]) => ({ type: "line", name, data: curve?.[k] ?? [], smooth: true, symbol: "circle", symbolSize: 4, lineStyle: { color, width: 2 }, itemStyle: { color } })),
+  }), [curve]);
+  const u = c?.used ?? {}, on = c?.state === "on", cost = c?.cost;
+  return (
+    <section className="inside-panel">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>Vehicles in {city}&apos;s cameras</h3>
+        <span className="small inside-muted">{!c ? "" : on ? `on, ${c.cameras} cameras` : c.state === "off" ? "stopped" : "not started"}</span>
+      </div>
+      {!c && !err && <p className="small inside-muted">Loading…</p>}
+      {c && on && <p className="small" style={{ margin: "6px 0" }}>{countsText(c)}</p>}
+      {c && !on && cost && (
+        <p className="small" style={{ margin: "6px 0" }}>
+          Counts the vehicles in all {c.cameras} working NZTA cameras in reach. It learns one usual week for each kind of week (a round of the cameras every {cost.every_min} minutes
+          in daylight), then makes {cost.check.rounds} random checks a day. On this PC, about {cost.learn.minutes} minutes of counting on a full day of learning and {cost.check.minutes} minutes
+          on a day of checks.
+        </p>
+      )}
+      {c?.weeks?.map((w) => (
+        <div key={w.id} className="inside-row small" style={{ gap: 8, margin: "3px 0" }}>
+          <span style={{ width: 110 }}>{WEEK_LABEL[w.id]}</span>
+          <span style={{ flex: 1, height: 6, borderRadius: 3, background: "var(--inside-line)", overflow: "hidden" }} aria-hidden="true">
+            <i style={{ display: "block", height: "100%", width: `${w.of ? Math.round((100 * w.done) / w.of) : 0}%`, background: WEEK_LINE[w.id] }} /></span>
+          <span className="inside-muted" style={{ width: 118, textAlign: "right" }}>{!w.done && w.next ? `from ${dayText(w.next)}` : `${w.done} of ${w.of} hours`}</span>
+        </div>
+      ))}
+      {shown && curve && (
+        <>
+          <p className="small" style={{ margin: "8px 0 0" }}><b>Vehicles in view, average camera</b> <span className="inside-muted">{IN_WEEK[shown]}</span></p>
+          <EChart option={option} height={110} label={`Vehicles in view of an average camera by hour, ${IN_WEEK[shown]}`} />
+          <div className="inside-key small">{LINES.map(([k, name, color]) => <span key={k}><i style={{ background: color }} />{name}</span>)}</div>
+        </>
+      )}
+      <p className="caption" style={{ margin: "6px 0" }}>
+        It finds about 6 in 10 of the vehicles a person can make out by day, and none after dark. Single pictures jump about, so go by the hourly averages, and compare a camera only with
+        itself. Click a camera&apos;s dot on the map for its own hours.
+      </p>
+      {!!u.pictures && (
+        <table className="summary-table small">
+          <tbody>
+            <tr><td>Pictures counted</td><td className="num"><b>{u.pictures.toLocaleString("en-NZ")}</b> in {u.readings ?? 0} round{u.readings === 1 ? "" : "s"}{u.failed ? ` (${u.failed} could not be read)` : ""}</td></tr>
+            <tr><td>Counting time on the processor</td><td className="num">{Math.round((u.count_seconds ?? 0) / 60)} min · {((u.count_seconds ?? 0) / u.pictures).toFixed(1)} s a picture</td></tr>
+            <tr><td>Downloaded · disk used</td><td className="num">{bytesText(u.bytes_down)} · {bytesText(u.disk_bytes)}</td></tr>
+            {on && cost && <tr><td>A full day: learning · checks</td><td className="num">{cost.learn.minutes} min · {cost.check.minutes} min</td></tr>}
+          </tbody>
+        </table>
+      )}
+      {u.error && <p className="small error">The last round failed: {u.error}</p>}
+      {err && <p className="small error">{err}</p>}
+      {c && (on || c.allowed !== false) && (
+        <div className="inside-row" style={{ marginTop: 8 }}>
+          {on ? <button className="chip-btn" disabled={busy} onClick={() => act(() => insideApi.stopCounts(cityId))}>Stop counting</button>
+            : <button className="chip-btn on" disabled={busy || trialOn || !c.cameras} onClick={() => act(() => insideApi.startCounts(cityId))}>Count all {c.cameras} cameras</button>}
+          {!on && trialOn && <span className="small inside-muted">Stop the trial below first.</span>}
+        </div>
+      )}
+      {c && !on && c.allowed === false && <p className="small inside-muted">Switched off in Settings › Inside a city.</p>}
+    </section>
+  );
+}
+
 // ----------------------------------------------------------------------------- the camera trial
 const when = (t?: number) => (t ? new Date(t * 1000).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "–");
 
@@ -353,7 +451,7 @@ export function TrialCard({ cityId, nz, trial, settings, onChange, onPick }: {
   return (
     <section className="inside-panel">
       <div className="inside-row" style={{ justifyContent: "space-between" }}>
-        <h3 style={{ margin: 0 }}>Camera counting trial</h3>
+        <h3 style={{ margin: 0 }}>Try a few cameras for a day</h3>
         <span className="small inside-muted">{trial.state === "none" ? "not run yet" : `${trial.state}${trial.city && !here ? ` in ${trial.city}` : ""}`}</span>
       </div>
       <p className="small" style={{ margin: "6px 0" }}>

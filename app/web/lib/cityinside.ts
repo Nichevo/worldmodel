@@ -1,5 +1,5 @@
 // Inside a city: its suburbs and census figures, its counting places set against their own averages, its main
-// roads' live speeds, and the camera counting trial (API /cities/{id}/inside, /suburbs, /roads,
+// roads' live speeds, and the vehicles counted in its cameras (API /cities/{id}/inside, /suburbs, /roads, /camcounts,
 // /cities/inside/place/{id}, /camtrial).
 
 import type * as maplibregl from "maplibre-gl";
@@ -52,9 +52,20 @@ export type Trial = {
   used?: TrialUse; cameras?: { id: string; name: string | null; about?: string | null; lat: number; lon: number }[];
 };
 
+// Counting in all of a city's cameras: like the roads' speeds, a week of each kind learned, then random checks.
+export type CountsToday = Omit<RoadsToday, "checks"> & { checks: { t: number; pct: number; cameras: number; odd: boolean }[] };
+export type DayCost = { rounds: number; pictures: number; minutes: number };
+export type Counts = {
+  state: "none" | "on" | "off"; allowed?: boolean; cameras: number; started?: number; dark?: boolean; round?: { done: number; of: number } | null;
+  today?: CountsToday; weeks?: Week[]; curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
+  cost?: { every_min: number; learn: DayCost; check: DayCost };
+  used?: { at?: number | null; since?: number | null; readings?: number | null; pictures?: number | null; failed?: number | null; bytes_down?: number | null;
+    count_seconds?: number | null; error?: string | null; disk_bytes?: number };
+};
+
 export type Inside = {
   city: { city_id: string; name: string; country: string | null; country_id: string; lat: number; lon: number; population: number | null; timezone: string | null };
-  radius_km: number; suburbs_covered: boolean; suburbs_on: boolean; trial: Trial;
+  radius_km: number; suburbs_covered: boolean; suburbs_on: boolean; trial: Trial; counting: boolean;   // counting: every camera's vehicles, started here
   trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number; cam_trial_close?: boolean };
   activity: { hours: number[]; places: Place[]; hourly_count: number; curve_of?: "speed" | "count"; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
     week?: WeekKind | null; week_curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
@@ -68,6 +79,9 @@ export const insideApi = {
   place: (pid: string, q: { need?: number; start?: number; end?: number; weekend?: boolean; week?: WeekKind | null } = {}) =>
     get<PlaceDetail>(`/cities/inside/place/${pid}`, { need: q.need, start: q.start, end: q.end, weekend: q.weekend ? "true" : undefined, week: q.week ?? undefined }),
   trial: () => get<Trial>("/camtrial"),
+  counts: (id: string) => get<Counts>(`/cities/${encodeURIComponent(id)}/camcounts`),
+  startCounts: (id: string) => send<Counts>("POST", `/cities/${encodeURIComponent(id)}/camcounts`),
+  stopCounts: (id: string) => send<Counts>("POST", `/cities/${encodeURIComponent(id)}/camcounts/stop`),
   skyline: (id: string) => get<{ state?: "working" | "failed" | "off"; error?: string; retry_in?: number; features?: GeoJSON.Feature[] }>(`/cities/${encodeURIComponent(id)}/skyline`),
   buildings: () => get<{ url: string | null; release?: string | null; note?: string | null }>("/cities/inside/buildings"),
   startTrial: (id: string) => send<Trial>("POST", `/cities/${encodeURIComponent(id)}/camtrial`),
