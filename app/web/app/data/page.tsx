@@ -9,6 +9,7 @@ import Datasets from "@/components/data/Datasets";
 import FetchMethodsCard from "@/components/FetchMethods";
 import Grid from "@/components/Grid";
 import KeysCard from "@/components/KeysCard";
+import MemoryCard, { MemoryNote } from "@/components/MemoryRuns";
 import ManualFilesCard from "@/components/ManualFiles";
 import { ProblemReportButton } from "@/components/ProblemReport";
 import ProblemsCard from "@/components/Problems";
@@ -29,10 +30,10 @@ type DataTab = "status" | "refreshes" | "builds" | "datasets" | "quality" | "dis
 
 // The cards that links name after a # (/data#keys), with the view each one is on.
 const CARDS: Record<string, DataTab> = {
-  problems: "status", "source-changes": "status", addresses: "status", builds: "builds", storage: "storage",
+  problems: "status", "source-changes": "status", memory: "refreshes", addresses: "status", builds: "builds", storage: "storage",
   "sources-health": "sources", "fetch-methods": "fetch", scrapers: "fetch", manual: "files", inbox: "files", keys: "keys",
 };
-const LOWER = ["source-changes", "addresses", "scrapers", "inbox"]; // not at the top of their view: scrolled to
+const LOWER = ["memory", "source-changes", "addresses", "scrapers", "inbox"]; // not at the top of their view: scrolled to
 
 export default function Page() {
   return <Suspense fallback={<p className="muted">Loading…</p>}><DataPage /></Suspense>;
@@ -60,8 +61,8 @@ function DataPage() {
       </div>
       <SideTabs page={DATA_VIEWS} tab={tab}>
         <JobPanel job={job} />
-        {tab === "status" && <><ProblemsCard /><ChangesCard busy={busy} refresh={(sid) => start("refresh", [sid])} /><Addresses /></>}
-        {tab === "refreshes" && <RefreshHistoryCard />}
+        {tab === "status" && <><MemoryNote /><ProblemsCard /><ChangesCard busy={busy} refresh={(sid) => start("refresh", [sid])} /><Addresses /></>}
+        {tab === "refreshes" && <><RefreshHistoryCard /><MemoryCard /></>}
         {tab === "builds" && <><BuildsCard /><ChecksCard /></>}
         {tab === "datasets" && <Datasets meta={meta} />}
         {tab === "quality" && <QualityTab />}

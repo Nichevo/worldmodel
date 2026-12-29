@@ -658,6 +658,7 @@ SETTINGS: dict[str, object] = {
     "speed_slow_page_s": 5,          # a page slower than this (opening to its last data drawn) is listed as slow
     "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
     "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
+    "memory_record": True,           # note the memory each refresh and build uses, per stage (var/reports/memory); off: Data status > Refreshes shows no memory and gives no note when a run uses far more than usual
     "db_threads": 4,                 # CPU threads the API's warehouse reads may use at once; 0 = every core (DuckDB's own default)
     "api_readers": 3,                # extra copies of the API that only answer calls that read, behind the same address; 0 = one process as before (next start.bat)
     "api_same_page": True,           # a page's calls keep to one of them (it then has their pieces in memory), unless it is clearly busier

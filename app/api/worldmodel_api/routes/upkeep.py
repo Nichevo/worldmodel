@@ -98,6 +98,26 @@ def refresh_log():
     return local.read_refresh_log()
 
 
+@api.get("/memory-runs")
+def memory_runs():
+    """Memory used by each refresh and build (newest first), per stage, with a note when one used far more than
+    usual or left the PC short of memory (worldmodel_api.memory_runs)."""
+    from worldmodel_api import memory_runs as mr
+
+    return mr.listing()
+
+
+@api.get("/memory-runs/{name}")
+def memory_run(name: str):
+    """One refresh or build's memory in full: every stage and its memory over time."""
+    from worldmodel_api import memory_runs as mr
+
+    found = mr.run(name)
+    if found is None:
+        raise HTTPException(404, "No memory record by that name")
+    return found
+
+
 @api.get("/builds")
 def builds_list():
     """The builds kept on disk (newest first) with their step times, and step times of past builds."""

@@ -17,6 +17,7 @@ from pathlib import Path
 import duckdb
 
 from worldmodel_contract import local
+from worldmodel_data import memwatch
 from worldmodel_data.config import Paths
 
 log = logging.getLogger(__name__)
@@ -83,6 +84,10 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+STAGES = {"(slow sites fetched alongside)": "fetch: waiting for the slow sites alongside",
+          "(building the warehouse)": "build: getting ready"}
+
+
 class Progress:
     """How far a refresh has got, for the Data status page: written to
     warehouse/refresh_progress.json as each source starts, and marked finished at the end.
@@ -105,16 +110,20 @@ class Progress:
                 self.data["done"] += 1
             self.data.update(current=what, note=None)
             self._write()
+        # the memory record names the stage the same way (worldmodel_data.memwatch)
+        memwatch.begin(STAGES.get(what, f"fetch: {what}"))
 
     def lane_start(self, source_id: str) -> None:
         with self._lock:
             self.data["lanes"][source_id] = {"since": _now(), "note": None}
             self._write()
+        memwatch.lane(source_id, True)
 
     def lane_end(self, source_id: str) -> None:
         with self._lock:
             self.data["lanes"].pop(source_id, None)
             self._write()
+        memwatch.lane(source_id, False)
 
     def note(self, source_id: str, text: str) -> None:
         """A few words on how a slow source's wait is going (its lane's, or the current source's)."""
