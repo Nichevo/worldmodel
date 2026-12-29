@@ -778,6 +778,14 @@ export default function SettingsPage() {
         <NumberField k="road_speeds_checks" label="… after that, random checks" unit="a day" value={s.road_speeds_checks} min={0} max={16} step={1}
           note="Each is about 1.2 MB. 0: no checks, so odd days and lasting changes go unnoticed and the usual speeds stay as first learned."
           save={(v) => save({ road_speeds_checks: v })} />
+        <Toggle k="cam_counts" label="Count vehicles in all of a city's cameras (New Zealand)" hint="Lets you start, from a New Zealand city's Inside the city page, counting the vehicles in every NZTA traffic camera within reach (82 in Auckland), on this PC's processor. Like the road speeds it learns one usual week each of term time, school holidays and the Christmas break, in daylight only, then makes a few random checks a day; a day that looks odd is left alone and left out, as are public holidays. In Auckland, learning takes about an hour of counting and 200 MB of downloads a day, the checks after it about 8 minutes and 25 MB. It carries on after a restart until you press Stop there. Kept in var\cities\camcounts, about 10 MB a day while learning. Off: nothing is counted, and what it has learned stays on show."
+          on={s.cam_counts} set={(v) => save({ cam_counts: v })} />
+        <NumberField k="cam_counts_every_min" label="… while learning a week, go round the cameras every" unit="minutes" value={s.cam_counts_every_min} min={10} max={120} step={5}
+          note="Every 30 minutes gives each hour two pictures from each camera. More often steadies the hourly figures, and takes that much more counting and downloading."
+          save={(v) => save({ cam_counts_every_min: v })} />
+        <NumberField k="cam_counts_checks" label="… after that, random checks" unit="a day" value={s.cam_counts_checks} min={0} max={14} step={1}
+          note="Each check is one round of the cameras. None: odd days and changes are not noticed, and the usual weeks stay as they were learned."
+          save={(v) => save({ cam_counts_checks: v })} />
         <Toggle k="cam_trial" label="Camera counting trial" hint="Lets you start, from a New Zealand city's Inside the city page, a short trial that reads a few NZTA traffic camera pictures every few minutes and counts the vehicles in them on this PC's processor (the model is downloaded once to var\models). No picture is read while the sun is down, as headlights can't be counted. It only runs after you press Start, ends by itself, and shows what it used (pictures, downloads, counting time, disk). Off: the trial can't be started and a running one does not carry on after a restart."
           on={s.cam_trial} set={(v) => save({ cam_trial: v })} />
         <NumberField k="cam_trial_cameras" label="… cameras, picked at random in the city" unit="cameras" value={s.cam_trial_cameras} min={1} max={20} step={1} save={(v) => save({ cam_trial_cameras: v })} />

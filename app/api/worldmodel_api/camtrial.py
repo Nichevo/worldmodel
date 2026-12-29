@@ -125,6 +125,27 @@ def notice(img: Image.Image) -> bool:
     return float((np.asarray(img.convert("L")) < 12).mean()) > NOTICE
 
 
+def opened(content: bytes) -> Image.Image:
+    """A camera's picture; OSError when it is not one, or is NZTA's notice."""
+    img = Image.open(io.BytesIO(content))
+    img.load()
+    if notice(img):
+        raise OSError("the camera is not available just now")
+    return img
+
+
+def keep_picture(base: Path, cam_id: str, img: Image.Image, t: float, tz: ZoneInfo) -> int:
+    """Keep one small copy per camera per hour under base; the bytes it took (0 when that hour has one)."""
+    path = base / "pictures" / _safe(cam_id) / f"{datetime.fromtimestamp(t, tz):%Y-%m-%d-%H}.jpg"
+    if path.exists():
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    small = img.convert("RGB")
+    small.thumbnail((KEEP_WIDTH, KEEP_WIDTH))
+    small.save(path, "JPEG", quality=70)
+    return path.stat().st_size
+
+
 def sun_up(t: float, lat: float, lon: float) -> bool:
     return sun_elevation(lon, lat, 2440587.5, t / 86400) > 0
 
@@ -304,10 +325,7 @@ class Trial:
                 r = client.get(cam["image"], timeout=20)
                 r.raise_for_status()
                 used["bytes_down"] = used.get("bytes_down", 0) + len(r.content)
-                img = Image.open(io.BytesIO(r.content))
-                img.load()
-                if notice(img):
-                    raise OSError("the camera is not available just now")
+                img = opened(r.content)
             except (httpx.HTTPError, OSError) as exc:
                 used["failed"] = used.get("failed", 0) + 1
                 log.info("camera trial %s: %s", cam["id"], exc)
@@ -317,13 +335,7 @@ class Trial:
             used["count_seconds"] = round(used.get("count_seconds", 0.0) + secs, 3)
             now = time.time()
             lines.append(json.dumps({"cam": cam["id"], "t": round(now), "n": sum(got.values()), "by": got, "way": way}, separators=(",", ":")))
-            hour = datetime.fromtimestamp(now, tz).strftime("%Y-%m-%d-%H")
-            keep = folder() / "pictures" / _safe(cam["id"]) / f"{hour}.jpg"
-            if not keep.exists():
-                keep.parent.mkdir(parents=True, exist_ok=True)
-                small = img.convert("RGB")
-                small.thumbnail((KEEP_WIDTH, KEEP_WIDTH))
-                small.save(keep, "JPEG", quality=70)
+            keep_picture(folder(), cam["id"], img, now, tz)
             done += 1
         if lines:
             with open(folder() / "counts.jsonl", "a", encoding="utf-8") as f:
@@ -377,9 +389,9 @@ def hourly_sites() -> list[dict]:
     return out
 
 
-def picture(cam_id: str, hour: str) -> Path | None:
+def picture(cam_id: str, hour: str, base: Path | None = None) -> Path | None:
     """The kept picture of a camera nearest to a local hour (YYYY-MM-DD-HH), else the latest."""
-    d = folder() / "pictures" / _safe(cam_id)
+    d = (base or folder()) / "pictures" / _safe(cam_id)
     if not d.is_dir():
         return None
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}-\d{2}", hour or "") and (d / f"{hour}.jpg").exists():

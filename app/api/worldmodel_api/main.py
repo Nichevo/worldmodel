@@ -108,6 +108,9 @@ def _start_background() -> wiki.Background:
         from worldmodel_api import roadspeeds
 
         roadspeeds.SPEEDS.start(local.load_settings)
+        from worldmodel_api import camcounts
+
+        camcounts.RUNNER.start(local.load_settings)
         from worldmodel_api import gpsjam
 
         gpsjam.JAM.start(local.load_settings)
