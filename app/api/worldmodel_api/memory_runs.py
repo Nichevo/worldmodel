@@ -81,12 +81,19 @@ def _short_run(d: dict, now: datetime) -> dict:
         g = groups.setdefault(s.get("group") or "other", {"group": s.get("group") or "other", "peak": 0, "seconds": 0.0})
         g["peak"] = max(g["peak"], s.get("peak") or 0)
         g["seconds"] = round(g["seconds"] + (s.get("seconds") or 0), 1)
+    # runs before 30 Dec 2026 noted these as "between steps"; the stages themselves are named right
+    peak_stage, low_stage = d.get("peak_stage"), d.get("low_free_stage")
+    if str(peak_stage).endswith("between steps") and stages:
+        peak_stage = max(stages, key=lambda s: s.get("peak") or 0).get("name")
+    low = [s for s in stages if s.get("low_free") is not None]
+    if str(low_stage).endswith("between steps") and low:
+        low_stage = min(low, key=lambda s: s["low_free"]).get("name")
     return {
         "file": d["file"], "kind": d.get("kind"), "label": KINDS.get(d.get("kind"), d.get("kind")),
         "started_at": d.get("started_at"), "finished_at": d.get("finished_at"), "state": _state(d, now),
-        "seconds": d.get("seconds"), "peak": d.get("peak") or 0, "peak_stage": d.get("peak_stage"),
+        "seconds": d.get("seconds"), "peak": d.get("peak") or 0, "peak_stage": peak_stage,
         "peak_db": d.get("peak_db"), "commit_peak": d.get("commit_peak"), "start_bytes": d.get("start_bytes"),
-        "pc_total": d.get("pc_total"), "low_free": d.get("low_free"), "low_free_stage": d.get("low_free_stage"),
+        "pc_total": d.get("pc_total"), "low_free": d.get("low_free"), "low_free_stage": low_stage,
         "short": is_short(d.get("low_free"), d.get("pc_total")), "stage_now": d.get("stage") if not d.get("finished_at") else None,
         "db_limit": d.get("db_limit"), "db_threads": d.get("db_threads"),
         "groups": sorted(groups.values(), key=lambda g: -g["peak"]),

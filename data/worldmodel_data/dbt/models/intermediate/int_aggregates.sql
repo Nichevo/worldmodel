@@ -1,3 +1,4 @@
+{{ config(materialized='table_in_parts', parts=var('aggregate_parts', 16)) }}
 -- Region and bloc values built from member countries, by each indicator's
 -- aggregation rule in the catalogue. Coverage is the share of the group's
 -- population (UN WPP) living in members that reported a value.
@@ -9,6 +10,12 @@
 --              its latest value carried up to 3 years), shown by series_filled. A filled figure
 --              needs at least one sourced member, and falls back to the sourced-only figure when
 --              filled members hold over three quarters of the group's people.
+--
+-- Worked out in parts (macros/table_in_parts.sql), a share of the indicators and breakdowns at a
+-- time: every country value is repeated for each group the country is in, and all of them at once
+-- took all the memory DuckDB would use (75 GB on a 94 GB PC). A group figure is made only from
+-- values of its own indicator and breakdown (plus weights and ratio parts, which every part sees),
+-- so the parts put together are exactly the whole.
 with members as (
     select * from {{ ref('int_active_members') }}
 ),
@@ -22,7 +29,12 @@ group_size as (
     left join pop p on p.entity_id = m.member_id and p.period_start = m.period_start and p.freq = m.freq
     group by all
 ),
-latest as (
+needed as (  -- weights and ratio parts
+    select agg_weight as indicator_id from {{ ref('indicators') }} where agg_method = 'weighted_mean'
+    union select agg_numerator from {{ ref('indicators') }} where agg_method = 'ratio'
+    union select agg_denominator from {{ ref('indicators') }} where agg_method = 'ratio'
+),
+latest as not materialized (
     select entity_id, indicator_id, period_start, freq, breakdown, variant, source_id, vintage, value, status,
         false as est
     from {{ ref('int_latest') }}
@@ -32,16 +44,19 @@ latest as (
         true as est
     from {{ ref('int_filled') }}
 ),
-country_values as (
-    select l.*, m.group_id
+country_values as not materialized (  -- used twice, each time for one kind of indicator only
+    select l.*, m.group_id, i.agg_method, i.agg_weight
     from latest l
+    join {{ ref('indicators') }} i on i.indicator_id = l.indicator_id and i.agg_method in ('sum', 'weighted_mean')
     join members m on m.member_id = l.entity_id and m.period_start = l.period_start and m.freq = l.freq
+    where {{ in_part('l.indicator_id', 'l.breakdown') }}
 ),
-dv as (  -- the first-ranked source's whole-country values, sourced and estimated: weights and ratio parts
+dv as materialized (  -- the first-ranked source's whole-country values, sourced and estimated: weights and ratio parts
     select l.*
     from latest l
     join {{ ref('indicator_sources') }} s on s.indicator_id = l.indicator_id and s.source_id = l.source_id and s.rank = 1
     where l.breakdown = '' and l.variant = 'central'
+        and l.indicator_id in (select indicator_id from needed where indicator_id is not null)
 ),
 summed as (
     select cv.group_id as entity_id, cv.indicator_id, cv.period_start, cv.freq, cv.breakdown, cv.variant,
@@ -52,8 +67,8 @@ summed as (
         count(*) filter (where not cv.est) as members_sourced,
         sum(p.value) filter (where not cv.est) as sourced_pop
     from country_values cv
-    join {{ ref('indicators') }} i on i.indicator_id = cv.indicator_id and i.agg_method = 'sum'
     left join pop p on p.entity_id = cv.entity_id and p.period_start = cv.period_start and p.freq = cv.freq
+    where cv.agg_method = 'sum'
     group by all
 ),
 weighted as (
@@ -68,11 +83,10 @@ weighted as (
         count(*) filter (where not cv.est and not w.est) as members_sourced,
         sum(p.value) filter (where not cv.est and not w.est) as sourced_pop
     from country_values cv
-    join {{ ref('indicators') }} i on i.indicator_id = cv.indicator_id and i.agg_method = 'weighted_mean'
-    join dv w on w.indicator_id = i.agg_weight and w.entity_id = cv.entity_id
+    join dv w on w.indicator_id = cv.agg_weight and w.entity_id = cv.entity_id
         and w.period_start = cv.period_start and w.freq = cv.freq
     left join pop p on p.entity_id = cv.entity_id and p.period_start = cv.period_start and p.freq = cv.freq
-    where cv.breakdown = '' and w.value > 0
+    where cv.agg_method = 'weighted_mean' and cv.breakdown = '' and w.value > 0
     group by all
 ),
 ratio as (
@@ -95,7 +109,7 @@ ratio as (
         and d.period_start = n.period_start and d.freq = n.freq
     join members m on m.member_id = n.entity_id and m.period_start = n.period_start and m.freq = n.freq
     left join pop p on p.entity_id = n.entity_id and p.period_start = n.period_start and p.freq = n.freq
-    where i.agg_method = 'ratio'
+    where i.agg_method = 'ratio' and {{ in_part('i.indicator_id', "''") }}
     group by m.group_id, i.indicator_id, n.period_start, n.freq, s.source_id, i.agg_multiplier
 ),
 combined as (

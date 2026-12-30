@@ -203,7 +203,11 @@ class Watch:
         """The stage running until now was this one (for steps only named when they end, like the build's laps)."""
         self.sample()
         with self._sample_lock:
-            self.stage["name"] = name
+            was, self.stage["name"] = self.stage["name"], name
+            since = round(self.stage["since"], 1)
+            for stage, at in (("peak_stage", "peak_at"), ("low_free_stage", "low_free_at")):
+                if self.data[stage] == was and (self.data[at] or 0) >= since:
+                    self.data[stage] = name  # noted under the name it had while it ran
         self.begin(then or (_group(name) + ": between steps"))
 
     def _close_stage(self) -> None:
