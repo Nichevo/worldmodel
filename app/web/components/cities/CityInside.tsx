@@ -11,9 +11,9 @@ import CameraView from "@/components/CameraView";
 import { CAMERA_KIND } from "@/lib/layers";
 import EChart from "@/components/EChart";
 import {
-  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
+  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, LOAD_KEY, loadColour, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
   isRoadCam, speedAt, trialPicture, WEEK_LABEL,
-  type Counts, type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Webcam, type Week, type WeekKind,
+  type Counts, type Inside, type Place, type PlaceDetail, type RoadProps, type RoadsBy, type RoadsToday, type Suburbs, type Trial, type Webcam, type Week, type WeekKind,
 } from "@/lib/cityinside";
 import { dayText, formatValue } from "@/lib/format";
 
@@ -41,15 +41,16 @@ export function todayText(t: RoadsToday, weeks: Week[]): string {
 const WEEK_LINE: Record<WeekKind, string> = { term: "#ff922b", holidays: "#4dabf7", christmas: "#b07cf0" };
 
 // ----------------------------------------------------------------------------- the day bar
-export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, speeds, live, week }: {
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, roadsBy, speeds, live, week, playing, setPlaying }: {
+  playing: boolean; setPlaying: (p: boolean) => void;
   hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
   curve: Inside["activity"]["curve"]; places: number; cityName: string;
   suburbs: boolean;  // suburbs are coloured by how busy they are
+  roadsBy: RoadsBy | null;   // what the roads' colours show (null: they are off)
   speeds: boolean;   // the day is roads' speeds against full speed, not counts against their averages
   live: { on: boolean; set: (on: boolean) => void; at: number | null; pct: number | null; roads: number } | null;   // roads' speeds now
   week: { on: WeekKind; set: (w: WeekKind) => void; all: Week[]; today: RoadsToday | null; curves: NonNullable<Inside["activity"]["week_curves"]> } | null;   // the kind of week the speeds are for
 }) {
-  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => setHour(hour >= LAST_HOUR ? FIRST_HOUR : hour + 1), 800);
@@ -125,8 +126,11 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
       )}
       <div className="inside-key small">
         {week && others.length > 0 && <><b>Lines</b>{[week.on, ...others.map((o) => o.k)].map((k) => <span key={k}><i style={{ background: WEEK_LINE[k] }} />{WEEK_LABEL[k]}</span>)}</>}
-        {speeds && view === "hour" && <><b>Roads</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}{suburbs && <b>Suburbs</b>}</>}
-        {(!speeds || suburbs) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
+        {roadsBy === "speed" && view === "hour" && <><b>Roads, speed</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</>}
+        {roadsBy === "vehicles" && <><b title="The yearly average of NZTA's road counters, so the hour makes no difference">Roads, vehicles a day each way (same at every hour)</b>{LOAD_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}<span><i style={{ background: "#5b6270" }} />no counter</span></>}
+        {suburbs && (roadsBy === "speed" || roadsBy === "vehicles") && view === "hour" && <b>Suburbs</b>}
+        {roadsBy === "cameras" && view === "hour" && <><b title="Vehicles seen in the counted cameras along each road, against each camera's own average">Roads by their cameras{suburbs ? ", and suburbs" : ""}</b><span><i style={{ background: "#5b6270" }} />no camera, or no count yet</span></>}
+        {(!speeds || suburbs || (roadsBy === "cameras" && view === "hour")) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
       </div>
     </section>
   );
@@ -190,7 +194,7 @@ function Quiet({ id, weekend, speed, week }: { id: string; weekend: boolean; spe
   );
 }
 
-export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: string; slot: "A" | "B"; hour: number; weekend: boolean; week: WeekKind | null; onClear: () => void }) {
+export function PlaceCard({ id, road, slot, hour, weekend, week, onClear }: { id: string; road: (RoadProps & { seen: number | null }) | null; slot: "A" | "B"; hour: number; weekend: boolean; week: WeekKind | null; onClear: () => void }) {
   const [d, setD] = useState<PlaceDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -231,9 +235,17 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
             </p>
           ) : <p style={{ margin: "4px 0" }}>
             {d.missed && <><b>{missedText(d.missed)}</b> </>}
+            {!!d.unclear_pct && <>{d.unclear_pct}% of its pictures so far were left out as unclear. </>}
             At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
           </p>}
+          {road && (road.vehicles || road.seen !== null) && (
+            <p className="small" style={{ margin: "4px 0" }}>
+              {road.vehicles && <><Chip c={loadColour(road.vehicles)} />About <b>{road.vehicles.toLocaleString("en-NZ")} vehicles</b> go this way on an average day
+                <span className="inside-muted"> (NZTA{road.year ? `, ${road.year}` : ""}, {road.counters === 1 ? "one counter" : `the middle of ${road.counters} counters`} along it)</span>. </>}
+              {road.seen !== null && <>{road.cams.length === 1 ? "The camera" : `The ${road.cams.length} cameras`} along it at {hourText(hour)}: <b style={{ color: busyColour(road.seen) }}>{pctText(road.seen)}</b>{road.seen ? ` against ${road.cams.length === 1 ? "its" : "their"} own average` : ""}.</>}
+            </p>
+          )}
           <Squares d={d} />
           <Quiet id={d.id} weekend={weekend} speed={speed} week={week} />
         </>
@@ -249,7 +261,8 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
   );
 }
 
-const missedText = (why: "down" | "failed") => (why === "down" ? "NZTA says this camera is down, so it is not being counted now. It is tried again every round, and left out of the averages, not counted as empty."
+const missedText = (why: "down" | "failed" | "unclear") => (why === "unclear" ? "Rain or mist on its glass, or poor light, spoiled its last picture, so that one is left out of the averages, not counted as a quiet road. It is tried again every round."
+  : why === "down" ? "NZTA says this camera is down, so it is not being counted now. It is tried again every round, and left out of the averages, not counted as empty."
   : "Its picture could not be read in the last round, so that round has no count for it.");
 
 // A camera that is only looked at: a webcam (beach, harbour, city, scenery) or another country's road camera.
@@ -341,7 +354,7 @@ export function CameraList({ cams, webcams, picked, onPick }: { cams: Place[]; w
             {rows.map((c) => (
               <tr key={c.id} className={picked.includes(c.id) ? "on" : ""}>
                 <td><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(c.id)}>{c.name}</button>{c.about ? <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{c.about}</div> : null}</td>
-                {counted && <><td className="num" title={c.missed ? missedText(c.missed) : undefined}>{c.missed === "down" ? "down" : c.average ?? "–"}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
+                {counted && <><td className="num" title={c.missed ? missedText(c.missed) : undefined}>{c.missed === "down" ? "down" : <>{c.average ?? "–"}{c.missed === "unclear" && <span className="inside-muted"> · unclear now</span>}</>}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
               </tr>
             ))}
             {others.map((w) => (
@@ -513,6 +526,7 @@ export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string;
         <table className="summary-table small">
           <tbody>
             <tr><td>Pictures counted</td><td className="num"><b>{u.pictures.toLocaleString("en-NZ")}</b> in {u.readings ?? 0} round{u.readings === 1 ? "" : "s"}{u.failed ? ` (${u.failed} could not be read)` : ""}</td></tr>
+            {!!u.unclear && <tr><td title="Compared with what the same camera usually shows. They are kept, and judged again once there are clearer ones to compare them with.">Left out: rain, mist or poor light</td><td className="num">{u.unclear.toLocaleString("en-NZ")}{u.unclear_last ? ` (${u.unclear_last} in the last round)` : ""}</td></tr>}
             <tr><td>Counting time on the processor</td><td className="num">{Math.round((u.count_seconds ?? 0) / 60)} min · {((u.count_seconds ?? 0) / u.pictures).toFixed(1)} s a picture</td></tr>
             <tr><td>Downloaded · disk used</td><td className="num">{bytesText(u.bytes_down)} · {bytesText(u.disk_bytes)}</td></tr>
             {on && cost && <tr><td>A full day: learning · checks</td><td className="num">{cost.learn.minutes} min · {cost.check.minutes} min</td></tr>}

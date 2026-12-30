@@ -2,6 +2,7 @@
 parts are the same as in one go."""
 
 import json
+import threading
 
 import duckdb
 
@@ -59,6 +60,7 @@ def test_limit_from_settings(tmp_path, monkeypatch):
 def test_every_part_of_a_build_keeps_to_the_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(b, "memory_limit", lambda paths: "2GiB")
     seen = []
+    first = threading.Lock()  # dbt's models finish on several threads at once: only the first to finish looks
     real_db = memwatch.dbt_models
 
     def spy(con):
@@ -72,7 +74,7 @@ def test_every_part_of_a_build_keeps_to_the_limit(tmp_path, monkeypatch):
                 inner = cm.__enter__()
 
                 def cb(event):
-                    if event.info.name == "NodeFinished" and len(seen) == 1:
+                    if event.info.name == "NodeFinished" and first.acquire(blocking=False):
                         with duckdb.connect(str(path)) as con:
                             spy(con)
                     inner(event)

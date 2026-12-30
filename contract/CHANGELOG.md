@@ -3,6 +3,10 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, sixth catalogue addition (2026-12-30, no schema change)
+
+- New setting `cam_counts_skip_unclear` (on): the city view's camera counts leave out pictures spoiled by rain or mist.
+
 ## 1.26.0, fifth catalogue addition (2026-12-30, no schema change)
 
 - New setting `build_memory_gb` (24): the most memory the database holds while a rebuild runs; 0 = no limit.

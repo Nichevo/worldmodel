@@ -721,6 +721,7 @@ export type Settings = {
   cam_counts: boolean; // city view: allow counting vehicles in all of a NZ city's cameras
   cam_counts_every_min: number; // minutes between rounds while a week is being learned
   cam_counts_checks: number; // random rounds a day after that
+  cam_counts_skip_unclear: boolean; // leave out pictures spoiled by rain or mist
   cam_trial: boolean; // city view: allow the camera counting trial
   cam_trial_cameras: number; // cameras the trial picks
   cam_trial_hours: number; // how long the trial runs

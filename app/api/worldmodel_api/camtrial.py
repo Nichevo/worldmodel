@@ -138,15 +138,21 @@ def opened(content: bytes) -> Image.Image:
     return img
 
 
-def keep_picture(base: Path, cam_id: str, img: Image.Image, t: float, tz: ZoneInfo) -> int:
+def small_copy(img: Image.Image) -> bytes:
+    """The small JPEG that is kept of a picture."""
+    small, out = img.convert("RGB"), io.BytesIO()
+    small.thumbnail((KEEP_WIDTH, KEEP_WIDTH))
+    small.save(out, "JPEG", quality=70)
+    return out.getvalue()
+
+
+def keep_picture(base: Path, cam_id: str, img: Image.Image | bytes, t: float, tz: ZoneInfo) -> int:
     """Keep one small copy per camera per hour under base; the bytes it took (0 when that hour has one)."""
     path = base / "pictures" / _safe(cam_id) / f"{datetime.fromtimestamp(t, tz):%Y-%m-%d-%H}.jpg"
     if path.exists():
         return 0
     path.parent.mkdir(parents=True, exist_ok=True)
-    small = img.convert("RGB")
-    small.thumbnail((KEEP_WIDTH, KEEP_WIDTH))
-    small.save(path, "JPEG", quality=70)
+    path.write_bytes(img if isinstance(img, bytes) else small_copy(img))
     return path.stat().st_size
 
 

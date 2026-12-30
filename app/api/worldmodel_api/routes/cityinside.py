@@ -7,12 +7,15 @@ import httpx
 from fastapi import HTTPException, Query
 from fastapi.responses import FileResponse
 
-from worldmodel_api import camcounts, camtrial, cityactivity, roadspeeds, skyline, suburbs
+from worldmodel_api import camcounts, camtrial, cityactivity, roadbusy, roadspeeds, skyline, suburbs
 from worldmodel_api.cameras import CAMERAS
 from worldmodel_api.routes.cities import DIST_KM, _city
 from worldmodel_contract import local, nzdays
 from worldmodel_contract import suburbs as S
 from worldmodel_api.core import _has_cities, api, rows
+
+
+ROADS_REACH_ON = 15.0   # km: a stretch that starts in the city can run on past it, with counters out there
 
 
 def _people(c: dict) -> float | None:
@@ -62,7 +65,8 @@ def city_roads(city_id: str):
     """The city's motorway and highway stretches with NZTA's live speed (New Zealand cities): their lines, speed now
     and full speed. NZTA's file is read again in the background when the last read is over four minutes old, so ask
     again after a few minutes; when nothing kept is recent enough to call now, this waits for that read. With it: what
-    the app is learning or checking today, and how much of each kind of week it has learned."""
+    the app is learning or checking today, how much of each kind of week it has learned, and for each stretch the
+    vehicles it carries on an average day (NZTA's counters) and the cameras along it (roadbusy.py)."""
     c = _with_people(_city(city_id))
     if c["country_id"] != "NZL":
         return {"state": "none", "features": []}
@@ -75,11 +79,13 @@ def city_roads(city_id: str):
         sites = cityactivity.speed_sites(reach)
     elif on:
         roadspeeds.SPEEDS.fresh_soon()
+    counters = cityactivity.road_counters((*reach[:2], reach[2] + ROADS_REACH_ON))
+    busy = roadbusy.along(sites, counters, camcounts.sites())
     return {"state": "on" if on else "off", "at": sites[0]["now_at"] if sites else None, "source": roadspeeds.SOURCE,
             "link": roadspeeds.LINK, "every_min": s.get("road_speeds_every_min"), "used": roadspeeds.SPEEDS.status(),
             "today": roadspeeds.SPEEDS.today(s), "weeks": roadspeeds.SPEEDS.progress(s),
             "features": [{"type": "Feature", "geometry": {"type": "MultiLineString", "coordinates": x["line"]},
-                          "properties": {k: x[k] for k in ("id", "name", "km", "full", "now")}} for x in sites]}
+                          "properties": {k: x[k] for k in ("id", "name", "km", "full", "now")} | busy[x["id"]]} for x in sites]}
 
 
 @api.get("/cities/{city_id}/suburbs")

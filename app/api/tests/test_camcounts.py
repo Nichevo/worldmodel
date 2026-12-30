@@ -205,3 +205,19 @@ def test_the_christmas_break_from_now(counts):
     assert wanted[6] == 1 and wanted[7] == 2 and wanted[19] == 2 and wanted[20] == 1 and wanted[21] == 0 and wanted[5] == 0
     assert counts.why(S, datetime(2027, 1, 1, 12, tzinfo=TZ).timestamp()) is None
     assert counts.why(S, datetime(2027, 1, 3, 12, tzinfo=TZ).timestamp()) == "learn"
+
+
+def test_kinds_of_week_are_set_against_one_average(counts):
+    """So a quiet holiday looks quiet beside term time, and the view knows which hours it can offer."""
+    _fill(counts, days=5, cars=20)
+    with open(counts.folder() / "counts-2026-12.jsonl", "a") as f:
+        t = datetime(2026, 12, 30, 12, 12, tzinfo=TZ)
+        f.write(json.dumps({"t": round(t.timestamp()), "s": [10] * N}) + "\n")
+    counts.set_clock(t + timedelta(hours=1))
+    of = {k: cityactivity.summary(camcounts.sites(k)[0]) for k in ("term", "christmas")}
+    assert of["term"]["average"] == of["christmas"]["average"]
+    noon = 12 - camcounts.FIRST
+    assert of["christmas"]["weekday"][noon] < -40 < of["term"]["weekday"][noon] and of["christmas"]["weekday"][noon + 1] is None
+    has = camcounts.counted({camcounts.sites("term")[0]["id"]})
+    assert has["term"]["weekday"][noon] and not any(has["term"]["weekend"]) and has["christmas"]["weekday"].count(True) == 1 and not any(has["holidays"]["weekday"])
+    assert camcounts.counted({"cam:elsewhere"}) == {}
