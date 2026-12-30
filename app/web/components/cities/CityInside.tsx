@@ -11,9 +11,9 @@ import CameraView from "@/components/CameraView";
 import { CAMERA_KIND } from "@/lib/layers";
 import EChart from "@/components/EChart";
 import {
-  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
+  busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, LOAD_KEY, loadColour, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
   isRoadCam, speedAt, trialPicture, WEEK_LABEL,
-  type Counts, type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Webcam, type Week, type WeekKind,
+  type Counts, type Inside, type Place, type PlaceDetail, type RoadProps, type RoadsBy, type RoadsToday, type Suburbs, type Trial, type Webcam, type Week, type WeekKind,
 } from "@/lib/cityinside";
 import { dayText, formatValue } from "@/lib/format";
 
@@ -41,10 +41,11 @@ export function todayText(t: RoadsToday, weeks: Week[]): string {
 const WEEK_LINE: Record<WeekKind, string> = { term: "#ff922b", holidays: "#4dabf7", christmas: "#b07cf0" };
 
 // ----------------------------------------------------------------------------- the day bar
-export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, speeds, live, week }: {
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, roadsBy, speeds, live, week }: {
   hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
   curve: Inside["activity"]["curve"]; places: number; cityName: string;
   suburbs: boolean;  // suburbs are coloured by how busy they are
+  roadsBy: RoadsBy | null;   // what the roads' colours show (null: they are off)
   speeds: boolean;   // the day is roads' speeds against full speed, not counts against their averages
   live: { on: boolean; set: (on: boolean) => void; at: number | null; pct: number | null; roads: number } | null;   // roads' speeds now
   week: { on: WeekKind; set: (w: WeekKind) => void; all: Week[]; today: RoadsToday | null; curves: NonNullable<Inside["activity"]["week_curves"]> } | null;   // the kind of week the speeds are for
@@ -125,8 +126,11 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
       )}
       <div className="inside-key small">
         {week && others.length > 0 && <><b>Lines</b>{[week.on, ...others.map((o) => o.k)].map((k) => <span key={k}><i style={{ background: WEEK_LINE[k] }} />{WEEK_LABEL[k]}</span>)}</>}
-        {speeds && view === "hour" && <><b>Roads</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}{suburbs && <b>Suburbs</b>}</>}
-        {(!speeds || suburbs) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
+        {roadsBy === "speed" && view === "hour" && <><b>Roads, speed</b>{SLOW_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</>}
+        {roadsBy === "vehicles" && <><b title="The yearly average of NZTA's road counters, so the hour makes no difference">Roads, vehicles a day each way (same at every hour)</b>{LOAD_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}<span><i style={{ background: "#5b6270" }} />no counter</span></>}
+        {suburbs && (roadsBy === "speed" || roadsBy === "vehicles") && view === "hour" && <b>Suburbs</b>}
+        {roadsBy === "cameras" && view === "hour" && <><b title="Vehicles seen in the counted cameras along each road, against each camera's own average">Roads by their cameras{suburbs ? ", and suburbs" : ""}</b><span><i style={{ background: "#5b6270" }} />no camera, or no count yet</span></>}
+        {(!speeds || suburbs || (roadsBy === "cameras" && view === "hour")) && BUSY_KEY.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}
       </div>
     </section>
   );
@@ -190,7 +194,7 @@ function Quiet({ id, weekend, speed, week }: { id: string; weekend: boolean; spe
   );
 }
 
-export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: string; slot: "A" | "B"; hour: number; weekend: boolean; week: WeekKind | null; onClear: () => void }) {
+export function PlaceCard({ id, road, slot, hour, weekend, week, onClear }: { id: string; road: (RoadProps & { seen: number | null }) | null; slot: "A" | "B"; hour: number; weekend: boolean; week: WeekKind | null; onClear: () => void }) {
   const [d, setD] = useState<PlaceDetail | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -234,6 +238,13 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
             At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
           </p>}
+          {road && (road.vehicles || road.seen !== null) && (
+            <p className="small" style={{ margin: "4px 0" }}>
+              {road.vehicles && <><Chip c={loadColour(road.vehicles)} />About <b>{road.vehicles.toLocaleString("en-NZ")} vehicles</b> go this way on an average day
+                <span className="inside-muted"> (NZTA{road.year ? `, ${road.year}` : ""}, {road.counters === 1 ? "one counter" : `the middle of ${road.counters} counters`} along it)</span>. </>}
+              {road.seen !== null && <>{road.cams.length === 1 ? "The camera" : `The ${road.cams.length} cameras`} along it at {hourText(hour)}: <b style={{ color: busyColour(road.seen) }}>{pctText(road.seen)}</b>{road.seen ? ` against ${road.cams.length === 1 ? "its" : "their"} own average` : ""}.</>}
+            </p>
+          )}
           <Squares d={d} />
           <Quiet id={d.id} weekend={weekend} speed={speed} week={week} />
         </>

@@ -57,6 +57,11 @@ def _road_sites(within: tuple[float, float, float] | None = None) -> list[dict]:
     return out
 
 
+def road_counters(within: tuple[float, float, float]) -> list[dict]:
+    """New Zealand's road counters within km of a place."""
+    return [s for s in _road_sites(within) if s["id"].startswith("nzta:")]
+
+
 def km_to_points(lat: float, lon: float, pts: np.ndarray) -> np.ndarray:
     """How far each of these [lon, lat] points is from one place (flat sums: fine within a city)."""
     dx = (pts[:, 0] - lon) * 111.32 * np.cos(np.radians(lat))

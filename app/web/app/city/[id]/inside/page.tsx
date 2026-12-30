@@ -11,7 +11,7 @@ import { backToMap } from "@/lib/city3d";
 import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
 import { CameraList, CountsCard, DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, WebcamCard, type View } from "@/components/cities/CityInside";
 import {
-  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, isRoadCam, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
+  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, camerasPct, insideApi, isRoadCam, loadColour, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads, type RoadsBy,
   type Suburbs, type Trial, type Webcam, type WeekKind, WEEK_LABEL,
 } from "@/lib/cityinside";
 import { useTabName } from "@/lib/tabname";
@@ -48,7 +48,10 @@ export default function CityInsidePage() {
   useEffect(() => { setShown(localStorage.getItem("inside_suburbs_shown") !== "0"); }, []);
   const show = (on: boolean) => { setShown(on); localStorage.setItem("inside_suburbs_shown", on ? "1" : "0"); };
   const [roads, setRoads] = useState<Roads | null>(null);
-  const [roadsShown, setRoadsShown] = useState(true);   // roads coloured by speed
+  const [roadsShown, setRoadsShown] = useState(true);
+  const [roadsBy, setRoadsByOnly] = useState<RoadsBy>("speed");   // what the roads' colours show
+  useEffect(() => { const v = localStorage.getItem("inside_roads_by"); if (v === "vehicles" || v === "cameras") setRoadsByOnly(v); }, []);
+  const setRoadsBy = (v: RoadsBy) => { setRoadsByOnly(v); localStorage.setItem("inside_roads_by", v); };
   useEffect(() => { setRoadsShown(localStorage.getItem("inside_roads_shown") !== "0"); }, []);
   const showRoads = (on: boolean) => { setRoadsShown(on); localStorage.setItem("inside_roads_shown", on ? "1" : "0"); };
   const [live, setLive] = useState(true);   // the roads now, rather than at the hour shown
@@ -174,15 +177,27 @@ export default function CityInsidePage() {
     return { ...p, pct, colour };
   }), [d, hour, weekend, view, isLive, nowSpeed]);
 
+  // A choice kept from another city, without counters or counted cameras here, falls back to speed.
+  const byVehicles = (roads?.features ?? []).some((f) => f.properties.vehicles), byCameras = (roads?.features ?? []).some((f) => f.properties.cams.length);
+  const by: RoadsBy = (roadsBy === "vehicles" && byVehicles) || (roadsBy === "cameras" && byCameras) ? roadsBy : "speed";
+  const camsAt = useCallback((cams: string[]) => {
+    const pct = new Map(places.map((p) => [p.id, p.pct]));
+    return camerasPct(cams, (x) => pct.get(x));
+  }, [places]);
   const roadLines = useMemo(() => {
     if (!roadsShown) return [];
-    const by = new Map(places.map((p) => [p.id, p]));
+    const at = new Map(places.map((p) => [p.id, p]));
     return (roads?.features ?? []).map((f) => {
-      const p = by.get(f.properties.id);
+      if (by === "vehicles") return { ...f, colour: loadColour(f.properties.vehicles) };
+      if (by === "cameras") {
+        const seen = f.properties.cams.map((x) => at.get(x)).find((x) => x && (view === "peak" ? x.peak_hour != null : x.am_pm));
+        return { ...f, colour: view === "hour" ? busyColour(camsAt(f.properties.cams)) : seen?.colour ?? "#5b6270" };
+      }
+      const p = at.get(f.properties.id);
       const colour = view !== "hour" ? p?.colour ?? "#5b6270" : slowColour(isLive ? f.properties.now : p && speedAt(p, hour, weekend), f.properties.full);
       return { ...f, colour };
     });
-  }, [roads, places, roadsShown, view, isLive, hour, weekend]);
+  }, [roads, places, roadsShown, by, camsAt, view, isLive, hour, weekend]);
   const livePct = useMemo(() => slower((roads?.features ?? []).map((f) => ({ ...f.properties, speed: f.properties.now }))), [roads]);
 
   const suburbPct = useMemo(() => {
@@ -215,6 +230,8 @@ export default function CityInsidePage() {
   const linkedPlace = suburb ? places.find((p) => p.id === d.activity.suburb_place[suburb]) : null;
   const legend = colour.kind === "measure" && subs ? subs.measures[colour.id] : null;
 
+  const road = (pid: string) => { const r = roads?.features.find((f) => f.properties.id === pid)?.properties; return r ? { ...r, seen: camsAt(r.cams) } : null; };
+
   const askAll = () => [
     { key: "curve", kind: "data" as const, label: d.activity.curve_of === "speed" ? `${c.name}: how much longer its main roads take than at full speed` : `${c.name}: the day against its usual level`, text: [
       "Hour,Weekday %,Weekend %", ...d.activity.hours.map((h, i) => `${h},${d.activity.curve.weekday[i] ?? ""},${d.activity.curve.weekend[i] ?? ""}`)].join("\n") },
@@ -223,6 +240,7 @@ export default function CityInsidePage() {
       .map(([k, v]) => ({ key: `curve-${k}`, kind: "data" as const, label: `${c.name}: the same, ${WEEK_LABEL[k].toLowerCase()}`, text: [
         "Hour,Weekday %,Weekend %", ...d.activity.hours.map((h, i) => `${h},${v.weekday[i] ?? ""},${v.weekend[i] ?? ""}`)].join("\n") })),
     ...(hasNow ? [{ key: "now", kind: "data" as const, label: "Main roads now", text: ["Road,Speed now km/h,Full speed km/h", ...(roads?.features ?? []).map((f) => `${f.properties.name},${f.properties.now ?? ""},${f.properties.full}`)].join("\n") }] : []),
+    ...(byVehicles ? [{ key: "vehicles", kind: "data" as const, label: "Vehicles on an average day, one way, by road (NZTA's counters)", text: ["Road,Vehicles a day,Year", ...(roads?.features ?? []).filter((f) => f.properties.vehicles).map((f) => `${f.properties.name},${f.properties.vehicles},${f.properties.year ?? ""}`)].join("\n") }] : []),
     { key: "places", kind: "data" as const, label: "Counting places", text: [
       "Place,Source,Days,Peak hour,Morning or evening", ...d.activity.places.map((p) => `${p.name},${p.source},${p.days},${p.peak_hour ?? ""},${p.am_pm ?? ""}`)].join("\n") },
     ...(subs ? [{ key: "city", kind: "data" as const, label: "City census figures", text: Object.entries(subs.measures).map(([k, m]) => `${m.name},${subs.city[k] ?? ""},${m.unit}`).join("\n") }] : []),
@@ -260,10 +278,17 @@ export default function CityInsidePage() {
           </div>
           {!!roads?.features.length && (
             <div className="inside-row">
-              <span className="seg sub" title="Motorways and highways coloured by their speed, from NZTA">
-                <button className={roadsShown ? "on" : ""} onClick={() => showRoads(true)}>Road speeds on</button>
+              <span className="seg sub" title="Colours on the motorways and highways, one line each way">
+                <button className={roadsShown ? "on" : ""} onClick={() => showRoads(true)}>Roads on</button>
                 <button className={!roadsShown ? "on" : ""} onClick={() => showRoads(false)}>Off</button>
               </span>
+              {roadsShown && (
+                <select value={by} onChange={(e) => setRoadsBy(e.target.value as RoadsBy)} aria-label="Colour roads by" title="Speed: how fast traffic moves, from NZTA. Vehicles a day: how much traffic each road carries, from NZTA's road counters. Busy at this hour: what the counted cameras along it see, against their own average.">
+                  <option value="speed">Speed</option>
+                  <option value="vehicles" disabled={!byVehicles}>Vehicles a day</option>
+                  <option value="cameras" disabled={!byCameras}>Busy at this hour{byCameras ? "" : " (needs camera counts)"}</option>
+                </select>
+              )}
             </div>
           )}
           {(cams.length > 0 || counters.length > 0 || others.length > 0) && (
@@ -315,7 +340,7 @@ export default function CityInsidePage() {
                 <p>Buildings from Overture Maps (mostly OpenStreetMap; what each is comes from its tags, so many show as not known), heights{hx !== 1 ? ` drawn ×${hx}` : ""}. Seen from far out, the buildings 8 m or taller within 10 km stand up; closer in every building does, coloured by what it is. Light from where the sun is at the hour shown.</p>
                 {roads && roads.state !== "none" && (
                   <p>Road speeds: <a href={roads.link} target="_blank" rel="noreferrer">NZTA&apos;s Journey Planner</a>, {roads.features.length} stretches of motorway and highway, one line each way.
-                    They show how fast traffic moves, not how many vehicles there are, and leave out local streets. {roads.state === "off" ? "Reading them is switched off in Settings › Inside a city, so these are the last ones kept."
+                    They show how fast traffic moves, and leave out local streets. For how much traffic there is, colour the roads by <b>Vehicles a day</b> (the yearly average of NZTA&apos;s counters along each stretch, its own way only, and all lanes together, so a wide road shows more) or <b>Busy at this hour</b> (the vehicles seen in the counted cameras along it, both ways, against each camera&apos;s own average). {roads.state === "off" ? "Reading them is switched off in Settings › Inside a city, so these are the last ones kept."
                       : `One usual week is learned for each kind of week (read every ${roads.every_min ?? 15} minutes from 6 am to 10 pm while the app runs); after that ${roads.today?.a_day ?? 4} random checks a day look for odd days and changes. While this page is open they are read about every four minutes.`}
                     {roads.weeks ? ` Learned so far: ${roads.weeks.map((w) => `${WEEK_LABEL[w.id].toLowerCase()} ${w.done} of ${w.of} hours`).join(", ")}.` : ""}
                     {roads.used?.readings ? ` So far: ${roads.used.readings} reading${roads.used.readings === 1 ? "" : "s"}, ${bytesText(roads.used.bytes_down)} downloaded, ${bytesText(roads.used.disk_bytes)} kept.` : ""}
@@ -334,7 +359,7 @@ export default function CityInsidePage() {
             {picked.map((pid, i) => (
               <div key={pid} className="inside-float">
                 {pid.startsWith("web:") ? others.filter((w) => w.id === pid).map((w) => <WebcamCard key={pid} w={w} slot={i === 0 ? "A" : "B"} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />)
-                : <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} week={week} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />}
+                : <PlaceCard id={pid} road={road(pid)} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} week={week} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />}
               </div>
             ))}
           </div>
@@ -360,7 +385,7 @@ export default function CityInsidePage() {
             <div className="inside-float inside-day">
               <button className="link small inside-close" onClick={() => setDayOpen(false)} aria-label="Hide the day bar">▾ hide</button>
               <DayBar hour={hour} setHour={setHour} weekend={weekend} setWeekend={(w) => { setWeekend(w); setLive(false); }} view={view} setView={setView}
-                suburbs={colour.kind === "busy"} speeds={d.activity.curve_of === "speed"} live={hasNow ? { on: isLive, set: setLive, at: roads?.at ?? null, pct: livePct, roads: roads?.features.length ?? 0 } : null}
+                suburbs={colour.kind === "busy"} roadsBy={roadsShown && roads?.features.length ? by : null} speeds={d.activity.curve_of === "speed"} live={hasNow ? { on: isLive, set: setLive, at: roads?.at ?? null, pct: livePct, roads: roads?.features.length ?? 0 } : null}
                 week={week && roads?.weeks ? { on: week, set: setWeek, all: roads.weeks, today: roads.today ?? null, curves: d.activity.week_curves ?? {} } : null}
                 curve={d.activity.curve} places={d.activity.hourly_count} cityName={c.name} />
             </div>

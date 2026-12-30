@@ -37,7 +37,10 @@ export type RoadsToday = { week: WeekKind; state: "learning" | "checking" | "odd
 export const WEEK_LABEL: Record<WeekKind, string> = { term: "Term time", holidays: "School holidays", christmas: "Christmas break" };
 export const IN_WEEK: Record<WeekKind, string> = { term: "in term time", holidays: "in the school holidays", christmas: "in the Christmas break" };
 
-export type RoadProps = { id: string; name: string; km: number; full: number; now: number | null };
+export type RoadProps = { id: string; name: string; km: number; full: number; now: number | null;
+  vehicles: number | null; counters: number; year: number | null;   // on an average day, this way: the middle of so many NZTA counters along it
+  cams: string[] };                                                  // the counted cameras along it (their place ids)
+export type RoadsBy = "speed" | "vehicles" | "cameras";
 export type Roads = {
   state: "on" | "off" | "none"; at?: number | null; source?: string; link?: string; every_min?: number; today?: RoadsToday; weeks?: Week[];
   used?: { at?: number | null; since?: number | null; readings?: number | null; bytes_down?: number | null; error?: string | null; disk_bytes?: number };
@@ -143,6 +146,18 @@ export const SLOW_KEY: [string, string][] = SLOW_STOPS.map(([, c, t]) => [t, c])
 export function slowColour(speed: number | null | undefined, full: number | null | undefined): string {
   if (!speed || !full) return "#5b6270";
   return (SLOW_STOPS.find(([from]) => speed / full >= from) ?? SLOW_STOPS[SLOW_STOPS.length - 1])[1];
+}
+
+// Vehicles one way on an average day, the same steps for every city so that they can be set side by side.
+const LOAD_STOPS: [number, string, string][] = [[65_000, "#a3125a", "65,000 and up"], [45_000, "#e8423f", "45,000 to 65,000"], [25_000, "#f59f2f", "25,000 to 45,000"],
+  [10_000, "#b9cf3f", "10,000 to 25,000"], [0, "#2fb36b", "under 10,000"]];
+export const LOAD_KEY: [string, string][] = LOAD_STOPS.map(([, c, t]): [string, string] => [t, c]).reverse();
+export const loadColour = (v: number | null | undefined) => (v ? (LOAD_STOPS.find(([from]) => v >= from) ?? LOAD_STOPS[LOAD_STOPS.length - 1])[1] : "#5b6270");
+
+// How busy the cameras along a road are at an hour, each against its own average.
+export function camerasPct(cams: string[], at: (id: string) => number | null | undefined): number | null {
+  const got = cams.map(at).filter((v): v is number => typeof v === "number");
+  return got.length ? Math.round(got.reduce((t, v) => t + v, 0) / got.length) : null;
 }
 
 // How much longer driving all these roads takes than at full speed, in per cent.
