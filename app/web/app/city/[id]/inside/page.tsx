@@ -9,10 +9,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AskButton from "@/components/AskButton";
 import { backToMap } from "@/lib/city3d";
 import CityInsideMap, { type Camera, type MapColour } from "@/components/cities/CityInsideMap";
-import { CameraList, CountsCard, DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, type View } from "@/components/cities/CityInside";
+import { CameraList, CountsCard, DayBar, PlaceCard, SuburbCard, SuburbTable, TrialCard, WebcamCard, type View } from "@/components/cities/CityInside";
 import {
-  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
-  type Suburbs, type Trial, type WeekKind, WEEK_LABEL,
+  AMPM_COLOURS, breaks, BUILDING_KINDS, busyColour, bytesText, insideApi, isRoadCam, peakColour, placeAt, rampFor, slowColour, slower, speedAt, type Inside, type Roads,
+  type Suburbs, type Trial, type Webcam, type WeekKind, WEEK_LABEL,
 } from "@/lib/cityinside";
 import { useTabName } from "@/lib/tabname";
 
@@ -31,12 +31,12 @@ export default function CityInsidePage() {
   const [err, setErr] = useState<string | null>(null);
   const [counting, setCounting] = useState(false);   // every camera is being counted, so no trial
   // Which kinds of dot are on the map. Until chosen, road counters stay off where there are cameras: they are many.
-  const [camerasShown, setCamerasShown] = useState(true);
+  const [camerasChosen, setCamerasChosen] = useState<boolean | null>(null);
+  const [webShown, setWebShown] = useState(true);
   const [countersChosen, setCountersChosen] = useState<boolean | null>(null);
   useEffect(() => {
-    setCamerasShown(localStorage.getItem("inside_cameras_shown") !== "0");
-    const was = localStorage.getItem("inside_counters_shown");
-    setCountersChosen(was === null ? null : was === "1");
+    const was = (k: string) => { const v = localStorage.getItem(k); return v === null ? null : v === "1"; };
+    setCamerasChosen(was("inside_cameras_shown")); setCountersChosen(was("inside_counters_shown")); setWebShown(was("inside_webcams_shown") !== false);
   }, []);
   const [subs, setSubs] = useState<Suburbs | null>(null);
   const [subErr, setSubErr] = useState<string | null>(null);
@@ -126,6 +126,22 @@ export default function CityInsidePage() {
     insideApi.inside(id, w).then((x) => setD((was) => (was && was.city.city_id === x.city.city_id ? { ...was, activity: x.activity } : was))).catch(() => {});
   };
 
+  // The main map's Cameras layer here. Lists still being read come a few seconds later.
+  const [webcams, setWebcams] = useState<Webcam[]>([]);
+  const lat = d?.city.lat, lon = d?.city.lon, reach = d && d.radius_km * 1.25;
+  useEffect(() => {
+    setWebcams([]);
+    if (lat === undefined || lon === undefined || !reach) return;
+    let on = true, timer: ReturnType<typeof setTimeout> | null = null, left = 4;
+    const ask = () => insideApi.webcams(lat, lon, reach).then((r) => {
+      if (!on) return;
+      setWebcams(r.cams);
+      if (r.retry_in && left-- > 0) timer = setTimeout(ask, r.retry_in * 1000);
+    }).catch(() => {});
+    ask();
+    return () => { on = false; if (timer) clearTimeout(timer); };
+  }, [lat, lon, reach]);
+
   // The dots again, with what the cameras have counted since: when counting starts, after a round, and now and then.
   const refresh = useCallback(() => {
     insideApi.inside(id, week).then((x) => setD((was) => (was && was.city.city_id === x.city.city_id ? { ...was, activity: x.activity } : was))).catch(() => {});
@@ -188,8 +204,13 @@ export default function CityInsidePage() {
   if (!d || !kinds) return <p className="muted">Loading…</p>;
   const c = d.city;
   const cams = d.activity.places.filter((p) => p.kind === "camera"), counters = d.activity.places.filter((p) => p.kind === "road");
+  const have = new Set(cams.map((p) => p.id));
+  const others = webcams.filter((w) => !have.has(`cam:${w.cam.id}`));   // not a counting place already
+  const roadCams = others.filter(isRoadCam), webs = others.filter((w) => !isRoadCam(w));
   const countersShown = countersChosen ?? !cams.length;
-  const showCameras = (on: boolean) => { setCamerasShown(on); localStorage.setItem("inside_cameras_shown", on ? "1" : "0"); };
+  const camerasShown = camerasChosen ?? cams.length + roadCams.length <= 150;   // London alone has hundreds
+  const showCameras = (on: boolean) => { setCamerasChosen(on); localStorage.setItem("inside_cameras_shown", on ? "1" : "0"); };
+  const showWebs = (on: boolean) => { setWebShown(on); localStorage.setItem("inside_webcams_shown", on ? "1" : "0"); };
   const showCounters = (on: boolean) => { setCountersChosen(on); localStorage.setItem("inside_counters_shown", on ? "1" : "0"); };
   const linkedPlace = suburb ? places.find((p) => p.id === d.activity.suburb_place[suburb]) : null;
   const legend = colour.kind === "measure" && subs ? subs.measures[colour.id] : null;
@@ -214,7 +235,7 @@ export default function CityInsidePage() {
     <div className={`inside-page inside-full${dark ? " dark" : ""}${dayOpen ? " day-open" : ""}${drawer ? " drawer-open" : ""}`}>
       <div className="inside-stage">
         <CityInsideMap lat={c.lat} lon={c.lon} km={d.radius_km} dark={dark} hour={hour} hx={hx} kinds={kinds.url} from={from} outlines={shown} skyline={sky} onKinds={setKindsOk} suburbs={subs} suburbPct={suburbPct} colour={colour}
-          roads={roadLines} places={places} shows={(p) => (p.kind === "camera" ? camerasShown : countersShown)} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
+          roads={roadLines} webcams={others.filter((w) => picked.includes(w.id) || (isRoadCam(w) ? camerasShown : webShown))} places={places} shows={(p) => (p.kind === "camera" ? camerasShown : countersShown)} picked={picked} suburb={suburb} onSuburb={setSuburb} onPlace={pick} />
 
         <div className="inside-left">
         <div className="inside-top inside-float">
@@ -245,12 +266,17 @@ export default function CityInsidePage() {
               </span>
             </div>
           )}
-          {(cams.length > 0 || counters.length > 0) && (
+          {(cams.length > 0 || counters.length > 0 || others.length > 0) && (
             <div className="inside-row inside-shows small">
-              {cams.length > 0 && (
-                <label title="Traffic cameras. The ring's colour is how busy each is against its own average"><input type="checkbox" checked={camerasShown} onChange={(e) => showCameras(e.target.checked)} />
+              {cams.length + roadCams.length > 0 && (
+                <label title="Road cameras. Where vehicles are counted, the ring's colour is how busy each is against its own average"><input type="checkbox" checked={camerasShown} onChange={(e) => showCameras(e.target.checked)} />
                   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" /><rect x="5" y="7" width="6.6" height="5.8" rx="1.2" /><path d="M12.2 9.4 15 7.5v4.8l-2.8-1.9z" /></svg>
-                  Cameras ({cams.length})</label>
+                  Road cameras ({cams.length + roadCams.length})</label>
+              )}
+              {webs.length > 0 && (
+                <label title="Beach, harbour, city and scenery webcams from the main map's Cameras layer, to look at only"><input type="checkbox" checked={webShown} onChange={(e) => showWebs(e.target.checked)} />
+                  <svg className="web" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" /><rect x="5" y="7" width="6.6" height="5.8" rx="1.2" /><path d="M12.2 9.4 15 7.5v4.8l-2.8-1.9z" /></svg>
+                  Webcams ({webs.length})</label>
               )}
               {counters.length > 0 && (
                 <label title={counters.some((p) => p.hourly) ? "Counters in the road, by the hour" : "Counters in the road: daily or yearly averages only, nothing by the hour"}>
@@ -282,7 +308,7 @@ export default function CityInsidePage() {
             {drawer === "list" && subs && <SuburbTable s={subs} measure={measure} setMeasure={(m) => { setMeasure(m); setColourBy(m); show(true); }} picked={suburb} onPick={setSuburb} />}
             {drawer === "trial" && c.country_id === "NZL" && <CountsCard cityId={c.city_id} city={c.name} trialOn={d.trial.state === "running"} onState={onCounts} />}
             {drawer === "trial" && !counting && <TrialCard cityId={c.city_id} nz={c.country_id === "NZL"} trial={d.trial} settings={d.trial_settings} onChange={onTrial} onPick={pick} />}
-            {drawer === "trial" && <CameraList cams={cams} picked={picked} onPick={pick} />}
+            {drawer === "trial" && <CameraList cams={cams} webcams={others} picked={picked} onPick={pick} />}
             {drawer === "about" && (
               <section className="inside-panel small">
                 <p style={{ marginTop: 0 }}>Click a road, a camera or a road counter to open its card on the right, and a second to compare. Click a suburb for its figures.</p>
@@ -307,7 +333,8 @@ export default function CityInsidePage() {
             {suburb && subs && <div className="inside-float inside-suburb"><SuburbCard s={subs} id={suburb} place={linkedPlace} onClose={() => setSuburb(null)} /></div>}
             {picked.map((pid, i) => (
               <div key={pid} className="inside-float">
-                <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} week={week} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />
+                {pid.startsWith("web:") ? others.filter((w) => w.id === pid).map((w) => <WebcamCard key={pid} w={w} slot={i === 0 ? "A" : "B"} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />)
+                : <PlaceCard id={pid} slot={i === 0 ? "A" : "B"} hour={hour} weekend={weekend} week={week} onClear={() => setPicked((p) => p.filter((x) => x !== pid))} />}
               </div>
             ))}
           </div>

@@ -7,11 +7,13 @@
 import type * as echarts from "echarts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AskButton from "@/components/AskButton";
+import CameraView from "@/components/CameraView";
+import { CAMERA_KIND } from "@/lib/layers";
 import EChart from "@/components/EChart";
 import {
   busyColour, BUSY_KEY, bytesText, FIRST_HOUR, hourText, IN_WEEK, insideApi, LAST_HOUR, pctText, placeAt, SLOW_KEY, slowColour, slowerColour, slowerText,
-  speedAt, trialPicture, WEEK_LABEL,
-  type Counts, type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Week, type WeekKind,
+  isRoadCam, speedAt, trialPicture, WEEK_LABEL,
+  type Counts, type Inside, type Place, type PlaceDetail, type RoadsToday, type Suburbs, type Trial, type Webcam, type Week, type WeekKind,
 } from "@/lib/cityinside";
 import { dayText, formatValue } from "@/lib/format";
 
@@ -217,7 +219,7 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
       <p className="small inside-muted" style={{ margin: "2px 0 6px" }}>{d.source}{d.about ? ` · ${d.about}` : ""}{d.days ? ` · ${d.days} day${d.days === 1 ? "" : "s"} kept${d.week ? ` ${IN_WEEK[d.week]}` : ""}` : ""}</p>
       {camera && <CameraPicture d={d} hour={hour} />}
       {camera && !d.rows?.length ? (
-        <p className="small">{d.counted ? "The first counts come with the next round of the cameras."
+        <p className="small">{d.missed ? missedText(d.missed) : d.counted ? "The first counts come with the next round of the cameras."
           : "Vehicles are not counted in this camera. To count them, open Camera counts and start counting in all the cameras."}</p>
       ) : d.hourly ? (
         <>
@@ -228,6 +230,7 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
               {d.peak_hour !== null && d.peak_hour !== undefined && d.days > 1 ? <span className="small inside-muted"> · slowest at {hourText(d.peak_hour)}</span> : null}
             </p>
           ) : <p style={{ margin: "4px 0" }}>
+            {d.missed && <><b>{missedText(d.missed)}</b> </>}
             At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
           </p>}
@@ -242,6 +245,23 @@ export function PlaceCard({ id, slot, hour, weekend, week, onClear }: { id: stri
           <p className="caption">A road counter, not a camera. It has no figures by the hour, so it doesn&apos;t change with the time of day.</p>
         </>
       )}
+    </section>
+  );
+}
+
+const missedText = (why: "down" | "failed") => (why === "down" ? "NZTA says this camera is down, so it is not being counted now. It is tried again every round, and left out of the averages, not counted as empty."
+  : "Its picture could not be read in the last round, so that round has no count for it.");
+
+// A camera that is only looked at: a webcam (beach, harbour, city, scenery) or another country's road camera.
+export function WebcamCard({ w, slot, onClear }: { w: Webcam; slot: "A" | "B"; onClear: () => void }) {
+  return (
+    <section className="inside-panel inside-place">
+      <div className="inside-row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}><span className="inside-slot">{slot}</span> {w.cam.name ?? "Webcam"}</h3>
+        <button className="link small" onClick={onClear}>Remove</button>
+      </div>
+      <CameraView cam={{ ...w.cam, lng: w.lon, lat: w.lat }} wallButton />
+      <p className="caption" style={{ marginBottom: 0 }}>Only shown here. Nothing is counted in it.</p>
     </section>
   );
 }
@@ -291,8 +311,10 @@ function CameraPicture({ d, hour }: { d: PlaceDetail; hour: number }) {
   );
 }
 
+const webKind = (w: Webcam) => (isRoadCam(w) ? "Road camera" : `Webcam, ${(CAMERA_KIND[w.cam.kind ?? ""]?.label ?? "other").toLowerCase()}`);
+
 // Every camera in reach by name, to open without hunting for it on the map.
-export function CameraList({ cams, picked, onPick }: { cams: Place[]; picked: string[]; onPick: (id: string) => void }) {
+export function CameraList({ cams, webcams, picked, onPick }: { cams: Place[]; webcams: Webcam[]; picked: string[]; onPick: (id: string) => void }) {
   const [q, setQ] = useState("");
   const counted = cams.some((c) => c.average !== null);
   const rows = useMemo(() => {
@@ -300,11 +322,16 @@ export function CameraList({ cams, picked, onPick }: { cams: Place[]; picked: st
     return cams.filter((c) => !want || `${c.name} ${c.about ?? ""}`.toLowerCase().includes(want))
       .sort((a, b) => (b.average ?? -1) - (a.average ?? -1) || (a.name ?? "").localeCompare(b.name ?? "", "en", { numeric: true }));
   }, [cams, q]);
-  if (!cams.length) return null;
+  const others = useMemo(() => {
+    const want = q.trim().toLowerCase();
+    return webcams.filter((w) => !want || `${w.cam.name} ${w.cam.about ?? ""} ${webKind(w)}`.toLowerCase().includes(want))
+      .sort((a, b) => Number(isRoadCam(a)) - Number(isRoadCam(b)) || (a.cam.name ?? "").localeCompare(b.cam.name ?? "", "en", { numeric: true }));
+  }, [webcams, q]);
+  if (!cams.length && !webcams.length) return null;
   return (
     <section className="inside-panel">
       <div className="inside-row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-        <h3 style={{ margin: 0 }}>All {cams.length} cameras</h3>
+        <h3 style={{ margin: 0 }}>All {cams.length + webcams.length} cameras</h3>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a camera" aria-label="Find a camera" style={{ width: 150 }} />
       </div>
       <div className="inside-table">
@@ -314,12 +341,18 @@ export function CameraList({ cams, picked, onPick }: { cams: Place[]; picked: st
             {rows.map((c) => (
               <tr key={c.id} className={picked.includes(c.id) ? "on" : ""}>
                 <td><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(c.id)}>{c.name}</button>{c.about ? <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{c.about}</div> : null}</td>
-                {counted && <><td className="num">{c.average ?? "–"}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
+                {counted && <><td className="num" title={c.missed ? missedText(c.missed) : undefined}>{c.missed === "down" ? "down" : c.average ?? "–"}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
+              </tr>
+            ))}
+            {others.map((w) => (
+              <tr key={w.id} className={picked.includes(w.id) ? "on" : ""}>
+                <td colSpan={counted ? 3 : 1}><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(w.id)}>{w.cam.name}</button>
+                  <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{webKind(w)}{w.cam.about ? ` · ${w.cam.about}` : ""}</div></td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="small inside-muted">No camera matches.</p>}
+        {!rows.length && !others.length && <p className="small inside-muted">No camera matches.</p>}
       </div>
     </section>
   );

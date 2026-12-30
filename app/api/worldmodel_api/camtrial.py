@@ -125,12 +125,16 @@ def notice(img: Image.Image) -> bool:
     return float((np.asarray(img.convert("L")) < 12).mean()) > NOTICE
 
 
+class Down(OSError):
+    """NZTA shows its notice instead of a picture."""
+
+
 def opened(content: bytes) -> Image.Image:
-    """A camera's picture; OSError when it is not one, or is NZTA's notice."""
+    """A camera's picture; OSError when it is not one, Down when it is NZTA's notice."""
     img = Image.open(io.BytesIO(content))
     img.load()
     if notice(img):
-        raise OSError("the camera is not available just now")
+        raise Down("the camera is not available just now")
     return img
 
 

@@ -10,7 +10,7 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { addPmtilesProtocol, quietMapErrors } from "@/lib/basemap";
-import { buildingColour, busyExpression, rampFor, sunAt, type Place, type Roads, type Suburbs } from "@/lib/cityinside";
+import { buildingColour, busyExpression, isRoadCam, rampFor, sunAt, type Place, type Roads, type Suburbs, type Webcam } from "@/lib/cityinside";
 import { startMap } from "@/lib/startmap";
 
 export type MapColour = { kind: "busy" } | { kind: "measure"; id: string; breaks: number[] } | { kind: "none" };
@@ -22,7 +22,7 @@ type Props = {
   lat: number; lon: number; km: number; dark: boolean; hour: number; hx: number; kinds: string | null; from: Camera | null; outlines: boolean; skyline: GeoJSON.FeatureCollection | null;
   suburbs: Suburbs | null; suburbPct: Record<string, number | null>; colour: MapColour;
   roads: RoadLine[];
-  places: (Place & { pct: number | null; colour: string })[]; shows: (p: Place) => boolean; picked: string[]; suburb: string | null;
+  webcams: Webcam[]; places: (Place & { pct: number | null; colour: string })[]; shows: (p: Place) => boolean; picked: string[]; suburb: string | null;
   onSuburb: (id: string) => void; onPlace: (id: string) => void; onKinds?: (ok: boolean) => void;
 };
 
@@ -32,6 +32,7 @@ const STYLE = (dark: boolean) => `https://tiles.openfreemap.org/styles/${dark ? 
 // a whole city centre is 3D from about zoom 10.
 const SKYLINE_FROM = 9.5;
 const DETAIL_FROM = 14;
+const WEBCAM = "#1098ad";
 const KINDS_FROM = 14;
 
 function boxAround(lat: number, lon: number, km: number): [[number, number], [number, number]] {
@@ -135,9 +136,14 @@ export default function CityInsideMap(p: Props) {
     }
     const pts = (camera: boolean) => ({ type: "FeatureCollection" as const, features: q.places.filter((x) => x.kind === (camera ? "camera" : "road") && (q.shows(x) || q.picked.includes(x.id)))
       .map((x) => ({ type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [x.lon, x.lat] },
-        properties: { id: x.id, colour: x.colour, hourly: x.hourly, picked: q.picked.includes(x.id), name: x.name ?? "" } })) });
+        properties: { id: x.id, colour: x.colour, hourly: x.hourly, down: !!x.missed, web: false, picked: q.picked.includes(x.id), name: x.name ?? "" } })) });
+    const cams = pts(true);
+    for (const w of q.webcams) {
+      cams.features.push({ type: "Feature", geometry: { type: "Point", coordinates: [w.lon, w.lat] },
+        properties: { id: w.id, colour: "#7d8697", hourly: false, down: false, web: !isRoadCam(w), picked: q.picked.includes(w.id), name: w.cam.name ?? "" } });
+    }
     (m.getSource("inside-places") as GeoJSONSource | undefined)?.setData(pts(false));
-    (m.getSource("inside-cameras") as GeoJSONSource | undefined)?.setData(pts(true));
+    (m.getSource("inside-cameras") as GeoJSONSource | undefined)?.setData(cams);
   };
 
   useEffect(() => {
@@ -206,17 +212,20 @@ export default function CityInsideMap(p: Props) {
           paint: { "circle-radius": ["case", ["get", "picked"], 7, ["get", "hourly"], 5, 3], "circle-color": ["get", "colour"],
             "circle-stroke-color": ["case", ["get", "picked"], "#ffffff", props.current.dark ? "rgba(0,0,0,0)" : "#ffffff"],
             "circle-stroke-width": ["case", ["get", "picked"], 2.5, props.current.dark ? 0 : 1] } });
-        // Cameras: a disc with a camera on it, ringed in the colour of how busy it is now.
+        // Road cameras: a disc with a camera on it, ringed in the colour of how busy it is now. Webcams: a teal disc.
         const grow = (z9: number, z12: number, z15: number) => ["interpolate", ["linear"], ["zoom"], 9, z9, 12, z12, 15, z15] as unknown as maplibregl.ExpressionSpecification;
         const picked = (a: number, b: number) => ["case", ["get", "picked"], a, b] as unknown as maplibregl.ExpressionSpecification;
         const sign = q.dark ? "#ffffff" : "#212529";
         if (!m.hasImage("inside-camera")) m.addImage("inside-camera", cameraSign(sign), { pixelRatio: 3 });
+        if (!m.hasImage("inside-webcam")) m.addImage("inside-webcam", cameraSign("#ffffff"), { pixelRatio: 3 });
         m.addSource("inside-cameras", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "inside-camera-ring", type: "circle", source: "inside-cameras",
           paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, picked(8, 5), 12, picked(13, 9), 15, picked(16, 12)] as unknown as maplibregl.ExpressionSpecification,
-            "circle-color": q.dark ? "#12151c" : "#ffffff", "circle-stroke-color": ["case", ["get", "picked"], "#ff922b", ["get", "colour"]], "circle-stroke-width": picked(4, 2.5) } });
+            "circle-color": ["case", ["get", "web"], WEBCAM, q.dark ? "#12151c" : "#ffffff"], "circle-opacity": ["case", ["get", "down"], 0.55, 1], "circle-stroke-opacity": ["case", ["get", "down"], 0.45, 1],
+            "circle-stroke-color": ["case", ["get", "picked"], "#ff922b", ["get", "web"], "#ffffff", ["get", "colour"]], "circle-stroke-width": ["case", ["get", "picked"], 4, ["get", "web"], 1.5, 2.5] } });
         m.addLayer({ id: "inside-camera", type: "symbol", source: "inside-cameras",
-          layout: { "icon-image": "inside-camera", "icon-size": grow(0.5, 0.85, 1.1), "icon-allow-overlap": true, "icon-ignore-placement": true } });
+          layout: { "icon-image": ["case", ["get", "web"], "inside-webcam", "inside-camera"], "icon-size": grow(0.5, 0.85, 1.1), "icon-allow-overlap": true, "icon-ignore-placement": true },
+          paint: { "icon-opacity": ["case", ["get", "down"], 0.4, 1] } });
         for (const source of ["inside-places", "inside-cameras"]) {
           m.addLayer({ id: `${source}-label`, type: "symbol", source, filter: ["get", "picked"],
             layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.5], "text-anchor": "top", "text-font": ["Noto Sans Regular"] },
