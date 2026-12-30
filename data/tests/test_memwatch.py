@@ -109,6 +109,7 @@ def test_a_real_build_notes_steps_dbt_models_and_duckdb(tmp_path, monkeypatch, q
     names = {s["name"] for s in d["stages"]}
     assert {"build: sources", "build: dbt models and tests", "build: checks"} <= names
     assert any(n.startswith("after: ") for n in names)
+    assert not d["peak_stage"].endswith("between steps") or "between" in max(d["stages"], key=lambda s: s["peak"])["name"]
     assert d["models"] and all(m["peak"] > 0 and "seconds" in m for m in d["models"])
     # the log record points at the memory file
     from worldmodel_contract import local

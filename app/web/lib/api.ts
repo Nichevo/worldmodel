@@ -818,6 +818,7 @@ export type Settings = {
   speed_slow_page_s: number;
   speed_slow_layer_s: number;
   speed_keep_days: number;
+  build_memory_gb: number; // most memory the database may hold in a rebuild (0 = no limit)
   memory_record: boolean; // note the memory each refresh and build uses (Data status > Refreshes)
   db_threads: number; // CPU threads for the API's warehouse reads (0 = every core)
   api_readers: number; // extra API processes that only answer reads (0 = one process); next start.bat

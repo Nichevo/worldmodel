@@ -661,6 +661,7 @@ SETTINGS: dict[str, object] = {
     "speed_slow_page_s": 5,          # a page slower than this (opening to its last data drawn) is listed as slow
     "speed_slow_layer_s": 5,         # a map layer slower than this (ticked to drawn) is listed as slow
     "speed_keep_days": 30,           # days of timings kept in var/reports/speed (sweeps are kept 20 deep)
+    "build_memory_gb": 24,           # most memory (GB) the database may hold while a rebuild runs; past it, it works from disk (slower); 0 = no limit of ours (DuckDB's own, 80% of the PC)
     "memory_record": True,           # note the memory each refresh and build uses, per stage (var/reports/memory); off: Data status > Refreshes shows no memory and gives no note when a run uses far more than usual
     "db_threads": 4,                 # CPU threads the API's warehouse reads may use at once; 0 = every core (DuckDB's own default)
     "api_readers": 3,                # extra copies of the API that only answer calls that read, behind the same address; 0 = one process as before (next start.bat)
@@ -743,7 +744,7 @@ RANGES = {"weather_grid_from": (1940, 2020), "projects_per_month": (0, 1000), "s
           "inbox_downloads_days": (1, 365), "backup_keep": (1, 100), "backup_full_days": (1, 90), "address_check_days": (0, 90), "backup_big_mb": (0, 100_000),
           "nas_backup_days": (1, 90), "nas_backup_full_days": (7, 365), "nas_backup_keep": (1, 52), "nas_backup_big_mb": (0, 100_000),
           "api_daily_limit": (10, 1_000_000), "cds_wait_minutes": (0, 120), "background_idle_minutes": (0, 60), "quiet_hours_from": (0, 23), "quiet_hours_to": (0, 23),
-          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "api_readers": (0, 6), "api_readers_paused": (0, 6)}
+          "speed_slow_api_s": (0.1, 600), "speed_slow_page_s": (0.5, 600), "speed_slow_layer_s": (0.5, 600), "speed_keep_days": (1, 365), "db_threads": (0, 256), "build_memory_gb": (0, 1024), "api_readers": (0, 6), "api_readers_paused": (0, 6)}
 WARN_AT, CRITICAL_AT = 0.80, 0.95
 
 # Disk categories, in display order. "pictures" is media/ and has its own limit.
