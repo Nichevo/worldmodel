@@ -14,6 +14,7 @@ import { timeText } from "@/lib/format";
 export type CameraProps = {
   id: string; name?: string; kind?: string; source?: string; about?: string; direction?: string; offline?: boolean;
   image?: string; images?: string[]; video?: string; stream?: string; player?: string; page?: string; categories?: string[];
+  owner?: string; page_only?: boolean;   // a camera on its owner's own page; page_only: may only be watched there
   lng?: number; lat?: number;
 };
 
@@ -47,17 +48,17 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
 
   // Agency pictures: ask again every minute (a new query string gets past the browser's copy).
   useEffect(() => {
-    if (windy || mode !== "picture") return;
+    if (windy || cam.page_only || mode !== "picture") return;
     const t = setInterval(() => { if (!document.hidden) { setTick((n) => n + 1); setAt(new Date()); } }, REFRESH);
     return () => clearInterval(t);
-  }, [windy, mode]);
+  }, [windy, mode, cam.page_only]);
   useEffect(() => setBroken(false), [tick, view]);
 
   const pictures = Array.isArray(cam.images) && cam.images.length ? cam.images : cam.image ? [cam.image] : [];
   const base = windy ? (fresh?.image ?? null) : pictures[view] ?? null;
   const src = base && !windy && tick ? `${base}${base.includes("?") ? "&" : "?"}t=${tick}` : base;
   const player = fresh?.player ?? cam.player;
-  const src0 = SOURCE[cam.source ?? ""];
+  const src0 = cam.owner ? { name: cam.owner, page: cam.page } : SOURCE[cam.source ?? ""];
   const kind = CAMERA_KIND[cam.kind ?? ""]?.label;
 
   return (
@@ -66,7 +67,7 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
         {[kind, cam.direction, cam.about, Array.isArray(cam.categories) ? cam.categories.join(", ") : null].filter(Boolean).join(" · ")}
         {cam.offline ? " · the owner marks it offline" : ""}
       </p>}
-      {wallButton && (
+      {wallButton && !cam.page_only && (
         <p className="small" style={{ margin: "0 0 4px" }}>
           <button className="small" onClick={() => toggleWall(cam)}
             title={onWall ? "Take this camera off the camera wall" : `Watch this camera beside others on the camera wall (up to ${WALL_MAX}; ctrl-click a camera on the map does the same)`}>
@@ -83,7 +84,12 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
           )}
         </div>
       )}
-      <Expandable title={cam.name ?? "Camera"}>{() => (mode === "clip" && cam.video ? (
+      {cam.page_only ? (
+        <p className="small" style={{ margin: "6px 0" }}>
+          <a className="camera-out" href={cam.page} target="_blank" rel="noreferrer">Watch it on {cam.owner ?? "the owner"}&apos;s page ↗</a>
+          <span className="muted" style={{ display: "block", marginTop: 4 }}>This camera can only be watched there, so its picture is not shown here.</span>
+        </p>
+      ) : <Expandable title={cam.name ?? "Camera"}>{() => (mode === "clip" && cam.video ? (
         <video className="camera-media" src={cam.video} poster={cam.image} controls autoPlay muted loop playsInline />
       ) : mode === "live" && cam.stream ? (
         <LiveStream url={cam.stream} poster={cam.image} />
@@ -100,15 +106,15 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
           onError={() => setBroken(true)} />
       ) : (
         <p className="small">The picture did not load: the camera may be offline or its owner may be updating it. Try again in a minute.</p>
-      ))}</Expandable>
+      ))}</Expandable>}
       {pictures.length > 1 && mode === "picture" && (
         <div className="small" style={{ display: "flex", gap: 8, marginTop: 4 }}>View:{pictures.map((_, i) => (
           <button key={i} className={`link small${i === view ? " on" : ""}`} onClick={() => setView(i)}>{i + 1}</button>))}</div>
       )}
       <p className="small muted" style={{ margin: "4px 0 0", fontSize: compact ? 11 : undefined }}>
-        {!windy && mode === "picture" ? `${compact ? "" : "Checked "}${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${compact ? "" : ", again every minute"}. ` : ""}
+        {!windy && !cam.page_only && mode === "picture" ? `${compact ? "" : "Checked "}${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${compact ? "" : ", again every minute"}. ` : ""}
         {windy && fresh?.updated ? `Picture from ${timeText(fresh.updated)}. ` : ""}
-        {src0 && (src0.page ? <a href={windy ? (fresh?.page ?? cam.page ?? src0.page) : src0.page} target="_blank" rel="noreferrer">{src0.name}</a> : src0.name)}
+        {src0 && !cam.page_only && (src0.page ? <a href={windy ? (fresh?.page ?? cam.page ?? src0.page) : src0.page} target="_blank" rel="noreferrer">{src0.name}</a> : src0.name)}
       </p>
     </div>
   );

@@ -261,7 +261,7 @@ export function WebcamCard({ w, slot, onClear }: { w: Webcam; slot: "A" | "B"; o
         <button className="link small" onClick={onClear}>Remove</button>
       </div>
       <CameraView cam={{ ...w.cam, lng: w.lon, lat: w.lat }} wallButton />
-      <p className="caption" style={{ marginBottom: 0 }}>Only shown here. Nothing is counted in it.</p>
+      <p className="caption" style={{ marginBottom: 0 }}>{w.cam.page_only ? "" : "Only shown here. "}Nothing is counted in it.</p>
     </section>
   );
 }
@@ -347,7 +347,7 @@ export function CameraList({ cams, webcams, picked, onPick }: { cams: Place[]; w
             {others.map((w) => (
               <tr key={w.id} className={picked.includes(w.id) ? "on" : ""}>
                 <td colSpan={counted ? 3 : 1}><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(w.id)}>{w.cam.name}</button>
-                  <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{webKind(w)}{w.cam.about ? ` · ${w.cam.about}` : ""}</div></td>
+                  <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{webKind(w)}{w.cam.about ? ` · ${w.cam.about}` : ""}{w.cam.page_only ? " · opens on its own page" : ""}</div></td>
               </tr>
             ))}
           </tbody>

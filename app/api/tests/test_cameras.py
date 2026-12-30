@@ -5,7 +5,7 @@ asked only with a key. Network calls are replaced."""
 import httpx
 import pytest
 
-from worldmodel_api import cameras
+from worldmodel_api import cameras, local_cameras
 
 NZTA = {"type": "FeatureCollection", "lastUpdated": 1795638212, "features": [
     {"type": "Feature", "properties": {"ClassName": "TrafficCamera", "ExternalId": 709, "Name": "SH1 Memorial Ave North",
@@ -65,8 +65,12 @@ def mock(calls: list, *, windy=WINDY, nzta_status=200):
     return httpx.Client(transport=httpx.MockTransport(handle))
 
 
+BUILT_IN = local_cameras.ROWS
+
+
 @pytest.fixture(autouse=True)
 def no_keys(monkeypatch, tmp_path):
+    monkeypatch.setattr(local_cameras, "ROWS", [])        # the built-in list has its own test
     monkeypatch.setenv("WORLDMODEL_HOME", str(tmp_path))  # saved camera lists go to a scratch folder
     for k in ("WINDY_WEBCAMS_API_KEY", "TFNSW_API_KEY", "QLDTRAFFIC_API_KEY"):
         monkeypatch.delenv(k, raising=False)
@@ -238,3 +242,18 @@ def test_a_california_district_that_times_out_keeps_its_last_cameras():
 
     got = cameras.read_list("caltrans", httpx.Client(transport=httpx.MockTransport(handle)), old=old)
     assert sorted(c["properties"]["id"] for c in got) == ["caltrans:4-9", "caltrans:7-1"]
+
+
+def test_auckland_owners_cameras_are_built_in(tmp_path, monkeypatch):
+    monkeypatch.setattr(local_cameras, "ROWS", BUILT_IN)
+    calls: list = []
+    got = cameras.Cameras(tmp_path).get(174.5, -37.05, 175.0, -36.65, client=mock(calls))
+    mine = {f["properties"]["id"]: f for f in got["features"] if f["properties"]["source"] == "local"}
+    shown, away = mine["local:surf-takapuna"]["properties"], mine["local:akarana"]["properties"]
+    assert shown["image"].startswith("https://") and shown["owner"] and "page_only" not in shown
+    assert away["page_only"] and "image" not in away and away["page"].startswith("https://")  # its terms keep it on the club's page
+    assert "local:surf-muriwai" not in mine                                                   # out of view
+    assert not any("windsurf" in c or "rayc" in c for c in calls)                             # the server asks the owners for nothing
+    every = local_cameras.features()
+    assert len({f["properties"]["id"] for f in every}) == len(every)
+    assert not any("youtu" in str(f) for f in every)

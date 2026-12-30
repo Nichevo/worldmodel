@@ -1640,7 +1640,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };
   if (m.id === "live_military") return s.live_military_planes ? { ok: true, why: "", source: "adsb.lol volunteer receivers, the area in view, once a minute" }
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };
-  if (m.id === "live_cameras") return s.live_cameras ? { ok: true, why: "", source: "Road agencies' public cameras (lists kept six hours) and Windy webcams with a free key, the area in view" }
+  if (m.id === "live_cameras") return s.live_cameras ? { ok: true, why: "", source: "Road agencies' public cameras (lists kept six hours), Auckland clubs' and beaches' own webcams, and Windy webcams with a free key, the area in view" }
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };
   if (m.id === "conflict_events") return { ok: true, why: "", source: "UCDP and ACLED, the area in view (a refresh loads them; ACLED needs a free account)" };
   if (m.id === "front_line") return { ok: true, why: "", source: "DeepStateMap via GitHub (a refresh loads it)" };
