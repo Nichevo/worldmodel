@@ -30,7 +30,7 @@ from pathlib import Path
 
 import httpx
 import numpy as np
-from worldmodel_contract import local
+from worldmodel_contract import local, nzdays
 from worldmodel_contract import suburbs as S
 
 from worldmodel_api import camtrial
@@ -214,7 +214,8 @@ class Counts(UsualWeeks):
 
     def sites(self, kind: str | None = None) -> list[dict]:
         """Each camera with its usual week: vehicles in view by hour for each day of the week, under the dates in
-        WEEK_DAYS. Without a kind, the one that shows()."""
+        WEEK_DAYS. Without a kind, the one that shows(). Its average (base) is over every kind of week kept, so that
+        a holiday hour can be set beside the same hour in term time."""
         kept = self._get("cameras.json")
         city, missed = self._get("state.json").get("city_id"), self._status().get("missed") or {}
         with self.lock:
@@ -222,13 +223,16 @@ class Counts(UsualWeeks):
             kind = kind or self.shows()
             week = self._week(kind)
             new, old = self._kept_days(kind)
+            # By hour first, so a kind of week with only some hours kept doesn't pull the average to those hours.
+            base = mean_of(mean_of(np.stack([mean_of(self._week(k)[:5, FIRST:LAST + 1]) for k in nzdays.WEEKS])))
         out = []
         for i, cid in enumerate(kept.get("ids") or []):
             c = kept["cameras"][cid]
             has = ~np.isnan(week[:, :, i]) if i < week.shape[2] else np.zeros((7, 24), dtype=bool)
             days = {WEEK_DAYS[w]: [round(float(x), 2) if ok else None for x, ok in zip(week[w, :, i], has[w])] for w in range(7) if has[w].any()}
             out.append({"id": f"cam:{cid}", "name": c.get("name"), "about": c.get("about"), "kind": "camera", "hourly": True, "lat": c["lat"], "lon": c["lon"],
-                        "unit": "vehicles in view", "days": days, "days_kept": len(new or old), "week": kind, "source": SOURCE, "image": c.get("image"),
+                        "unit": "vehicles in view", "days": days, "days_kept": len(new or old), "week": kind,
+                        "base": float(base[i]) if i < len(base) and base[i] > 0 else None, "source": SOURCE, "image": c.get("image"),
                         "city_id": city, "missed": missed.get(cid)})
         return out
 
@@ -292,6 +296,17 @@ def sites(kind: str | None = None) -> list[dict]:
         for x in c.sites(kind):
             seen.setdefault(x["id"], x)
     return list(seen.values())
+
+
+def counted(ids: set[str]) -> dict[str, dict[str, list[bool]]]:
+    """For each kind of week, which shown hours have counts from any city that counts one of these cameras, on weekdays
+    and at the weekend."""
+    got = [c for c in cities() if ids & {f"cam:{x}" for x in c._get("cameras.json").get("ids") or []}]
+    out = {}
+    for k in nzdays.WEEKS if got else ():
+        days = [c.day(k) for c in got]
+        out[k] = {part: [any(v is not None for v in h) for h in zip(*(d[part] for d in days))] for part in ("weekday", "weekend")}
+    return out
 
 
 def picture(cam_id: str, hour: str) -> Path | None:

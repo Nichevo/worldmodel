@@ -95,10 +95,12 @@ def camera_sites(week: str | None = None, others: bool = True) -> list[dict]:
 
 def all_sites(within: tuple[float, float, float] | None = None, week: str | None = None) -> list[dict]:
     """Every counting place (or only those within km of lat, lon)."""
-    cams = camera_sites(week, not within or in_box(within[1], within[0], REGIONS["nzta"]))
+    speeds = speed_sites(within, week)
+    # Without a choice the cameras follow the roads' kind of week, so both are of the same days.
+    cams = camera_sites(week or (speeds[0].get("week") if speeds else None), not within or in_box(within[1], within[0], REGIONS["nzta"]))
     if within:
         cams = near(cams, *within)
-    return cams + speed_sites(within, week) + _road_sites(within)
+    return cams + speeds + _road_sites(within)
 
 
 def _shown(site: dict, v: float | None, digits: int = 1) -> float | None:
@@ -128,8 +130,11 @@ def _weekend(d: str) -> bool:
     return date.fromisoformat(d).weekday() >= 5
 
 
-def base(days: dict, keys: list[str]) -> float | None:
-    """The place's own daytime weekday average (all days when it has no weekdays yet)."""
+def base(site: dict, keys: list[str]) -> float | None:
+    """The place's own daytime weekday average (all days when it has no weekdays yet), or the one it comes with."""
+    if site.get("base"):
+        return site["base"]
+    days = site["days"]
     for pick in (lambda d: not _weekend(d), lambda d: True):
         vals = [v for d in keys if pick(d) for h, v in enumerate(days[d]) if FIRST <= h <= LAST and v is not None]
         if vals and mean(vals) > 0:
@@ -154,7 +159,7 @@ def profile(days: dict, keys: list[str], b: float, weekend: bool) -> list[int | 
 def summary(site: dict) -> dict:
     """A place's figures for the map and the day curve (no squares)."""
     keys = _recent(site["days"]) if site.get("hourly") else []
-    b = base(site["days"], keys) if keys else None
+    b = base(site, keys) if keys else None
     out = {k: site.get(k) for k in ("id", "name", "about", "kind", "lat", "lon", "unit", "source", "hourly", "image")}
     out["days"] = site.get("days_kept", len(keys))
     out["average"] = _shown(site, b)
@@ -205,7 +210,7 @@ def squares(site: dict) -> dict:
     """The place's last seven days hour by hour (per cent against its own average), with unusual hours marked,
     and its average weekday and weekend."""
     keys = _recent(site["days"])
-    b = base(site["days"], keys) if keys else None
+    b = base(site, keys) if keys else None
     out = summary(site)
     if not b:
         out["rows"] = []
@@ -235,7 +240,7 @@ def quiet(site: dict, need: int = 2, start: int = 7, end: int = 18, weekend: boo
     days: how far under the place's average each is, and on how many days it was quieter than that day's own
     start-to-end average."""
     keys = [d for d in _recent(site["days"]) if _weekend(d) == weekend]
-    b = base(site["days"], _recent(site["days"])) if keys else None
+    b = base(site, _recent(site["days"])) if keys else None
     if not b or need < 1 or end - start < need:
         return []
     days = site["days"]
@@ -261,7 +266,8 @@ def city(lat: float, lon: float, km: float, suburbs: list[dict] | None = None, w
     """A city's counting places, the whole city's day, and which place each suburb takes its colour from. Where
     there are stretches of road with speeds, the day is how much longer driving them all takes than at full speed;
     elsewhere it is the mean of the hourly places against their own averages. week picks the kind of week the
-    stretches are shown for (else this week's kind); week_curves has the day in every kind, to set side by side."""
+    stretches are shown for (else this week's kind); week_curves has the day in every kind, to set side by side,
+    and camera_weeks says which hours the cameras have counts for."""
     sites = all_sites((lat, lon, km * 1.25), week)
     lines = {s["id"]: s["line"] for s in sites if s.get("kind") == "speed"}
     places = [summary(s) for s in sites]
@@ -289,7 +295,8 @@ def city(lat: float, lon: float, km: float, suburbs: list[dict] | None = None, w
     weeks = {k: roadspeeds.SPEEDS.slower(k, speeds) for k in nzdays.WEEKS} if speeds else {}
     shown = speeds[0]["week"] if speeds else None
     return {"hours": HOURS, "places": places, "hourly_count": len(hourly), "curve_of": "speed" if speeds else "count", "week": shown,
-            "week_curves": weeks, "curve": weeks[shown] if shown else {"weekday": curve("weekday"), "weekend": curve("weekend")}, "suburb_place": link}
+            "week_curves": weeks, "camera_weeks": camcounts.counted({p["id"] for p in places if p["kind"] == "camera"}),
+            "curve": weeks[shown] if shown else {"weekday": curve("weekday"), "weekend": curve("weekend")}, "suburb_place": link}
 
 
 def site(site_id: str, week: str | None = None) -> dict | None:

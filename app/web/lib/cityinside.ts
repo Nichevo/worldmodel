@@ -76,6 +76,7 @@ export type Inside = {
   trial_settings: { cam_trial_cameras?: number; cam_trial_hours?: number; cam_trial_every_min?: number; cam_trial_close?: boolean };
   activity: { hours: number[]; places: Place[]; hourly_count: number; curve_of?: "speed" | "count"; curve: { weekday: (number | null)[]; weekend: (number | null)[] };
     week?: WeekKind | null; week_curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
+    camera_weeks?: Partial<Record<WeekKind, { weekday: boolean[]; weekend: boolean[] }>>;   // the hours the cameras have counts for
     suburb_place: Record<string, string> };
 };
 

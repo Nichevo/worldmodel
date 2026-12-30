@@ -41,7 +41,8 @@ export function todayText(t: RoadsToday, weeks: Week[]): string {
 const WEEK_LINE: Record<WeekKind, string> = { term: "#ff922b", holidays: "#4dabf7", christmas: "#b07cf0" };
 
 // ----------------------------------------------------------------------------- the day bar
-export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, roadsBy, speeds, live, week }: {
+export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curve, places, cityName, suburbs, roadsBy, speeds, live, week, playing, setPlaying }: {
+  playing: boolean; setPlaying: (p: boolean) => void;
   hour: number; setHour: (h: number) => void; weekend: boolean; setWeekend: (w: boolean) => void; view: View; setView: (v: View) => void;
   curve: Inside["activity"]["curve"]; places: number; cityName: string;
   suburbs: boolean;  // suburbs are coloured by how busy they are
@@ -50,7 +51,6 @@ export function DayBar({ hour, setHour, weekend, setWeekend, view, setView, curv
   live: { on: boolean; set: (on: boolean) => void; at: number | null; pct: number | null; roads: number } | null;   // roads' speeds now
   week: { on: WeekKind; set: (w: WeekKind) => void; all: Week[]; today: RoadsToday | null; curves: NonNullable<Inside["activity"]["week_curves"]> } | null;   // the kind of week the speeds are for
 }) {
-  const [playing, setPlaying] = useState(false);
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => setHour(hour >= LAST_HOUR ? FIRST_HOUR : hour + 1), 800);
