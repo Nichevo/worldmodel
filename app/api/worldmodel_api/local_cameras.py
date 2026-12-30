@@ -4,9 +4,9 @@ suburb's sky, an airfield. No agency lists them, so they are typed in here (all 
 
 - With a picture: the owner puts its latest still picture on the open web. The card shows it straight
   from the owner's server, only while the card is open, with the owner named and linked.
-- Page only (page_only): the camera is played on the owner's page by a service whose terms do not
-  allow it to be shown elsewhere (PredictWind's at the yacht clubs, Eden Park's stream), or the owner
-  keeps all rights. The card says so and links to that page.
+- Page only (page_only): the card links to the owner's page and shows no picture. The yacht clubs'
+  cameras run on PredictWind, whose terms do not allow its content to be shown elsewhere; the tennis
+  club keeps all rights; Eden Park says nothing either way about its stream, so it is left there.
 
 Nothing is fetched by the server, saved or counted. YouTube streams are left out on purpose.
 Few owners say exactly where the camera stands: most are placed at the beach, club or suburb.

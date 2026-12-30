@@ -14,7 +14,7 @@ import { timeText } from "@/lib/format";
 export type CameraProps = {
   id: string; name?: string; kind?: string; source?: string; about?: string; direction?: string; offline?: boolean;
   image?: string; images?: string[]; video?: string; stream?: string; player?: string; page?: string; categories?: string[];
-  owner?: string; page_only?: boolean;   // a camera on its owner's own page; page_only: may only be watched there
+  owner?: string; page_only?: boolean;   // a camera on its owner's own page; page_only: linked, not shown
   lng?: number; lat?: number;
 };
 
@@ -87,7 +87,7 @@ export default function CameraView({ cam, wallButton = false, compact = false }:
       {cam.page_only ? (
         <p className="small" style={{ margin: "6px 0" }}>
           <a className="camera-out" href={cam.page} target="_blank" rel="noreferrer">Watch it on {cam.owner ?? "the owner"}&apos;s page ↗</a>
-          <span className="muted" style={{ display: "block", marginTop: 4 }}>This camera can only be watched there, so its picture is not shown here.</span>
+          <span className="muted" style={{ display: "block", marginTop: 4 }}>This camera plays on its owner&apos;s own page, so its picture is not shown here.</span>
         </p>
       ) : <Expandable title={cam.name ?? "Camera"}>{() => (mode === "clip" && cam.video ? (
         <video className="camera-media" src={cam.video} poster={cam.image} controls autoPlay muted loop playsInline />

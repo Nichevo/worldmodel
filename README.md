@@ -733,7 +733,7 @@ Detail from the OSINT communities (all switchable in Settings > Fighting, wars, 
   coasts in view). Click one for its latest picture (asked again every minute), TfL's short
   clips, Caltrans' live video or Windy's live and timelapse player. Round Auckland, webcams that
   clubs, beaches and an airfield publish on their own pages are built in (`local_cameras.py`);
-  those that may only be watched there open on the owner's page. An agency's list is read
+  the others open on their owner's page. An agency's list is read
   only when the view reaches it and kept six hours; nothing is saved. Off in Settings > Transport.
 - **CrisisWatch**: each month's rating shows what these sources recorded that month, and a
   month whose rating and recorded violence point different ways is marked for a second look.
