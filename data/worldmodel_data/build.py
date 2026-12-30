@@ -21,7 +21,7 @@ from pathlib import Path
 
 import duckdb
 
-from worldmodel_contract import SCHEMA_VERSION, catalogue, estimates, sureness
+from worldmodel_contract import SCHEMA_VERSION, catalogue, estimates, local, sureness
 from worldmodel_contract.schema import TABLES
 from worldmodel_data import memwatch
 from worldmodel_data import (__version__, cities, crowd_tables, episodes, fields, gates, history, hospitals, layer_tables, mines, nature_tables, network_tables,
@@ -106,9 +106,10 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
         clock[0] = now
         memwatch.ended(f"build: {step}")  # and the most memory it used (Data status > Refreshes)
 
+    limit = memory_limit(paths)
     memwatch.begin("build: sources")
     try:
-        con = duckdb.connect(str(tmp))
+        con = _connect(tmp, limit)
         db = memwatch.add_db(con)
         try:
             left_out = _load_sources(con, paths, manifests, cache)
@@ -117,13 +118,13 @@ def build(paths: Paths, allow_shrink: bool = False, reuse: bool = True) -> Build
             con.close()
         lap("sources")
 
-        dbt_ok, checks, dbt_slow = _run_dbt(tmp)
+        dbt_ok, checks, dbt_slow = _run_dbt(tmp, limit)
         lap("dbt models and tests")
         if dbt_slow:
             checks.append(gates.Check("build:dbt_timing", "build", "info", "Slowest data models: "
                                       + ", ".join(f"{n} {t:.0f} s" for n, t in dbt_slow)))
 
-        con = duckdb.connect(str(tmp))
+        con = _connect(tmp, limit)
         db = memwatch.add_db(con)
         try:
             if dbt_ok:  # the Python gates read tables dbt skips once a test fails
@@ -490,13 +491,37 @@ def _create(name: str) -> str:
     return f"CREATE TABLE src.{name} ({cols})"
 
 
-def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check], list[tuple[str, float]]]:
+def memory_limit(paths: Paths) -> str | None:
+    """The most memory DuckDB may hold while building (setting build_memory_gb), as DuckDB writes it; None
+    leaves DuckDB's own limit, 80% of the PC's memory, which is also never gone over. Past the limit DuckDB
+    works from disk, so a step gets slower rather than bigger."""
+    try:
+        gb = float(local.load_settings(paths.home).get("build_memory_gb", 24) or 0)
+    except (TypeError, ValueError):
+        gb = 24.0
+    total = memwatch.system_memory().get("total")
+    if gb <= 0 or (total and gb * memwatch.GB >= 0.8 * total):
+        return None
+    return f"{gb:g}GiB"
+
+
+def _connect(path: Path, limit: str | None) -> duckdb.DuckDBPyConnection:
+    # SET, not connect(config=...): dbt and the memory record open the same file with no config, and
+    # DuckDB refuses a second connection whose config differs
+    con = duckdb.connect(str(path))
+    if limit:
+        con.execute(f"SET memory_limit = '{limit}'")
+    return con
+
+
+def _run_dbt(db_path: Path, limit: str | None = None) -> tuple[bool, list[gates.Check], list[tuple[str, float]]]:
     from dbt.cli.main import dbtRunner
 
     # On Windows dbt can still hold its log file open when the run returns, so a
     # failed clean-up of the scratch folder must not fail the build.
     with tempfile.TemporaryDirectory(prefix="worldmodel-dbt-", ignore_cleanup_errors=True) as work:
         os.environ["WM_DUCKDB_PATH"] = str(db_path)
+        os.environ["WM_DUCKDB_MEMORY"] = limit or "80%"  # 80% is DuckDB's own default
         args = ["build", "--project-dir", str(DBT_DIR), "--profiles-dir", str(DBT_DIR),
                 "--target-path", str(Path(work) / "target"), "--log-path", str(Path(work) / "logs"),
                 "--quiet", "--no-use-colors", "--no-send-anonymous-usage-stats"]
@@ -511,7 +536,8 @@ def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check], list[tuple[str, fl
                 slow.append((node.name, float(r.execution_time)))
             if node.resource_type != "test":
                 if str(r.status) == "error":
-                    checks.append(gates.Check(f"dbt:{node.name}", "dbt_model", "fail", r.message or "model failed"))
+                    checks.append(gates.Check(f"dbt:{node.name}", "dbt_model", "fail",
+                                              (r.message or "model failed") + _memory_hint(r.message, limit)))
                 continue
             status = {"pass": "pass", "warn": "warn", "skipped": "skip"}.get(str(r.status), "fail")
             detail = r.message or ""
@@ -527,6 +553,13 @@ def _run_dbt(db_path: Path) -> tuple[bool, list[gates.Check], list[tuple[str, fl
         _sample_failures(db_path, [c for c in checks if id(c) in failing_sql], failing_sql)
     slow = sorted((x for x in slow if x[1] >= 2), key=lambda x: -x[1])[:6]  # the models and tests worth cutting
     return bool(res.success), checks, slow
+
+
+def _memory_hint(message: str | None, limit: str | None) -> str:
+    if "Out of Memory" not in (message or ""):
+        return ""
+    return (f"\nThis build may use {limit}: raise \"Memory a rebuild may use\" in Settings > Speed, or close other programs."
+            if limit else "\nThe PC ran out of memory: close other programs, or set \"Memory a rebuild may use\" in Settings > Speed.")
 
 
 MAX_GROUPS = 12  # measures listed per failed check; the rest are counted

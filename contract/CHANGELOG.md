@@ -3,6 +3,11 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, fifth catalogue addition (2026-12-30, no schema change)
+
+- New setting `build_memory_gb` (24): the most memory the database holds while a rebuild runs; 0 = no limit.
+- Group totals (`aggregates`) are worked out in 16 parts. The figures are the same.
+
 ## 1.26.0, fourth catalogue addition (2026-12-24, no schema change)
 
 - New catalogue file `bank_crises.yaml`: 164 banking crises in 120 countries, 1970 to 2025, from the appendix table of IMF

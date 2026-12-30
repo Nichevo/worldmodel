@@ -6,3 +6,5 @@ worldmodel:
       type: duckdb
       path: "{{ env_var('WM_DUCKDB_PATH') }}"
       threads: 4
+      settings:
+        memory_limit: "{{ env_var('WM_DUCKDB_MEMORY', '80%') }}"  # setting build_memory_gb

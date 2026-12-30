@@ -459,6 +459,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speed_slow_layer_s: 5,
   speed_keep_days: 30,
   memory_record: true,
+  build_memory_gb: 24,
   db_threads: 4,
   api_readers: 3,
   api_same_page: true,
