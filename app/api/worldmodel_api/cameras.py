@@ -9,7 +9,8 @@ watch; nothing is saved, and the pictures are shown straight from each owner's s
 - California (Caltrans CCTV, twelve districts): pictures and live video streams, no key.
 - Finland (Fintraffic Digitraffic road weather cameras): pictures, no key, CC BY 4.0.
 - Windy Webcams API (WINDY_WEBCAMS_API_KEY, free tier): webcams in the area in view, worldwide,
-  the most watched plus beaches and coasts; picture links expire after ten minutes, so the card asks
+  the most watched plus beaches and coasts (its New Zealand road cameras are copies of NZTA's, most at one
+  wrong place in Auckland, so they are left out); picture links expire after ten minutes, so the card asks
   for a fresh one when it opens.
 
 An agency's list is read only when the area in view reaches its region, and kept six hours. Each
@@ -461,7 +462,8 @@ class Cameras:
         else:
             web, why = [], None  # without a key nothing is asked, so no connection is set up (seconds on a busy computer)
         seen = {(round(c["geometry"]["coordinates"][0], 3), round(c["geometry"]["coordinates"][1], 3)) for c in feats}
-        feats += [c for c in web if (round(c["geometry"]["coordinates"][0], 3), round(c["geometry"]["coordinates"][1], 3)) not in seen]
+        feats += [c for c in web if (round(c["geometry"]["coordinates"][0], 3), round(c["geometry"]["coordinates"][1], 3)) not in seen
+                  and not (c["properties"].get("kind") == "traffic" and self.lists.get("nzta") and _meets(REGIONS["nzta"], [[*c["geometry"]["coordinates"], *c["geometry"]["coordinates"]]]))]
         if why:
             notes.append(why)
         if not (os.environ.get("WINDY_WEBCAMS_API_KEY") or "").strip():

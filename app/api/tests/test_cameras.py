@@ -132,6 +132,19 @@ def test_windy_with_a_key(monkeypatch):
     assert one["image"].startswith("https://imgproxy.windy.com") and one["player"]
 
 
+def test_windys_copies_of_nzta_cameras_are_left_out(tmp_path, monkeypatch):
+    monkeypatch.setenv("WINDY_WEBCAMS_API_KEY", "wk")
+    road = dict(WINDY["webcams"][0], webcamId=5, title="Auckland: S4 SE Highway", categories=[{"id": "traffic", "name": "Traffic"}],
+                location=dict(WINDY["webcams"][0]["location"], latitude=-36.867, longitude=174.767))
+    windy = {"webcams": [*WINDY["webcams"], road]}
+
+    def names(cams, **k):
+        return [c["properties"]["name"] for c in cams.get(174, -37.5, 175.5, -36, client=mock([], windy=windy, **k))["features"] if c["properties"]["source"] == "windy"]
+
+    assert names(cameras.Cameras(tmp_path / "a")) == ["Piha: Lion Rock"]
+    assert "Auckland: S4 SE Highway" in names(cameras.Cameras(tmp_path / "b"), nzta_status=500)  # with no list of NZTA's own they stay
+
+
 def test_endpoint_respects_the_setting(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 

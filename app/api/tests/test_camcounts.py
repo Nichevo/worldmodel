@@ -93,6 +93,21 @@ def test_a_round_reads_every_working_camera_in_reach(counts):
     assert not camtrial.COUNTER.sessions  # the model does not stay in memory
 
 
+def test_a_camera_that_is_down_is_said_to_be_and_never_counts_as_empty(counts):
+    card = io.BytesIO()
+    Image.new("RGB", (640, 360), (0, 0, 0)).save(card, "JPEG")
+
+    def answer(r):
+        return httpx.Response(200, content=card.getvalue()) if "/3.jpg" in str(r.url) else httpx.Response(404) if "/4.jpg" in str(r.url) else httpx.Response(200, content=PIC)
+
+    _step(counts, MONDAY + timedelta(hours=9), client=httpx.Client(transport=httpx.MockTransport(answer)))
+    got = {c["id"]: cityactivity.summary(c) for c in camcounts.sites("term")}
+    assert (got["cam:nzta:3"]["missed"], got["cam:nzta:4"]["missed"], got["cam:nzta:5"]["missed"]) == ("down", "failed", None)
+    assert got["cam:nzta:3"]["average"] is None and got["cam:nzta:5"]["average"] == 10
+    _step(counts, MONDAY + timedelta(hours=10))
+    assert not any(c["missed"] for c in camcounts.sites("term"))
+
+
 def test_learns_two_rounds_an_hour_in_daylight_only(counts):
     why = [_step(counts, MONDAY + timedelta(minutes=m)) for m in range(0, 24 * 60, 5)]
     assert "check" not in why

@@ -144,6 +144,7 @@ class Counts(UsualWeeks):
             working = [kept["cameras"][i] for i in kept["working"]]
             camtrial.COUNTER.load(client, used, WAY)
             got: dict[str, int] = {}
+            missed: dict[str, str] = {}
             for n, cam in enumerate(working):
                 if not self.on():
                     return False
@@ -153,9 +154,11 @@ class Counts(UsualWeeks):
                     got[cam["id"]] = self._one(client, cam, used)
                 except (httpx.HTTPError, OSError) as exc:
                     used["failed"] = used.get("failed", 0) + 1
+                    missed[cam["id"]] = "down" if isinstance(exc, camtrial.Down) else "failed"
                     log.info("camera counts %s: %s", cam["id"], exc)
             if len(got) < LEAST * len(working):
                 raise ValueError(f"only {len(got)} of {len(working)} pictures could be read")
+            used["missed"] = missed
             used.pop("error", None)
             used.pop("wait_until", None)
             if not self.add_line(t0, [got.get(i) for i in kept["ids"]]):
@@ -213,7 +216,7 @@ class Counts(UsualWeeks):
         """Each camera with its usual week: vehicles in view by hour for each day of the week, under the dates in
         WEEK_DAYS. Without a kind, the one that shows()."""
         kept = self._get("cameras.json")
-        city = self._get("state.json").get("city_id")
+        city, missed = self._get("state.json").get("city_id"), self._status().get("missed") or {}
         with self.lock:
             self._catch_up()
             kind = kind or self.shows()
@@ -226,7 +229,7 @@ class Counts(UsualWeeks):
             days = {WEEK_DAYS[w]: [round(float(x), 2) if ok else None for x, ok in zip(week[w, :, i], has[w])] for w in range(7) if has[w].any()}
             out.append({"id": f"cam:{cid}", "name": c.get("name"), "about": c.get("about"), "kind": "camera", "hourly": True, "lat": c["lat"], "lon": c["lon"],
                         "unit": "vehicles in view", "days": days, "days_kept": len(new or old), "week": kind, "source": SOURCE, "image": c.get("image"),
-                        "city_id": city})
+                        "city_id": city, "missed": missed.get(cid)})
         return out
 
     def day(self, kind: str) -> dict[str, list[float | None]]:

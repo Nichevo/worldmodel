@@ -3,6 +3,7 @@
 // /cities/inside/place/{id}, /camtrial).
 
 import type * as maplibregl from "maplibre-gl";
+import type { CameraProps } from "@/components/CameraView";
 import { get, send } from "@/lib/api";
 
 export type Measure = { name: string; unit: string; decimals: number; about: string };
@@ -21,6 +22,7 @@ export type Place = {
   weekday?: (number | null)[]; weekend?: (number | null)[]; peak_hour?: number | null; am_pm?: "am" | "pm" | "even" | null;
   by_weekday?: (number | null)[];
   counted?: boolean;                                    // a camera whose vehicles are counted here (else only its picture)
+  missed?: "down" | "failed" | null;                    // why the last round has no count for it: NZTA's notice, or not read
   yearly?: (number | null)[]; year?: number | null;     // NZTA's yearly averages, oldest first, and the last one's year
   // a stretch of road with a live speed: km/h now, at full speed, and by hour
   // of the kind of week shown
@@ -74,7 +76,23 @@ export type Inside = {
     suburb_place: Record<string, string> };
 };
 
+// The main map's Cameras layer round this city, without the road cameras that are counting places already.
+export type Webcam = { id: string; lat: number; lon: number; cam: CameraProps };
+export const webId = (id: string) => `web:${id}`;
+export const isRoadCam = (w: Webcam) => (w.cam.kind ?? "traffic") === "traffic";
+
+async function webcams(lat: number, lon: number, km: number): Promise<{ cams: Webcam[]; retry_in?: number }> {
+  const dLat = km / 110.95, dLon = km / (111.32 * Math.cos((lat * Math.PI) / 180));
+  const r = await get<{ features?: { properties: CameraProps; geometry: { coordinates: [number, number] } }[]; retry_in?: number }>("/live/cameras",
+    { west: lon - dLon, south: lat - dLat, east: lon + dLon, north: lat + dLat });
+  return { retry_in: r.retry_in, cams: (r.features ?? []).filter((f) => !f.properties.offline && Math.hypot((f.geometry.coordinates[0] - lon) / dLon, (f.geometry.coordinates[1] - lat) / dLat) <= 1).map((f) => {
+    const [x, y] = f.geometry.coordinates;
+    return { id: webId(f.properties.id), lon: x, lat: y, cam: f.properties };
+  }) };
+}
+
 export const insideApi = {
+  webcams,
   inside: (id: string, week?: WeekKind | null) => get<Inside>(`/cities/${encodeURIComponent(id)}/inside`, week ? { week } : {}),
   suburbs: (id: string, fresh = false) => get<Suburbs>(`/cities/${encodeURIComponent(id)}/suburbs`, fresh ? { fresh: "true" } : {}),
   roads: (id: string) => get<Roads>(`/cities/${encodeURIComponent(id)}/roads`),

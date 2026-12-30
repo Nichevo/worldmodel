@@ -3722,6 +3722,8 @@ button.chip.on { background: var(--surface-2); color: var(--ink); font-weight: 6
 .inside-shows label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .inside-shows svg { fill: var(--inside-ink); }
 .inside-shows svg circle { fill: var(--inside-panel); stroke: #c8b48a; stroke-width: 2; }
+.inside-shows svg.web { fill: #fff; }
+.inside-shows svg.web circle { fill: #1098ad; stroke: #fff; stroke-width: 1; }
 .inside-shows i { width: 8px; height: 8px; border-radius: 50%; background: #7d8697; }
 .inside-weekbars span { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--inside-muted); justify-content: end; }
 .inside-weekbars i { display: block; width: 24px; background: #ff922b; border-radius: 2px 2px 0 0; margin-bottom: 2px; }
