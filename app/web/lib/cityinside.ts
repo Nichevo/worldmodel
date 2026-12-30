@@ -22,7 +22,8 @@ export type Place = {
   weekday?: (number | null)[]; weekend?: (number | null)[]; peak_hour?: number | null; am_pm?: "am" | "pm" | "even" | null;
   by_weekday?: (number | null)[];
   counted?: boolean;                                    // a camera whose vehicles are counted here (else only its picture)
-  missed?: "down" | "failed" | null;                    // why the last round has no count for it: NZTA's notice, or not read
+  missed?: "down" | "failed" | "unclear" | null;        // why the last round has no count for it: NZTA's notice, not read, or spoiled by rain or mist
+  unclear_pct?: number | null;                          // the share of its pictures left out for that
   yearly?: (number | null)[]; year?: number | null;     // NZTA's yearly averages, oldest first, and the last one's year
   // a stretch of road with a live speed: km/h now, at full speed, and by hour
   // of the kind of week shown
@@ -67,7 +68,8 @@ export type Counts = {
   today?: CountsToday; weeks?: Week[]; curves?: Partial<Record<WeekKind, { weekday: (number | null)[]; weekend: (number | null)[] }>>;
   cost?: { every_min: number; learn: DayCost; check: DayCost };
   used?: { at?: number | null; since?: number | null; readings?: number | null; pictures?: number | null; failed?: number | null; bytes_down?: number | null;
-    count_seconds?: number | null; error?: string | null; disk_bytes?: number };
+    count_seconds?: number | null; error?: string | null; disk_bytes?: number;
+    unclear?: number; unclear_last?: number };   // pictures left out for rain or mist: in all, and of the last round
 };
 
 export type Inside = {

@@ -335,6 +335,7 @@ SETTINGS: dict[str, object] = {
     "cam_counts": True,                  # city view: allow counting vehicles in all of a NZ city's cameras (once started there): a week of each kind, then only checks
     "cam_counts_every_min": 30,          # ... minutes between rounds of the cameras while a week is being learned
     "cam_counts_checks": 4,              # ... random rounds a day after that (0: none)
+    "cam_counts_skip_unclear": True,     # ... leave out pictures spoiled by rain or mist on the glass, which would make wet hours look quiet
     "cam_trial": True,                   # city view: allow the camera counting trial (it only runs when started on the page)
     "cam_trial_cameras": 4,              # ... how many NZTA cameras it picks at random in the city
     "cam_trial_hours": 24,               # ... how long it runs

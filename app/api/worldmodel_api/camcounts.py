@@ -13,19 +13,26 @@ One picture says little (a queue at the lights, a gap), so what is shown is each
 cameras: a day looks odd when that total is a quarter or more off the usual one, or for a city with few vehicles in
 view, three times what chance alone would do.
 
+A picture spoiled by rain or mist on the glass is left out, like one that could not be read, so a wet hour isn't
+taken for a quiet one (camclear.py; setting cam_counts_skip_unclear). Which ones are is worked out from the detail
+kept of every picture, so a wet day is judged again once there is a clear one to compare it with.
+
 The cameras are compared only with themselves. One that NZTA turns to look elsewhere will seem busier or quieter.
 
 Kept under <data folder>/cities/camcounts/<city>: state.json (the city, and whether it is on), cameras.json (the
-cameras, in the order their counts are kept in), counts-<YYYY-MM>.jsonl (a line per round), plan.json, status.json
-(what it has used) and pictures/<camera>/<YYYY-MM-DD-HH>.jpg (one small picture per camera per hour with a round).
+cameras, in the order their counts are kept in), counts-<YYYY-MM>.jsonl (a line per round), detail-<YYYY-MM>.jsonl
+(the detail in each round's pictures: base64 of 40 bytes per camera), plan.json, status.json (what it has used) and
+pictures/<camera>/<YYYY-MM-DD-HH>.jpg (one small picture per camera per hour with a round).
 """
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
 import threading
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -33,8 +40,8 @@ import numpy as np
 from worldmodel_contract import local, nzdays
 from worldmodel_contract import suburbs as S
 
-from worldmodel_api import camtrial
-from worldmodel_api.usualweeks import FIRST, LAST, TZ, WEEK_DAYS, UsualWeeks, mean_of, read_json, write_json
+from worldmodel_api import camclear, camtrial
+from worldmodel_api.usualweeks import DAYS_READ, FIRST, LAST, TZ, WEEK_DAYS, UsualWeeks, mean_of, read_json, write_json
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +78,14 @@ class Counts(UsualWeeks):
     def __init__(self, city_id: str) -> None:
         super().__init__()
         self.city_id = city_id
+
+    def _forget(self) -> None:
+        super()._forget()
+        self.rounds: dict[str, list[tuple[datetime, np.ndarray]]] = {}  # day -> its rounds as they were counted
+        self.detail: dict[int, np.ndarray] = {}                # when a round was -> its pictures' detail, [camera, part]
+        self.unclear: dict[str, np.ndarray] = {}               # day -> which pictures are left out, [round, camera]
+        self.new: set[str] = set()                             # days with rounds not worked into the usual weeks yet
+        self.skip: bool | None = None
 
     def folder(self) -> Path:
         p = root() / camtrial._safe(self.city_id)
@@ -144,6 +159,7 @@ class Counts(UsualWeeks):
             working = [kept["cameras"][i] for i in kept["working"]]
             camtrial.COUNTER.load(client, used, WAY)
             got: dict[str, int] = {}
+            detail: dict[str, np.ndarray] = {}
             missed: dict[str, str] = {}
             for n, cam in enumerate(working):
                 if not self.on():
@@ -151,7 +167,7 @@ class Counts(UsualWeeks):
                 if n % 10 == 0:
                     self._put("status.json", dict(used, round={"done": n, "of": len(working)}))
                 try:
-                    got[cam["id"]] = self._one(client, cam, used)
+                    got[cam["id"]], detail[cam["id"]] = self._one(client, cam, used)
                 except (httpx.HTTPError, OSError) as exc:
                     used["failed"] = used.get("failed", 0) + 1
                     missed[cam["id"]] = "down" if isinstance(exc, camtrial.Down) else "failed"
@@ -161,6 +177,7 @@ class Counts(UsualWeeks):
             used["missed"] = missed
             used.pop("error", None)
             used.pop("wait_until", None)
+            self._put_detail(t0, [detail.get(i) for i in kept["ids"]])  # first, so that no round is seen without it
             if not self.add_line(t0, [got.get(i) for i in kept["ids"]]):
                 return False
             used["readings"] = used.get("readings", 0) + 1
@@ -178,7 +195,7 @@ class Counts(UsualWeeks):
             if own:
                 client.close()
 
-    def _one(self, client: httpx.Client, cam: dict, used: dict) -> int:
+    def _one(self, client: httpx.Client, cam: dict, used: dict) -> tuple[int, np.ndarray]:
         r = client.get(cam["image"], timeout=20)
         if r.status_code in (401, 403, 429):
             raise Refused(f"NZTA refused the pictures ({r.status_code}); trying again in {REFUSED_WAIT // 3600} hours")
@@ -188,8 +205,8 @@ class Counts(UsualWeeks):
         kinds, secs = camtrial.COUNTER.count(img, WAY)
         used["pictures"] = used.get("pictures", 0) + 1
         used["count_seconds"] = round(used.get("count_seconds", 0.0) + secs, 3)
-        used["picture_bytes"] = used.get("picture_bytes", 0) + camtrial.keep_picture(self.folder(), cam["id"], img, clock(), TZ)
-        return sum(kinds.values())
+        used["picture_bytes"] = used.get("picture_bytes", 0) + camtrial.keep_picture(self.folder(), cam["id"], copy := camtrial.small_copy(img), clock(), TZ)
+        return sum(kinds.values()), camclear.detail(copy)
 
     def _list_again(self, client: httpx.Client) -> None:
         from worldmodel_api.cameras import CAMERAS
@@ -197,6 +214,97 @@ class Counts(UsualWeeks):
         cams, _err = CAMERAS._source("nzta", client)
         if cams:
             self.take_list(cams)
+
+    # ------------------------------------------------------------------------- pictures spoiled by rain or mist
+    def _put_detail(self, at: float, detail: list[np.ndarray | None]) -> np.ndarray:
+        rows = np.stack([np.zeros(camclear.PARTS, dtype=np.uint8) if x is None else x for x in detail])
+        with open(self.folder() / f"detail-{datetime.fromtimestamp(at, TZ):%Y-%m}.jsonl", "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"t": round(at), "d": base64.b64encode(rows.tobytes()).decode()}) + "\n")
+        return rows
+
+    def _read_detail(self) -> None:
+        """The detail of the rounds that don't have theirs yet. Rounds from before it was kept take it from the
+        picture kept of that hour."""
+        want = {round(when.timestamp()): when for d in self.new for when, _ in self.rounds[d]}
+        want = {t: w for t, w in want.items() if t not in self.detail}
+        for month in sorted({f"{w:%Y-%m}" for w in want.values()}):
+            try:
+                lines = (self.folder() / f"detail-{month}.jsonl").read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                try:
+                    row = json.loads(line)
+                    if row["t"] in want:
+                        self.detail[row["t"]] = np.frombuffer(base64.b64decode(row["d"]), dtype=np.uint8).reshape(-1, camclear.PARTS)
+                except (ValueError, KeyError, TypeError):
+                    continue
+        ids = self._get("cameras.json").get("ids") or []
+        for t, w in want.items():
+            if t in self.detail:
+                continue
+            rows: list[np.ndarray | None] = []
+            for i in ids:
+                try:
+                    rows.append(camclear.detail((self.folder() / "pictures" / camtrial._safe(i) / f"{w:%Y-%m-%d-%H}.jpg").read_bytes()))
+                except OSError:
+                    rows.append(None)
+            if rows:
+                self.detail[t] = self._put_detail(t, rows)
+
+    def _add(self, when: datetime, v: np.ndarray) -> None:
+        day = when.date().isoformat()
+        self.rounds.setdefault(day, []).append((when, v))
+        self.new.add(day)
+
+    def _catch_up(self) -> None:
+        """As the road speeds, with the spoiled pictures left out. New rounds can change which ones those are up to
+        two weeks back, so those days are added up again."""
+        super()._catch_up()
+        skip = bool(local.load_settings().get("cam_counts_skip_unclear", True))
+        if skip != self.skip:
+            self.skip = skip
+            self.new = set(self.rounds)
+        if not self.new:
+            return
+        first = (datetime.fromtimestamp(self.clock(), TZ).date() - timedelta(days=DAYS_READ)).isoformat()
+        for kept in (self.rounds, self.unclear):
+            for d in [d for d in kept if d < first]:
+                del kept[d]
+        self.new &= set(self.rounds)
+        self._read_detail()
+        near = self._near(self.new)
+        wide = max((len(v) for rounds in self.rounds.values() for _, v in rounds), default=0)
+        days = {}
+        for d in self._near(near):
+            rounds = self.rounds[d]
+            days[d] = np.zeros((len(rounds), wide, camclear.PARTS), dtype=np.uint8)
+            for i, (when, _) in enumerate(rounds):
+                got = self.detail.get(round(when.timestamp()), days[d][i])[:wide]
+                days[d][i, : len(got)] = got
+        self.unclear.update(camclear.spoiled(days, near) if skip else {d: np.zeros(days[d].shape[:2], dtype=bool) for d in near})
+        for d in near:
+            self.days.pop(d, None)
+            self.reads.pop(d, None)
+            for (when, v), bad in zip(self.rounds[d], self.unclear[d]):
+                left = np.where(bad[: len(v)], np.nan, v)
+                super()._add(when, left)
+                if (~np.isnan(left)).sum() < LEAST * (~np.isnan(v)).sum():
+                    self.reads[d][when.hour] -= 0.5  # mostly unclear: this hour is tried again in another week, once
+        self.weeks = {}
+        self.new = set()
+
+    def _near(self, days: set[str]) -> set[str]:
+        """The kept days that these are compared with, themselves included."""
+        return {(date.fromisoformat(d) + timedelta(days=n)).isoformat() for d in days for n in range(-camclear.NEAR, camclear.NEAR + 1)} & set(self.rounds)
+
+    def figures(self, row: dict) -> list:
+        bad = self._last_unclear()
+        return [None if i < len(bad) and bad[i] else x for i, x in enumerate(row["s"])]
+
+    def _last_unclear(self) -> np.ndarray:
+        """Which cameras' pictures were left out of the latest round."""
+        return self.unclear[max(self.unclear)][-1] if self.unclear else np.zeros(0, dtype=bool)
 
     # ------------------------------------------------------------------------- what it says
     def judge(self, figures: list, week: np.ndarray, weekday: int, hour: int) -> dict | None:
@@ -223,6 +331,10 @@ class Counts(UsualWeeks):
             kind = kind or self.shows()
             week = self._week(kind)
             new, old = self._kept_days(kind)
+            unclear = self._last_unclear()
+            left, read = np.zeros(week.shape[2], dtype=int), sum(len(x) for x in self.unclear.values())
+            for x in self.unclear.values():
+                left[: x.shape[1]] += x.sum(0)
             # By hour first, so a kind of week with only some hours kept doesn't pull the average to those hours.
             base = mean_of(mean_of(np.stack([mean_of(self._week(k)[:5, FIRST:LAST + 1]) for k in nzdays.WEEKS])))
         out = []
@@ -233,7 +345,8 @@ class Counts(UsualWeeks):
             out.append({"id": f"cam:{cid}", "name": c.get("name"), "about": c.get("about"), "kind": "camera", "hourly": True, "lat": c["lat"], "lon": c["lon"],
                         "unit": "vehicles in view", "days": days, "days_kept": len(new or old), "week": kind,
                         "base": float(base[i]) if i < len(base) and base[i] > 0 else None, "source": SOURCE, "image": c.get("image"),
-                        "city_id": city, "missed": missed.get(cid)})
+                        "city_id": city, "missed": missed.get(cid) or ("unclear" if i < len(unclear) and unclear[i] else None),
+                        "unclear_pct": round(100 * int(left[i]) / read) if i < len(left) and read else None})
         return out
 
     def day(self, kind: str) -> dict[str, list[float | None]]:
@@ -253,11 +366,14 @@ class Counts(UsualWeeks):
         if not st:
             return {"state": "none"}
         cams = len(self._get("cameras.json").get("working") or [])
+        with self.lock:
+            self._catch_up()
+            unclear, last = int(sum(x.sum() for x in self.unclear.values())), int(self._last_unclear().sum())
         disk = used.get("picture_bytes", 0) + sum(p.stat().st_size for p in self.folder().glob("*.json*"))
         return {"state": "on" if st.get("on") else "off", "started": st.get("started"), "cameras": cams, "dark": not self.light(clock()),
                 "round": used.get("round") if clock() - (used.get("at") or 0) < 900 else None, "today": self.today(s), "weeks": (weeks := self.progress(s)),
                 "curves": {w["id"]: self.day(w["id"]) for w in weeks if w["days"]}, "cost": cost(cams, s, used),
-                "used": {k: used.get(k) for k in ("at", "since", "readings", "pictures", "failed", "bytes_down", "count_seconds", "error")} | {"disk_bytes": disk}}
+                "used": {k: used.get(k) for k in ("at", "since", "readings", "pictures", "failed", "bytes_down", "count_seconds", "error")} | {"disk_bytes": disk, "unclear": unclear, "unclear_last": last}}
 
 
 def cost(cams: int, s: dict, used: dict | None = None) -> dict:

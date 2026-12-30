@@ -235,6 +235,7 @@ export function PlaceCard({ id, road, slot, hour, weekend, week, onClear }: { id
             </p>
           ) : <p style={{ margin: "4px 0" }}>
             {d.missed && <><b>{missedText(d.missed)}</b> </>}
+            {!!d.unclear_pct && <>{d.unclear_pct}% of its pictures so far were left out as unclear. </>}
             At {hourText(hour)} {weekend ? "at the weekend" : "on weekdays"}: <b style={{ color: busyColour(pct) }}>{pctText(pct)}</b>
             {d.peak_hour !== null && d.peak_hour !== undefined ? <span className="small inside-muted"> · busiest at {hourText(d.peak_hour)}{d.am_pm && d.am_pm !== "even" ? ` (a ${d.am_pm === "am" ? "morning" : "evening"} place)` : ""}</span> : null}
           </p>}
@@ -260,7 +261,8 @@ export function PlaceCard({ id, road, slot, hour, weekend, week, onClear }: { id
   );
 }
 
-const missedText = (why: "down" | "failed") => (why === "down" ? "NZTA says this camera is down, so it is not being counted now. It is tried again every round, and left out of the averages, not counted as empty."
+const missedText = (why: "down" | "failed" | "unclear") => (why === "unclear" ? "Rain or mist on its glass, or poor light, spoiled its last picture, so that one is left out of the averages, not counted as a quiet road. It is tried again every round."
+  : why === "down" ? "NZTA says this camera is down, so it is not being counted now. It is tried again every round, and left out of the averages, not counted as empty."
   : "Its picture could not be read in the last round, so that round has no count for it.");
 
 // A camera that is only looked at: a webcam (beach, harbour, city, scenery) or another country's road camera.
@@ -352,7 +354,7 @@ export function CameraList({ cams, webcams, picked, onPick }: { cams: Place[]; w
             {rows.map((c) => (
               <tr key={c.id} className={picked.includes(c.id) ? "on" : ""}>
                 <td><button className="link small" style={{ textAlign: "left" }} onClick={() => onPick(c.id)}>{c.name}</button>{c.about ? <div className="inside-muted" style={{ fontSize: "0.75rem" }}>{c.about}</div> : null}</td>
-                {counted && <><td className="num" title={c.missed ? missedText(c.missed) : undefined}>{c.missed === "down" ? "down" : c.average ?? "–"}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
+                {counted && <><td className="num" title={c.missed ? missedText(c.missed) : undefined}>{c.missed === "down" ? "down" : <>{c.average ?? "–"}{c.missed === "unclear" && <span className="inside-muted"> · unclear now</span>}</>}</td><td className="num">{c.days > 1 && c.peak_hour !== null && c.peak_hour !== undefined ? hourText(c.peak_hour) : "–"}</td></>}
               </tr>
             ))}
             {others.map((w) => (
@@ -524,6 +526,7 @@ export function CountsCard({ cityId, city, trialOn, onState }: { cityId: string;
         <table className="summary-table small">
           <tbody>
             <tr><td>Pictures counted</td><td className="num"><b>{u.pictures.toLocaleString("en-NZ")}</b> in {u.readings ?? 0} round{u.readings === 1 ? "" : "s"}{u.failed ? ` (${u.failed} could not be read)` : ""}</td></tr>
+            {!!u.unclear && <tr><td title="Compared with what the same camera usually shows. They are kept, and judged again once there are clearer ones to compare them with.">Left out: rain, mist or poor light</td><td className="num">{u.unclear.toLocaleString("en-NZ")}{u.unclear_last ? ` (${u.unclear_last} in the last round)` : ""}</td></tr>}
             <tr><td>Counting time on the processor</td><td className="num">{Math.round((u.count_seconds ?? 0) / 60)} min · {((u.count_seconds ?? 0) / u.pictures).toFixed(1)} s a picture</td></tr>
             <tr><td>Downloaded · disk used</td><td className="num">{bytesText(u.bytes_down)} · {bytesText(u.disk_bytes)}</td></tr>
             {on && cost && <tr><td>A full day: learning · checks</td><td className="num">{cost.learn.minutes} min · {cost.check.minutes} min</td></tr>}

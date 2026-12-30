@@ -91,6 +91,10 @@ class UsualWeeks:
         """A reading as the hourly means are taken over it."""
         return np.array([np.nan if x is None else x for x in figures], dtype=np.float64)
 
+    def figures(self, row: dict) -> list:
+        """The latest reading's figures as they are judged."""
+        return row["s"]
+
     def clock(self) -> float:
         return time.time()
 
@@ -181,7 +185,7 @@ class UsualWeeks:
 
     def _learned(self, kind: str, wanted: np.ndarray, but: date | None = None) -> np.ndarray:
         """[weekday, hour]: whether this kind of week has its readings for that hour (from other days than but)."""
-        n = np.zeros((7, 24), dtype=int)
+        n = np.zeros((7, 24))
         for d in self._kept_days(kind)[0]:
             if but is None or d != but.isoformat():
                 n[date.fromisoformat(d).weekday()] += self.reads[d]
@@ -259,7 +263,7 @@ class UsualWeeks:
         total[when.hour, : len(v)][ok] += v[ok]
         n[when.hour, : len(v)][ok] += 1
         self.days[day] = (total, n)
-        self.reads.setdefault(day, np.zeros(24, dtype=int))[when.hour] += 1
+        self.reads.setdefault(day, np.zeros(24))[when.hour] += 1
 
     # ------------------------------------------------------------------------- the random checks
     def check(self, client: httpx.Client | None = None, now: float | None = None) -> dict | None:
@@ -276,7 +280,7 @@ class UsualWeeks:
             return None
         when = datetime.fromtimestamp(row["t"], TZ)
         day = when.date()
-        got = self.judge(row["s"], usual[nzdays.week(day)], day.weekday(), when.hour)
+        got = self.judge(self.figures(row), usual[nzdays.week(day)], day.weekday(), when.hour)
         if got is None:
             return None
         got = {"at": round(now or self.clock()), "t": row["t"], **got}

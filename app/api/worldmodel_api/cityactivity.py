@@ -166,7 +166,7 @@ def summary(site: dict) -> dict:
     if site.get("week"):
         out["week"] = site["week"]
     if site.get("kind") == "camera":
-        out.update(counted=site.get("counted", True), missed=site.get("missed"))
+        out.update(counted=site.get("counted", True), missed=site.get("missed"), unclear_pct=site.get("unclear_pct"))
     if site.get("yearly"):
         out.update(yearly=site["yearly"], year=site.get("year"))
     if site.get("kind") == "speed":

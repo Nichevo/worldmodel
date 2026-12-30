@@ -361,6 +361,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cam_counts: true,
   cam_counts_every_min: 30,
   cam_counts_checks: 4,
+  cam_counts_skip_unclear: true,
   cam_trial: true,
   cam_trial_cameras: 4,
   cam_trial_hours: 24,
