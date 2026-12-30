@@ -731,7 +731,9 @@ Detail from the OSINT communities (all switchable in Settings > Fighting, wars, 
   `TFNSW_API_KEY`, TfL JamCams in London, Caltrans, Finland's road weather cameras) and, with a
   free `WINDY_WEBCAMS_API_KEY`, Windy's webcams worldwide (the most watched plus beaches and
   coasts in view). Click one for its latest picture (asked again every minute), TfL's short
-  clips, Caltrans' live video or Windy's live and timelapse player. An agency's list is read
+  clips, Caltrans' live video or Windy's live and timelapse player. Round Auckland, webcams that
+  clubs, beaches and an airfield publish on their own pages are built in (`local_cameras.py`);
+  the others open on their owner's page. An agency's list is read
   only when the view reaches it and kept six hours; nothing is saved. Off in Settings > Transport.
 - **CrisisWatch**: each month's rating shows what these sources recorded that month, and a
   month whose rating and recorded violence point different ways is marked for a second look.

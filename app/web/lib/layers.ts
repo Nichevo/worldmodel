@@ -121,6 +121,7 @@ export const CAMERA_SOURCE: { id: string; label: string; name: string; page: str
   { id: "caltrans", label: "California", name: "Caltrans", page: "https://quickmap.dot.ca.gov/" },
   { id: "finland", label: "Finland", name: "Fintraffic Digitraffic (CC BY 4.0)", page: "https://www.digitraffic.fi/en/road-traffic/" },
   { id: "windy", label: "Windy webcams", name: "Webcams provided by windy.com", page: "https://www.windy.com/webcams" },
+  { id: "local", label: "Auckland clubs and beaches", name: "Webcams on their owners' own pages", page: "" },
 ];
 // The map filter for the kinds, owners and offline cameras switched off in the Layers panel.
 export function cameraFilter(hidden?: string): unknown[] | null {

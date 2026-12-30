@@ -461,7 +461,7 @@ export default function WorldMap({
         if (typeof v === "string" && v.startsWith("[")) { try { return [k, JSON.parse(v)]; } catch { /* plain text */ } }
         return [k, v];
       })) as CameraProps;
-      if (ctrl) { toggleWall({ ...cam, lng: at.lng, lat: at.lat }); return; }  // ctrl-click: straight onto the camera wall
+      if (ctrl && !cam.page_only) { toggleWall({ ...cam, lng: at.lng, lat: at.lat }); return; }  // ctrl-click: straight onto the camera wall
       setInfo({ layer, title: String(p.name ?? "Camera"), camera: { ...cam, lng: at.lng, lat: at.lat } as CameraProps });
       return;
     }
