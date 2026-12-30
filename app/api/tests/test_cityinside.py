@@ -157,6 +157,35 @@ def test_road_sites_read_from_road_files(home):
     assert cityactivity.site("webtris:7")["days"]["2026-12-18"][0] == 10
 
 
+def test_an_nzta_counter_listed_twice_is_one_place(home):
+    at = {"lat": -36.9, "lon": 174.8}
+    roads._write("nzta_sites.json", {"01N40449": {"name": "SH1 Gt South Rd", **at, "aadt": [28886, 30603, 34305, 36324, 37267]},
+                                     "40449": {"name": "SH1 Gt South Rd", **at, "aadt": [30603, 34305, 36324, 37267, 38232]},
+                                     "02010021": {"name": "SH20 Tunnel NB", **at, "aadt": [1, 2, 3, 4, 5]},
+                                     "7": {"name": "Nothing counted", **at, "aadt": [None] * 5}})
+    roads._write("nzta_counts.json", {"02010021": {"2026-12-18": 40000}})
+    roads._write("nzta_about.json", {"year": 2025})
+    got = {s["id"]: cityactivity.summary(s) for s in cityactivity.all_sites((-36.85, 174.76, 20))}
+    assert set(got) == {"nzta:01N40449", "nzta:02010021"}
+    assert got["nzta:01N40449"]["yearly"] == [28886, 30603, 34305, 36324, 37267, 38232] and got["nzta:01N40449"]["year"] == 2025
+    assert "by_weekday" not in got["nzta:01N40449"]
+    assert got["nzta:02010021"]["yearly"] == [1, 2, 3, 4, 5, None]  # only in the list a year older
+    assert got["nzta:02010021"]["by_weekday"][4] == 40000
+    assert cityactivity.site("nzta:01N40449")["name"] == "SH1 Gt South Rd"
+
+
+def test_cameras_not_counted_are_listed_for_their_picture(home, monkeypatch):
+    def cam(i, **p):
+        return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [174.76, -36.85]}, "properties": {"id": f"nzta:{i}", "name": f"Cam {i}", "image": f"https://cams.test/{i}.jpg", **p}}
+
+    monkeypatch.setattr(cityactivity.CAMERAS, "kept", lambda source: [cam(1), cam(2, offline=True), cam(3, image=None)])
+    got = cityactivity.all_sites((-36.85, 174.76, 20))
+    assert [c["id"] for c in got] == ["cam:nzta:1"]
+    s = cityactivity.squares(cityactivity.site("cam:nzta:1"))
+    assert s["counted"] is False and s["rows"] == [] and s["average"] is None and s["image"]
+    assert cityactivity.all_sites((51.5, -0.1, 20)) == []  # NZTA's list is only for New Zealand
+
+
 # ----------------------------------------------------------------------------- camera trial
 def test_letterbox_and_vehicle_rows():
     x, scale, left, top = camtrial.letterbox(Image.new("RGB", (320, 160), (255, 0, 0)))

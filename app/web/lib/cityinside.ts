@@ -20,6 +20,8 @@ export type Place = {
   source: string; hourly: boolean; image?: string | null; days: number; average: number | null;
   weekday?: (number | null)[]; weekend?: (number | null)[]; peak_hour?: number | null; am_pm?: "am" | "pm" | "even" | null;
   by_weekday?: (number | null)[];
+  counted?: boolean;                                    // a camera whose vehicles are counted here (else only its picture)
+  yearly?: (number | null)[]; year?: number | null;     // NZTA's yearly averages, oldest first, and the last one's year
   // a stretch of road with a live speed: km/h now, at full speed, and by hour
   // of the kind of week shown
   week?: WeekKind; full?: number; now?: number | null; now_at?: number | null; km?: number; weekday_speed?: (number | null)[]; weekend_speed?: (number | null)[];

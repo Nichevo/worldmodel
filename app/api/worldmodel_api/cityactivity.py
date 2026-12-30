@@ -3,8 +3,8 @@
 A place is a road counting site that counts by the hour (England's WebTRIS, Transport for NSW), a stretch of New
 Zealand motorway or highway with a live speed (roadspeeds.py), or a camera whose vehicles are
 counted here (camcounts.py, or a trial of a few: camtrial.py). New
-Zealand's state highway sites count by the day only: they are listed (for their day-of-week pattern) but cannot fill
-the hour squares.
+Zealand's state highway sites count by the day or only have yearly averages: they are listed for those but cannot
+fill the hour squares.
 
 Each place is compared only with itself, as the Bangkok camera map did: its "average" is the mean over the
 weekday hours 06:00 to 21:59 of the days kept, and every hour is a percentage above or below that. So a red square
@@ -22,7 +22,8 @@ from statistics import mean, pstdev
 import numpy as np
 
 from worldmodel_api import camcounts, camtrial, roads, roadspeeds
-from worldmodel_contract import nzdays
+from worldmodel_api.cameras import CAMERAS, REGIONS
+from worldmodel_contract import local, nzdays
 from worldmodel_contract import suburbs as S
 
 FIRST, LAST = roadspeeds.FIRST, roadspeeds.LAST  # hours shown (06:00 to 21:59)
@@ -38,9 +39,15 @@ def _road_sites(within: tuple[float, float, float] | None = None) -> list[dict]:
     out = []
     for src, (sites, data) in roads._sources().items():
         hourly = roads.SOURCES[src]["hourly"]
-        for sid, s in sites.items():
-            if within and S.km_between(within[0], within[1], float(s["lat"]), float(s["lon"])) > within[2]:
-                continue
+        inside = [sid for sid, s in sites.items()
+                  if not within or S.km_between(within[0], within[1], float(s["lat"]), float(s["lon"])) <= within[2]]
+        if src == "nzta":
+            out += [{"id": f"nzta:{s['ref']}", "name": s.get("name"), "about": None, "kind": "road", "lat": s["lat"], "lon": s["lon"], "unit": "vehicles a day",
+                     "hourly": False, "days": s["days"], "yearly": s["yearly"], "year": s["year"], "source": roads.SOURCES[src]["name"]}
+                    for s in roads.nzta_places(inside) if s["days"] or s["yearly"]]
+            continue
+        for sid in inside:
+            s = sites[sid]
             days = data.get(sid) or {}
             if hourly:
                 days = {d: list(v.get("v") or []) + [None] * (24 - len(v.get("v") or [])) for d, v in days.items() if any(v.get("v") or [])}
@@ -66,16 +73,24 @@ def speed_sites(within: tuple[float, float, float] | None = None, week: str | No
     return roadspeeds.SPEEDS.sites((lambda line: km_to_line(within[0], within[1], line) <= within[2]) if within else None, week)
 
 
-def camera_sites(week: str | None = None) -> list[dict]:
-    """The cameras being counted (in this kind of week), and those of a trial that are not among them."""
+def camera_sites(week: str | None = None, others: bool = True) -> list[dict]:
+    """The cameras being counted (in this kind of week), those of a trial that are not among them, and NZTA's other
+    working cameras: nothing is counted in those, but their picture can be looked at."""
     cams = camcounts.sites(week)
     have = {c["id"] for c in cams}
-    return cams + [dict(c, hourly=True) for c in camtrial.hourly_sites() if c["id"] not in have]
+    cams += [dict(c, hourly=True) for c in camtrial.hourly_sites() if c["id"] not in have]
+    have |= {c["id"] for c in cams}
+    for c in CAMERAS.kept("nzta") if others and local.load_settings().get("live_cameras", True) else []:
+        p, (lon, lat) = c["properties"], c["geometry"]["coordinates"]
+        if p.get("image") and not p.get("offline") and f"cam:{p['id']}" not in have:
+            cams.append({"id": f"cam:{p['id']}", "name": p.get("name"), "about": p.get("about"), "kind": "camera", "hourly": True, "lat": lat, "lon": lon,
+                         "unit": "vehicles in view", "days": {}, "source": "NZTA camera", "image": p["image"], "counted": False})
+    return cams
 
 
 def all_sites(within: tuple[float, float, float] | None = None, week: str | None = None) -> list[dict]:
     """Every counting place (or only those within km of lat, lon)."""
-    cams = camera_sites(week)
+    cams = camera_sites(week, not within or in_box(within[1], within[0], REGIONS["nzta"]))
     if within:
         cams = near(cams, *within)
     return cams + speed_sites(within, week) + _road_sites(within)
@@ -86,6 +101,10 @@ def _shown(site: dict, v: float | None, digits: int = 1) -> float | None:
     if v is None:
         return None
     return round(roadspeeds.PER / v) if site.get("kind") == "speed" else round(v, digits)
+
+
+def in_box(lon: float, lat: float, box: tuple[float, float, float, float]) -> bool:
+    return box[0] <= lon <= box[2] and box[1] <= lat <= box[3]
 
 
 def near(sites: list[dict], lat: float, lon: float, km: float) -> list[dict]:
@@ -136,6 +155,10 @@ def summary(site: dict) -> dict:
     out["average"] = _shown(site, b)
     if site.get("week"):
         out["week"] = site["week"]
+    if site.get("kind") == "camera":
+        out["counted"] = site.get("counted", True)
+    if site.get("yearly"):
+        out.update(yearly=site["yearly"], year=site.get("year"))
     if site.get("kind") == "speed":
         out.update({k: site.get(k) for k in ("full", "now", "now_at", "km")})
         for part, we in (("weekday_speed", False), ("weekend_speed", True)):
@@ -166,6 +189,9 @@ def _speeds(days: dict, keys: list[str]) -> list[int | None]:
 
 
 def _peak(prof: list[int | None]) -> int | None:
+    """The busiest hour, once enough of the day is known to tell."""
+    if sum(v is not None for v in prof) < 6:
+        return None
     best = max(((v, i) for i, v in enumerate(prof) if v is not None), default=None)
     return HOURS[best[1]] if best else None
 
@@ -211,9 +237,9 @@ def quiet(site: dict, need: int = 2, start: int = 7, end: int = 18, weekend: boo
     out = []
     for s in range(max(start, 0), min(end, 24) - need + 1):
         span = range(s, s + need)
-        vals = [days[d][h] for d in keys for h in span if days[d][h] is not None]
-        if not vals:
+        if not all(any(days[d][h] is not None for d in keys) for h in span):
             continue
+        vals = [days[d][h] for d in keys for h in span if days[d][h] is not None]
         held = total = 0
         for d in keys:
             w = [days[d][h] for h in span if days[d][h] is not None]

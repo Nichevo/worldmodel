@@ -160,3 +160,13 @@ def _live_layers_fresh():
     clear()
     yield
     clear()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_camera_list_from_nzta():
+    """A city's page also lists the cameras kept for the map, which would be read from NZTA in the background."""
+    from worldmodel_api.cameras import CAMERAS
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(CAMERAS, "kept", lambda source: [])
+        yield
