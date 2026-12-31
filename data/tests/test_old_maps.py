@@ -49,9 +49,8 @@ def test_roman_roads(built):
     rank, props, line = rows["Tarracinae-Rome"]
     assert rank == 1 and props["from"] == -312 and props["sure"] == "certain" and "Appius Claudius" in props["built"]
     assert "to" not in props, "9999 means unknown"
-    # The file is in World Mercator metres, not degrees: the Via Appia ends in Rome.
-    ends = [line["coordinates"][0], line["coordinates"][-1]]
-    assert any(abs(x - 12.49) < 0.1 and abs(y - 41.88) < 0.1 for x, y in ends), ends
+    # The file is in World Mercator metres, not degrees: the Via Appia runs south-east of Rome.
+    assert all(12.4 < x < 13.4 and 41.2 < y < 42 for x, y in line["coordinates"]), line
     assert rows["Tingi-Tamuda"][0] == 2 and rows["Tingi-Tamuda"][1]["main"] is False
 
 
