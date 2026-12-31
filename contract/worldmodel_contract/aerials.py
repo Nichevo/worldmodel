@@ -172,8 +172,8 @@ def maxar_sat(acq: str) -> str:
     return MAXAR_SATS.get(acq[:3], "Maxar")
 
 
-# Vantor Open Data: Maxar's free disaster pictures under Maxar's new name. From 2024 on new events go here (one whole
-# satellite strip per picture, one cloud-optimised GeoTIFF each); the old Maxar store above keeps the 2017-2023 events.
+# Vantor Open Data: Maxar's free disaster pictures under Maxar's new name. From 2026 on new events go here (one whole
+# satellite strip per picture, one cloud-optimised GeoTIFF each); the old Maxar store above keeps the events up to December 2025.
 VANTOR_ROOT = "https://vantor-opendata.s3.amazonaws.com/events/"
 VANTOR_CATALOG = VANTOR_ROOT + "catalog.json"
 VANTOR_ATTRIBUTION = "Vantor Open Data Program, formerly Maxar (CC BY-NC 4.0)"
@@ -196,13 +196,25 @@ ICEYE_EVENT = "ICEYE-radar"   # all ICEYE pictures are kept under this one made-
 ICEYE_ACQ = r"^ICEYE_[A-Za-z0-9_]{8,90}$"
 ICEYE_QUICKLOOK_PIXELS = 4096
 
+# Planet's disaster pictures (Planet Crisis Response, on Source Cooperative): before and after pictures of big disasters,
+# Pelican and SkySat about 0.5-0.8 m, PlanetScope about 3-4 m. The catalogue's own links use PLANET_SITE; the app reads the
+# same files straight from the Amazon S3 store behind it.
+PLANET_ROOT = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/planet/disasterdata/"
+PLANET_SITE = "https://data.source.coop/planet/disasterdata/"
+PLANET_CATALOG = PLANET_ROOT + "catalog.json"
+PLANET_PAGE = "https://source.coop/planet/disasterdata/"
+PLANET_ATTRIBUTION = "Planet Labs PBC, Planet disaster data (CC BY-NC 4.0)"
+PLANET_ACQ = r"^\d{8}_[A-Za-z0-9_]{6,60}$"   # one dated picture; the catalogue's three-month mosaics are named otherwise
+PLANET_SATS = {"pelican": "Pelican", "skysat": "SkySat", "planetscope": "PlanetScope"}
+PLANET_CLOUDIEST = 80   # per cent cloud; pictures with this much or more are left out
+
 # where the pictures' files may be read from (nothing else is ever opened)
-PICTURE_ROOTS = (MAXAR_ROOT, VANTOR_ROOT, ICEYE_ROOT)
+PICTURE_ROOTS = (MAXAR_ROOT, VANTOR_ROOT, ICEYE_ROOT, PLANET_ROOT)
 
 
 def maxar_src_ok(src: str) -> bool:
-    """'<event>/<picture id>', as used in tile addresses (Maxar, Vantor or ICEYE pictures)."""
+    """'<event>/<picture id>', as used in tile addresses (Maxar, Vantor, Planet or ICEYE pictures)."""
     ev, _, acq = (src or "").partition("/")
     if ev == ICEYE_EVENT:
         return bool(re.match(ICEYE_ACQ, acq))
-    return bool(re.match(MAXAR_EVENT, ev) and re.match(MAXAR_ACQ, acq))
+    return bool(re.match(MAXAR_EVENT, ev) and (re.match(MAXAR_ACQ, acq) or re.match(PLANET_ACQ, acq)))

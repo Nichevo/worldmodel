@@ -52,6 +52,7 @@ GDACS_SEARCH = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
 HDX_SEARCH = "https://data.humdata.org/api/3/action/package_search"
 MAXAR_CATALOG = "https://maxar-opendata.s3.amazonaws.com/events/catalog.json"
 VANTOR_CATALOG = "https://vantor-opendata.s3.amazonaws.com/events/catalog.json"   # Maxar's programme under its new name
+PLANET_CATALOG = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/planet/disasterdata/catalog.json"
 CERULEAN = "https://api.cerulean.skytruth.org/collections/public.slick_plus/items"
 PC_STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 PC_TILE = "https://planetarycomputer.microsoft.com/api/data/v1/item/tiles/WebMercatorQuad/{z}/{x}/{y}@1x?collection={collection}&item={item}&{render}"
@@ -442,10 +443,10 @@ def maxar_events(get: Get | None = None) -> dict:
     """The events Maxar has released sharp pictures for (names and links)."""
     def make() -> dict:
         rows = []
-        for catalog, bucket in ((VANTOR_CATALOG, "vantor-opendata"), (MAXAR_CATALOG, "maxar-opendata")):
+        for catalog, bucket in ((VANTOR_CATALOG, "vantor-opendata"), (MAXAR_CATALOG, "maxar-opendata"), (PLANET_CATALOG, "planet")):
             try:
                 body = _json(catalog, None, get)
-            except Exception as exc:  # noqa: BLE001 - the other store still lists its events
+            except Exception as exc:  # noqa: BLE001 - the other stores still list their events
                 log.info("disasters: %s could not be read: %s", bucket, exc)
                 continue
             for ln in body.get("links") or []:
@@ -454,11 +455,12 @@ def maxar_events(get: Get | None = None) -> dict:
                 href = ln.get("href", "")
                 slug = (href.split("/events/", 1)[1] if "/events/" in href else href).strip("./").split("/")[0]
                 if slug:
-                    rows.append({"id": slug, "title": ln.get("title") or slug.replace("-", " "),
-                                 "page": f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{slug}/collection.json"})
+                    rows.append({"id": slug, "title": (ln.get("title") or slug.replace("-", " ")).removeprefix("Planet Crisis Response \u2014 "),
+                                 "page": f"https://source.coop/planet/disasterdata/{slug}" if bucket == "planet" else
+                                 f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{slug}/collection.json"})
         if not rows:
-            raise RuntimeError("neither Vantor's nor Maxar's list could be read")
-        return {"rows": rows, "attribution": "Vantor (formerly Maxar) Open Data Program (CC BY-NC 4.0)"}
+            raise RuntimeError("none of Vantor's, Maxar's and Planet's lists could be read")
+        return {"rows": rows, "attribution": "Vantor (formerly Maxar) Open Data Program and Planet disaster data (CC BY-NC 4.0)"}
     return _MAXAR.get("all", make)
 
 

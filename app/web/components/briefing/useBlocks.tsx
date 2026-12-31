@@ -132,7 +132,7 @@ export default function useBlocks(b: Briefing | null, briefError: string | null,
     lines: waits(events) ? null : [
       ...[...(events.d?.events ?? [])].sort((x, y) => (y.deaths_likely?.max ?? 0) - (x.deaths_likely?.max ?? 0)).map((e) => ({ key: e.id, title: e.name, entity: e.country, href: eventHref(e.id), right: e.new ? `${e.new} new` : undefined,
         meta: [whenText(e.time).ago, e.deaths_likely ? `${rangeText(e.deaths_likely)} deaths likely` : ""].filter(Boolean).join(", "), detail: `${e.kind_name}${e.alert ? `, ${e.alert} alert` : ""}.` })),
-      ...pics.map((m) => ({ key: `maxar:${m.id}`, title: `Sharp pictures: ${m.title}`, href: m.centre ? `/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14` : null, source: "Maxar (Vantor) open data",
+      ...pics.map((m) => ({ key: `maxar:${m.id}`, title: `Sharp pictures: ${m.title}`, href: m.centre ? `/spotting?tab=thennow&lon=${m.centre[0]}&lat=${m.centre[1]}&z=14` : null, source: `${m.who ?? "Maxar"} open data`,
         meta: m.last ? `Pictures ${m.first && m.first !== m.last ? `${dayText(m.first)} to ` : "of "}${dayText(m.last)}` : undefined }))] });
   const cw = lane((c) => c.group === "crisiswatch");
   put({ id: "crisiswatch", lane: "happening", title: b?.crisiswatch_month ? `CrisisWatch, ${monthName(b.crisiswatch_month)}` : "CrisisWatch", first: 2, fixed: true, more: { href: "/crisiswatch", label: "The month on a map" },

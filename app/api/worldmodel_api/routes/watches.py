@@ -146,7 +146,7 @@ def watch_maxar():
         rows = maxar.events_list(maxar.index(on))
         st = maxar.status() if on else {"state": "off"}
         if rows:
-            return {"rows": rows, "status": st, "attribution": "Maxar and Vantor Open Data Program (CC BY-NC 4.0)", "error": st.get("error")}
+            return {"rows": rows, "status": st, "attribution": "Maxar and Vantor Open Data Program, Planet disaster data (CC BY-NC 4.0)", "error": st.get("error")}
         return {**disasters.maxar_events(), "status": st}
     except Exception as exc:  # noqa: BLE001
         return {"rows": [], "error": f"Maxar's list could not be read ({exc})"}
@@ -154,7 +154,7 @@ def watch_maxar():
 
 @api.get("/watch/maxar-layer")
 def watch_maxar_layer():
-    """Where Maxar Open Data has pictures, as boxes (the map layer "New Maxar pictures"); new = first seen in the
+    """Where Maxar, Vantor and Planet have pictures, as boxes (the map layer "New Maxar and Planet pictures"); new = first seen in the
     last 30 days. Read from the app's index (read again in the background once a day)."""
     from worldmodel_api import maxar
     from worldmodel_contract import local
@@ -173,7 +173,7 @@ def watch_maxar_layer():
         w, s_, e, n = (float(x) for x in b)
         feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[w, s_], [e, s_], [e, n], [w, n], [w, s_]]]},
                       "properties": {"id": r["id"], "title": r["title"], "first": r.get("first"), "last": r.get("last"),
-                                     "pictures": r.get("pictures"), "new": bool(r.get("new")), "first_seen": r.get("first_seen"),
+                                     "pictures": r.get("pictures"), "who": r.get("who"), "new": bool(r.get("new")), "first_seen": r.get("first_seen"),
                                      "lon": (r.get("centre") or [None, None])[0], "lat": (r.get("centre") or [None, None])[1]}})
     return {"type": "FeatureCollection", "features": feats}
 
