@@ -152,3 +152,37 @@ def test_military_rank_is_global_firepowers_own():
     assert (us["gfp_tanks"]["rank"], us["gfp_tanks"]["of"]) == (1, 3)  # no rank on its page: among those held
     assert (au["gfp_frigates"]["rank"], au["gfp_frigates"]["of"]) == (1, 2)
     assert "gfp_tanks:rank" not in nz
+
+
+def test_military_by_year():
+    # A picked year shows the latest Global Firepower edition at or before it, and the long-run yearly
+    # figures for that year; a year before any edition still has the long-run figures.
+    import duckdb
+    con = duckdb.connect()
+    con.execute("CREATE TABLE military_strength (entity_id VARCHAR, edition INTEGER, measure VARCHAR, value DOUBLE)")
+    con.executemany("INSERT INTO military_strength VALUES ('NZL', ?, 'gfp_personnel_active', ?)", [(2025, 9000), (2026, 9200), (2027, 9500)])
+    con.execute("CREATE TABLE entities (entity_id VARCHAR, short_name VARCHAR)")
+    con.execute("INSERT INTO entities VALUES ('NZL', 'New Zealand')")
+    con.execute("""CREATE TABLE series (entity_id VARCHAR, indicator_id VARCHAR, period_start DATE, value DOUBLE,
+        breakdown VARCHAR, variant VARCHAR)""")
+    con.executemany("INSERT INTO series VALUES ('NZL', 'armed_forces', ?, ?, '', 'central')",
+                    [("1990-01-01", 11000), ("2020-01-01", 9400)])
+
+    def rows(sql, params=None):
+        cur = con.execute(sql, params or [])
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    r = osint.military(rows, ["NZL"], 2026)
+    v = r["countries"][0]["values"]["gfp_personnel_active"]
+    assert r["edition"] == 2026 and r["editions"] == [2025, 2026, 2027]
+    assert (v["value"], v["before"]) == (9200, 9000) and v["also"] == {"value": 9400, "year": 2020}
+    assert r["years"] == {"first": 1990, "last": 2027}
+    old = osint.military(rows, ["NZL"], 1992)
+    assert old["edition"] is None and old["countries"][0]["values"] == {}
+    assert old["long"][0]["values"]["armed_forces"] == {"value": 11000, "year": 1990}
+    assert osint.military(rows, ["NZL"], 2010)["long"][0]["values"] == {}  # nothing within 5 years
+    assert osint.military(rows, ["NZL"])["edition"] == 2027
+    m = osint.military_map(rows, "armed_forces", 1995)
+    assert m["values"] == {"NZL": 11000} and m["edition"] == 1990
+    assert osint.military_map(rows, "gfp_personnel_active", 2025)["values"] == {"NZL": 9000}

@@ -366,7 +366,7 @@ export const STARTERS: Starter[] = [
 // ---- Satellite and close-up
   make("Big events now", ["satellite", "hazards"], "The big events being followed, earthquakes and disasters of the last 30 days", "1",
     [plain({ layerIds: ["big_events", "earthquakes", "disaster_events"] })], [], { at: WORLD, win: "30d" }),
-  make("New Maxar pictures", ["satellite"], "Where Maxar has released very sharp disaster pictures (new ones bright) and the disasters, on satellite", "1",
+  make("New Maxar pictures", ["satellite"], "Where Maxar (Vantor) and Planet have released sharp disaster pictures (new ones bright) and the disasters, on satellite", "1",
     [plain({ layerIds: ["maxar_pictures", "disaster_events"], bg: "satellite" })], [], { at: WORLD }),
   make("My zones", ["satellite", "nz"], "Your watched zones coloured by their last check, on sharp aerial photos", "1",
     [plain({ layerIds: ["my_zones"], bg: "sharp" })], [], { at: NZ }),

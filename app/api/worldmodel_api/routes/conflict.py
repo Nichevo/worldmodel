@@ -122,15 +122,16 @@ def osint_sanctions_search(q: str = Query(..., min_length=2, max_length=80)):
 
 
 @api.get("/osint/military")
-def osint_military(entities: str = "NZL,AUS,GBR,USA"):
-    """Global Firepower's counts for the countries asked for, with ranks, the change since the edition before,
-    and a second source where the app has one."""
-    return osint.military(rows, split(entities)[:12])
+def osint_military(entities: str = "NZL,AUS,GBR,USA", year: int | None = Query(None, ge=1900, le=2100)):
+    """Global Firepower's counts for the countries asked for (its latest edition, or the latest at or before
+    `year`), with ranks, the change since the edition before, a second source where the app has one, and
+    long-run yearly figures (World Bank, SIPRI, FAS) for the same year."""
+    return osint.military(rows, split(entities)[:12], year)
 
 
 @api.get("/osint/military/map")
-def osint_military_map(measure: str = "gfp_personnel_active"):
-    return osint.military_map(rows, measure)
+def osint_military_map(measure: str = "gfp_personnel_active", year: int | None = Query(None, ge=1900, le=2100)):
+    return osint.military_map(rows, measure, year)
 
 
 @api.get("/osint/arms/{entity_id}/types")

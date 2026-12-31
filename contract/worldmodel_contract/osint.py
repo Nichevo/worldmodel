@@ -212,3 +212,14 @@ GFP_GROUPS = {"score": "Score", "people": "People", "air": "Air", "land": "Land"
               "logistics": "Logistics"}
 # A second source shown beside a Global Firepower measure, where the app already has one.
 GFP_ALSO = {"gfp_personnel_active": "armed_forces", "gfp_budget_usd": "military_spending_usd"}
+# Yearly figures with a long past, shown beside Global Firepower's counts when a year is picked on the Military
+# strength page (Global Firepower's editions only reach back as far as the app has read them):
+# (indicator id, name, unit, who it comes from).
+MILITARY_LONG: list[tuple[str, str, str, str]] = [
+    ("armed_forces", "Armed forces personnel", "people", "World Bank, from IISS"),
+    ("military_spending_usd", "Military spending", "US$", "SIPRI"),
+    ("military_spending_gdp", "Military spending, share of GDP", "%", "World Bank, from SIPRI"),
+    ("nuclear_warheads", "Nuclear warheads", "warheads", "Federation of American Scientists"),
+    ("arms_imports", "Major arms bought", "TIV", "World Bank, from SIPRI (trend-indicator value)"),
+    ("arms_exports", "Major arms sold", "TIV", "World Bank, from SIPRI (trend-indicator value)"),
+]

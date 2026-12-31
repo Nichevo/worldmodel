@@ -245,7 +245,7 @@ def test_event_pictures_and_zone_report(home, monkeypatch):
 
 
 def test_maxar_map_layer(home):
-    """The map layer "New Maxar pictures": a box per event, new ones marked, read from the kept index only."""
+    """The map layer "New Maxar and Planet pictures": a box per event, new ones marked, read from the kept index only."""
     from datetime import UTC, datetime
 
     from fastapi.testclient import TestClient
@@ -262,7 +262,7 @@ def test_maxar_map_layer(home):
 
 
 # ----------------------------------------------------------------------------- Vantor (Maxar's new name) and ICEYE radar
-VR, IR = ca.VANTOR_ROOT, ca.ICEYE_ROOT
+VR, IR, PR = ca.VANTOR_ROOT, ca.ICEYE_ROOT, ca.PLANET_ROOT
 
 
 def fake_all(vantor_items=1, iceye=True):
@@ -322,9 +322,9 @@ def test_vantor_and_iceye_index(home):
 
 def test_one_store_down_keeps_the_others(home):
     def only_maxar(url):
-        return Resp(503) if url.startswith((VR, IR)) else fake_maxar()(url)
+        return Resp(503) if url.startswith((VR, IR, PR)) else fake_maxar()(url)
     idx = maxar.refresh(only_maxar, today=date(2026, 12, 1), saved={})
-    assert "Quake-X-2025" in idx["events"] and len(idx["errors"]) == 2
+    assert "Quake-X-2025" in idx["events"] and len(idx["errors"]) == 3
     with pytest.raises(RuntimeError):
         maxar.refresh(lambda url: Resp(503), today=date(2026, 12, 1), saved={})
     # Vantor's list unreadable for a day does not mark its events as gone
@@ -361,3 +361,84 @@ def test_render_radar_placed_by_control_points(home, tmp_path):
     inside = arr[arr[..., 3] == 255]
     assert len(inside) > 1000 and abs(int(inside[:, 0].mean()) - 120) < 5 and (inside[:, 0] == inside[:, 2]).all()
     assert maxar.render([str(f)], 17, x + 40, y)[0] is None
+
+
+# ----------------------------------------------------------------------------- Planet's disaster pictures
+PE = "dar-es-salaam-floods-2026-12-15"
+
+
+def fake_planet(extra=(), broken=(), others=None):
+    """Planet's catalogue: one event, a picture straight in it and more in a catalogue inside; links use Planet's site."""
+    def item(acq, day, sat, gsd, polys, cloud=5, when=True):
+        return {"id": acq, "geometry": {"type": "MultiPolygon", "coordinates": [[[[w, s], [e, s], [e, n], [w, n], [w, s]]] for w, s, e, n in polys]},
+                "properties": {"datetime": f"{day}T07:00:00.5Z" if when else None, "constellation": sat, "gsd": gsd, "eo:cloud_cover": cloud},
+                "assets": {"visual": {"href": f"./{acq}_visual.tif"}}}
+    a, b, far = (39.20, -6.80, 39.22, -6.78), (39.21, -6.80, 39.23, -6.78), (39.40, -6.80, 39.42, -6.78)
+    inside = {"20261207_070000_01_3001": item("20261207_070000_01_3001", "2026-12-07", "pelican", 0.6, [a]),
+              "20261216_070000_01_3001": item("20261216_070000_01_3001", "2026-12-16", "planetscope", 3.7, [a]),
+              "20261218_070000_01_3001": item("20261218_070000_01_3001", "2026-12-18", "pelican", 0.6, [b, far]),
+              "20261219_070000_01_3001": item("20261219_070000_01_3001", "2026-12-19", "pelican", 0.6, [a], cloud=95),
+              "564-1065": item("564-1065", "2026-08-16", None, 4.8, [a])}
+    for acq in extra:
+        inside[acq] = item(acq, f"{acq[:4]}-{acq[4:6]}-{acq[6:8]}", "skysat", 0.75, [a])
+    pages = {ca.PLANET_CATALOG: {"links": [{"rel": "child", "href": f"./{PE}/catalog.json"}]},
+             f"{PR}{PE}/catalog.json": {"title": "Planet Crisis Response \u2014 Floods, Dar es Salaam", "description": "Floods.",
+                                        "links": [{"rel": "root", "href": "../catalog.json"},
+                                                  {"rel": "child", "href": f"{ca.PLANET_SITE}{PE}/post/catalog.json"},
+                                                  {"rel": "child", "href": "https://example.com/elsewhere/catalog.json"},
+                                                  {"rel": "item", "href": "./top/20261121_070000_ssc9_u0001.json"}]},
+             f"{PR}{PE}/top/20261121_070000_ssc9_u0001.json": item("20261121_070000_ssc9_u0001", "2026-11-21", "skysat", 0.7, [a]),
+             f"{PR}{PE}/post/catalog.json": {"links": [{"rel": "item", "href": f"./{k}/{k}.json"} for k in inside]}}
+    pages.update({f"{PR}{PE}/post/{k}/{k}.json": v for k, v in inside.items() if k not in broken})
+    return lambda url: Resp(body=pages[url]) if url in pages else others(url) if others else Resp(503)
+
+
+def test_planet_index(home):
+    from worldmodel_api import bigevents
+
+    idx = maxar.refresh(fake_planet(), today=date(2026, 12, 20), saved={"events": {"old": {"id": "old", "pictures": []}}})
+    ev = idx["events"][PE]
+    assert ev["store"] == "planet" and ev["title"] == "Floods, Dar es Salaam" and idx["new"] == [PE] and "partial" not in ev
+    # the mosaic and the cloudy picture are left out; the catalogue inside is read
+    assert [p["id"][:8] for p in ev["pictures"]] == ["20261121", "20261207", "20261216", "20261218"]
+    sky, _, scope, two = ev["pictures"]
+    assert sky["squares"][0][0] == f"{PR}{PE}/top/20261121_070000_ssc9_u0001_visual.tif" and (sky["sat"], sky["maxzoom"]) == ("SkySat", 19)
+    assert (scope["sat"], scope["metres"], scope["maxzoom"]) == ("PlanetScope", 3.7, 16)
+    assert len(two["squares"]) == 2 and all(ca.maxar_src_ok(f"{PE}/{p['id']}") and maxar._file_url(p["squares"][0][0]) for p in ev["pictures"])
+    # a place between the two parts of a clipped picture is not covered by it
+    assert maxar.at(39.30, -6.79, idx=idx) == [] and len(maxar.at(39.41, -6.79, idx=idx)) == 1
+    row = maxar.events_list(idx, today=date(2026, 12, 21))[0]
+    assert row["who"] == "Planet" and row["new"] and row["page"] == f"https://source.coop/planet/disasterdata/{PE}"
+    # Big events pairs the sharp pictures, though a 3 m one came first after the flood
+    pics = maxar.for_event(39.215, -6.79, "2026-12-15", idx=idx)
+    b, a = bigevents.maxar_pair(pics)
+    assert (b["when"], a["when"]) == ("2026-12-07", "2026-12-18") and "Planet Pelican, about 60 cm" in a["label"] and a["ai"]
+    assert bigevents.changes({"pictures": []}, {"pictures": pics})[0].startswith("Planet released 4 sharp pictures")
+
+
+def test_planet_reads_again(home):
+    # a picture that could not be read: the event is read again, even long after
+    idx = maxar.refresh(fake_planet(broken=("20261218_070000_01_3001",)), today=date(2026, 12, 20), saved={})
+    assert idx["events"][PE]["partial"] and len(idx["events"][PE]["pictures"]) == 3
+    idx = maxar.refresh(fake_planet(), today=date(2027, 6, 1), saved=idx)
+    assert "partial" not in idx["events"][PE] and len(idx["events"][PE]["pictures"]) == 4
+    # an old, whole event is left alone; a recent one picks up added pictures
+    more = fake_planet(extra=("20261220_070000_ssc9_u0001",))
+    assert len(maxar.refresh(more, today=date(2027, 6, 2), saved=idx)["events"][PE]["pictures"]) == 4
+    got = maxar.refresh(more, today=date(2026, 12, 22), saved=idx)["events"][PE]["pictures"]
+    assert len(got) == 5 and got[-1]["first_seen"] == "2026-12-22"
+    # Planet's list unreadable for a day does not mark its events as gone
+    assert not maxar.refresh(fake_maxar(), today=date(2026, 12, 23), saved=idx)["events"][PE].get("gone")
+
+
+def test_ai_picture_stops_at_the_pictures_own_zoom(home, monkeypatch):
+    from worldmodel_api import spotting
+
+    idx = maxar.refresh(fake_planet(), today=date(2026, 12, 20), saved={})
+    maxar._state.update(index={**idx, "checked": "2999-01-01T00:00:00+00:00"})
+    asked = []
+    monkeypatch.setattr(spotting, "picture", lambda lon, lat, z, *a, **k: asked.append(z))
+    for acq in ("20261216_070000_01_3001", "20261218_070000_01_3001"):
+        with pytest.raises(RuntimeError):
+            thennow.pair(39.215, -6.79, 18, f"maxar:{PE}/{acq}", f"maxar:{PE}/{acq}")
+    assert asked == [16, 18]

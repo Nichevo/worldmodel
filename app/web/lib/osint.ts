@@ -40,8 +40,14 @@ export type SanctionListing = { os_id: string; name: string; schema: string; tar
 export type MilitaryMeasure = { id: string; name: string; unit: string; group: string; group_name: string; also: string | null };
 export type MilitaryValue = { value: number; edition: number; before: number | null; rank: number | null; of: number | null;
   also: { value: number; year: number } | null };
-export type Military = { loaded: boolean; edition?: number; measures: MilitaryMeasure[];
-  countries: { entity_id: string; name: string; values: Record<string, MilitaryValue> }[] };
+export type MilitaryLongMeasure = { id: string; name: string; unit: string; source: string };
+// edition: the Global Firepower edition shown (the latest at or before year), null when none is held by then;
+// long: the long-run yearly figures (World Bank, SIPRI, FAS) for the same year.
+export type Military = { loaded: boolean; edition?: number | null; measures: MilitaryMeasure[];
+  countries: { entity_id: string; name: string; values: Record<string, MilitaryValue> }[];
+  editions?: number[]; year?: number | null; years?: { first: number | null; last: number | null };
+  long_measures?: MilitaryLongMeasure[];
+  long?: { entity_id: string; name: string; values: Record<string, { value: number; year: number }> }[] };
 export type ArmsPartner = { partner: string; tiv: number; deals: number; last: number | null };
 export type Arms = { entity_id: string; since: number; suppliers: ArmsPartner[]; buyers: ArmsPartner[];
   deals: { supplier: string; recipient: string; ordered: number | null; delivered_from: number | null; delivered_to: number | null;
@@ -61,8 +67,9 @@ export const osintApi = {
     get<GeoJSON.FeatureCollection & { count: number; loaded: boolean; newest?: string; from?: string; to?: string; capped?: boolean }>("/osint/events", q),
   sanctions: (schema?: string) => get<SanctionsNow>("/osint/sanctions", { schema }),
   sanctionsSearch: (q: string) => get<{ items: SanctionListing[] }>("/osint/sanctions/search", { q }),
-  military: (entities: string[]) => get<Military>("/osint/military", { entities: entities.join(",") }),
-  militaryMap: (measure: string) => get<{ measure: string; values: Record<string, number>; edition: number | null }>("/osint/military/map", { measure }),
+  military: (entities: string[], year?: number | null) => get<Military>("/osint/military", { entities: entities.join(","), year: year ?? undefined }),
+  militaryMap: (measure: string, year?: number | null) =>
+    get<{ measure: string; values: Record<string, number>; edition: number | null }>("/osint/military/map", { measure, year: year ?? undefined }),
   arms: (id: string, since = 2000) => get<Arms>(`/osint/arms/${encodeURIComponent(id)}`, { since }),
   armsTypes: (id: string) => get<ArmsByType>(`/osint/arms/${encodeURIComponent(id)}/types`),
 };

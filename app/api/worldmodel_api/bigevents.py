@@ -1086,10 +1086,14 @@ def _pick_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
 
 
 def maxar_pair(pics: list[dict]) -> tuple[dict | None, dict | None]:
-    """Maxar's last picture before and first after, where Maxar has released both for the place."""
+    """The last sharp released picture before and the first after (Maxar, Vantor or Planet), where there are both.
+    Pictures sharper than 1 m are used when there are any on that side, before Planet's 3 m ones."""
     mb = [p for p in pics if p["side"] == "before" and p["kind"] == "maxar" and not p.get("radar")]  # ICEYE radar is not paired with photos
     ma = [p for p in pics if p["side"] == "after" and p["kind"] == "maxar" and not p.get("radar")]
-    return (mb[-1], ma[0]) if mb and ma else (None, None)
+    if not mb or not ma:
+        return None, None
+    fine = lambda ps: [p for p in ps if (p.get("metres") or 0.5) < 1] or ps  # noqa: E731
+    return fine(mb)[-1], fine(ma)[0]
 
 
 def _save_pics(ev: dict, before: dict, after: dict, stamp: str) -> list[dict]:
@@ -1369,7 +1373,8 @@ def changes(prev: dict, snap: dict) -> list[str]:
     for radar, words in ((False, "sharp picture"), (True, "radar picture")):
         got = [p for p in nm if bool(p.get("radar")) == radar]
         if got:
-            who = "ICEYE" if radar else "Vantor" if all(p.get("store") == "vantor" for p in got) else "Maxar"
+            names = {"vantor": "Vantor", "planet": "Planet", "iceye": "ICEYE"}
+            who = " and ".join(sorted({names.get(p.get("store"), "Maxar") for p in got}))
             out.append(f"{who} released {len(got)} {words}{'s' if len(got) > 1 else ''} of the place "
                        f"({', '.join(sorted({p['when'] for p in got}))}).")
     pe = {e["code"] for e in prev.get("ems") or []}

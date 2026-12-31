@@ -20,6 +20,8 @@ export const KEY_MEASURES = ["gfp_personnel_active", "gfp_personnel_reserve", "g
 export function fmtMeasure(v: number, unit: string): string {
   if (unit === "US$") return `US$${compact(v)}`;
   if (unit === "score") return v.toFixed(4);
+  if (unit === "%") return `${v.toFixed(1)}%`;
+  if (unit === "TIV") return compact(v);
   return Math.round(v).toLocaleString();
 }
 
