@@ -331,16 +331,49 @@ def sanctioned_ship_ids(rows: Rows) -> set[str]:
 
 
 # ----------------------------------------------------------------------------- military strength and arms deals
-def military(rows: Rows, entities: list[str]) -> dict:
-    """Global Firepower's counts for the countries asked for (latest edition each), with the change since the
-    edition before, each measure's rank among all countries (Global Firepower's own where its page gives one),
-    and a second source where the app has one."""
-    latest = _safe(rows, "SELECT max(edition) AS e FROM military_strength")
-    edition = latest[0]["e"] if latest else None
+# Each country's latest long-run figure at or before a year (parameters: indicator ids, year, year, year; a null
+# year means the latest of all). One more than 5 years older than the year is left out, unless it is the newest
+# the source has for that country (the World Bank's armed forces stop at 2020).
+_LONG_AT = """SELECT entity_id, indicator_id, value, period_start FROM (
+        SELECT entity_id, indicator_id, value, period_start,
+               max(period_start) OVER (PARTITION BY entity_id, indicator_id) AS newest FROM series
+        WHERE indicator_id IN (SELECT unnest(?)) AND breakdown = '' AND variant = 'central')
+    WHERE (? IS NULL OR (year(period_start) <= ? AND (year(period_start) >= ? - 5 OR period_start = newest)))
+    QUALIFY row_number() OVER (PARTITION BY entity_id, indicator_id ORDER BY period_start DESC) = 1"""
+
+
+def military(rows: Rows, entities: list[str], year: int | None = None) -> dict:
+    """Global Firepower's counts for the countries asked for (latest edition each, or the latest at or before
+    `year`), with the change since the edition before, each measure's rank among all countries (Global
+    Firepower's own where its page gives one), a second source where the app has one, and the long-run yearly
+    figures (osint.MILITARY_LONG) for the same year."""
+    editions = [r["edition"] for r in _safe(rows, "SELECT DISTINCT edition FROM military_strength ORDER BY 1")]
+    names = {r["entity_id"]: r["short_name"] for r in _safe(rows, "SELECT entity_id, short_name FROM entities WHERE entity_id IN (SELECT unnest(?))", [entities or [""]])}
+    long_ids = [x[0] for x in osint.MILITARY_LONG]
+    long_years = _safe(rows, """SELECT min(year(period_start)) AS lo, max(year(period_start)) AS hi FROM series
+        WHERE indicator_id IN (SELECT unnest(?)) AND breakdown = '' AND variant = 'central'""", [long_ids])
+    lo, hi = (long_years[0]["lo"], long_years[0]["hi"]) if long_years else (None, None)
+    measures = [{"id": mid, "name": name, "unit": unit, "group": group, "group_name": osint.GFP_GROUPS[group],
+                 "also": osint.GFP_ALSO.get(mid)} for mid, _, name, unit, group in osint.GFP_MEASURES]
+    long_measures = [{"id": i, "name": n, "unit": u, "source": src} for i, n, u, src in osint.MILITARY_LONG]
+    ends = [x for x in (lo, hi, *editions) if x]
+    years = {"first": min(ends, default=None), "last": max(ends, default=None)}
+    pick = [e for e in editions if year is None or e <= year]
+    edition = pick[-1] if pick else None
+    # Long-run figures: the latest at or before the year (or the latest of all), at most 5 years old.
+    long_vals: dict[str, dict] = defaultdict(dict)
+    if entities:
+        for r in _safe(rows, f"""SELECT entity_id, indicator_id, value, year(period_start) AS year FROM ({_LONG_AT})
+                WHERE entity_id IN (SELECT unnest(?))""",
+                       [long_ids + sorted(set(osint.GFP_ALSO.values()) - set(long_ids)), year, year, year, entities]):
+            long_vals[r["entity_id"]][r["indicator_id"]] = {"value": r["value"], "year": r["year"]}
+    base = {"editions": editions, "year": year, "years": years, "long_measures": long_measures,
+            "long": [{"entity_id": e, "name": names.get(e, e), "values": dict(long_vals.get(e, {}))} for e in entities]}
     if not edition:
-        return {"loaded": False, "measures": [], "countries": []}
+        return {"loaded": bool(editions), "edition": None, "measures": measures if editions else [],
+                "countries": [{"entity_id": e, "name": names.get(e, e), "values": {}} for e in entities], **base}
     all_rows = _safe(rows, """SELECT entity_id, edition, measure, value FROM military_strength
-        WHERE edition >= ? - 2""", [edition])
+        WHERE edition BETWEEN ? - 2 AND ?""", [edition, edition])
     held: dict[tuple[str, str], dict[int, float]] = defaultdict(dict)
     gfp_rank: dict[tuple[str, str], dict[int, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
     for r in all_rows:
@@ -371,16 +404,6 @@ def military(rows: Rows, entities: list[str]) -> dict:
         got = eds.get(now[k][0]) if k in now else None
         if got and got.get("rank") and got.get("of"):
             ranks[k] = (int(got["rank"]), int(got["of"]))
-    also = {}
-    if entities:
-        for r in _safe(rows, """SELECT entity_id, indicator_id, value, year(period_start) AS year FROM series
-                WHERE indicator_id IN (SELECT unnest(?)) AND entity_id IN (SELECT unnest(?)) AND breakdown = ''
-                AND variant = 'central' QUALIFY row_number() OVER (PARTITION BY entity_id, indicator_id ORDER BY period_start DESC) = 1""",
-                       [sorted(set(osint.GFP_ALSO.values())), entities]):
-            also[(r["entity_id"], r["indicator_id"])] = (r["value"], r["year"])
-    names = {r["entity_id"]: r["short_name"] for r in _safe(rows, "SELECT entity_id, short_name FROM entities WHERE entity_id IN (SELECT unnest(?))", [entities or [""]])}
-    measures = [{"id": mid, "name": name, "unit": unit, "group": group, "group_name": osint.GFP_GROUPS[group],
-                 "also": osint.GFP_ALSO.get(mid)} for mid, _, name, unit, group in osint.GFP_MEASURES]
     countries = []
     for ent in entities:
         vals = {}
@@ -389,16 +412,22 @@ def military(rows: Rows, entities: list[str]) -> dict:
             if k not in now:
                 continue
             v = now[k][1]
-            alt = also.get((ent, m["also"])) if m["also"] else None
+            alt = long_vals.get(ent, {}).get(m["also"]) if m["also"] else None
             vals[m["id"]] = {"value": v, "edition": now[k][0], "before": before.get(k), "rank": ranks.get(k, (None, None))[0],
-                             "of": ranks.get(k, (None, None))[1], "also": {"value": alt[0], "year": alt[1]} if alt else None}
+                             "of": ranks.get(k, (None, None))[1], "also": alt}
         countries.append({"entity_id": ent, "name": names.get(ent, ent), "values": vals})
-    return {"loaded": True, "edition": edition, "measures": measures, "countries": countries}
+    return {"loaded": True, "edition": edition, "measures": measures, "countries": countries, **base}
 
 
-def military_map(rows: Rows, measure: str) -> dict:
-    got = _safe(rows, """SELECT entity_id, value, edition FROM military_strength WHERE measure = ?
-        QUALIFY row_number() OVER (PARTITION BY entity_id ORDER BY edition DESC) = 1""", [measure])
+def military_map(rows: Rows, measure: str, year: int | None = None) -> dict:
+    """One measure for every country: a Global Firepower count (its latest edition at or before `year`) or one of
+    the long-run yearly figures (the latest at or before `year`, at most 5 years older)."""
+    if measure in {x[0] for x in osint.MILITARY_LONG}:
+        got = _safe(rows, f"SELECT entity_id, value, year(period_start) AS edition FROM ({_LONG_AT})", [[measure], year, year, year])
+    else:
+        got = _safe(rows, """SELECT entity_id, value, edition FROM military_strength WHERE measure = ?
+            AND (? IS NULL OR edition <= ?)
+            QUALIFY row_number() OVER (PARTITION BY entity_id ORDER BY edition DESC) = 1""", [measure, year, year])
     return {"measure": measure, "values": {r["entity_id"]: r["value"] for r in got},
             "edition": max((r["edition"] for r in got), default=None)}
 
