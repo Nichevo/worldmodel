@@ -54,6 +54,7 @@ import { EMPTY as EMPTY_QUERY, queryHref } from "@/lib/query";
 import { LANDUSE_LAYER, MAP_SITES, syncLandUse, syncSiteOutlines, watchPortLand, withCompanions } from "@/lib/siteOutlines";
 import { FUEL_COLOURS } from "@/lib/fuels";
 import { metalFilter } from "@/lib/mines";
+import { ownClickAt, ownClickTook, takeClick } from "@/lib/mapOwn";
 import { ohmClickAt } from "@/lib/ohm";
 import { KeyCard, Legend, PlaneColourKey } from "@/components/MapKey";
 import { startMap } from "@/lib/startmap";
@@ -154,10 +155,10 @@ type Props = {
   // Countries outlined in a colour (CrisisWatch's month), with a line for the hover text.
   outlines?: MapOutline[];
   // Markers at places (events, news), solid or hollow, with hover text; a click opens href
-  // (or, with onMark, hands the mark's key to the page instead; onMark returning false lets href open as usual).
+  // (or, with onMark, hands the mark's key to the page instead; "only": and the country under it stays shut; onMark returning false lets href open as usual).
   marks?: MapMark[];
   historyYear?: number | null; // the World-in-year map's year: historic places standing then (none: today)
-  onMark?: (key: string) => boolean | void;
+  onMark?: (key: string) => boolean | "only" | void;
   // News dots, groups and country badges (see MapNews); a single dot's click goes to onMark, a group's or a
   // badge's to onNews with the keys it holds and a title for the list.
   news?: MapNews | null;
@@ -360,6 +361,9 @@ function dropSpikes(m: maplibregl.Map, id: string) {
 const LIVE_NAME: Record<string, string> = { live_ships: "Ships", live_planes: "Planes", live_military: "Military planes", live_trains: "Trains" };
 
 const NO_HEX_ON: string[] = [];
+
+// Layers drawn over the map by their own components (peoples, trade routes, wars) that say what they are on hover.
+const OWN_HOVER = ["warbattles", "warheads", "warmoves", "warold", "warfront", "oldroutes-land", "oldroutes-sea", "oldroutes-voyage", "oldroads", "oldpeople-names", "oldpeople-faint", "oldpeople"];
 
 export default function WorldMap({
   values, unit, decimals, diverging, onPick, selected = [], fill = false, scale: shared, hovered = null, onHover, camera = null,
@@ -672,13 +676,13 @@ export default function WorldMap({
 
     // The overlay feature under the pointer, if any (a few pixels' slack for thin lines and small dots).
     const overlayAt = (pt: maplibregl.Point) => {
-      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "news", "paths", "pathstops", "areas", "carto"].filter((k) => k !== "night") // the shade says nothing
+      const ids = [...Object.keys(LAYER_STYLE), "points", "lines", "lines-dash", "marks", "news", "paths", "pathstops", "areas", "carto", ...OWN_HOVER].filter((k) => k !== "night") // the shade says nothing
         .map((k) => `ov-${k}`).filter((id) => m.getLayer(id));
       if (!ids.length) return null;
       if (m.getLayer(`ov-${CITY3D}-icon`)) ids.push(`ov-${CITY3D}-icon`);
       const f = m.queryRenderedFeatures([[pt.x - 4, pt.y - 4], [pt.x + 4, pt.y + 4]], { layers: ids })[0];
       if (f?.layer.id === `ov-${CITY3D}-icon`) return layerLabel(CITY3D, f.properties as Record<string, unknown>);
-      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-news", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill"].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
+      if (f && ["ov-lines", "ov-lines-dash", "ov-marks", "ov-news", "ov-paths", "ov-pathstops", "ov-areas", "ov-carto", "ov-carto-fill", ...OWN_HOVER.map((k) => `ov-${k}`)].includes(f.layer.id)) return String((f.properties as { label?: string }).label || "") || null;
       return f ? layerLabel(f.layer.id.slice(3), f.properties as Record<string, unknown>) : null;
     };
     // The city dot under the pointer, if any: its city id.
@@ -845,7 +849,11 @@ export default function WorldMap({
       }
       if (m.getLayer("ov-marks")) {
         const f = m.queryRenderedFeatures([[e.point.x - 4, e.point.y - 4], [e.point.x + 4, e.point.y + 4]], { layers: ["ov-marks"] })[0];
-        if (f && markPick.current && typeof f.properties?.key === "string" && markPick.current(f.properties.key) !== false) return;
+        if (f && markPick.current && typeof f.properties?.key === "string") {
+          const did = markPick.current(f.properties.key);
+          if (did === "only") takeClick(e);
+          if (did !== false) return;
+        }
         const href = f?.properties?.href;
         if (typeof href === "string" && href) {
           if (/^https?:/.test(href)) window.open(href, "_blank", "noopener");
@@ -855,6 +863,8 @@ export default function WorldMap({
       }
       // OpenHistoricalMap's names and lines (history maps): their own card, not the state under them.
       if (ohmClickAt(m, e.point, e.lngLat)) return;
+      // Peoples, old trade routes: their own cards too.
+      if (ownClickAt(m, e)) return;
       if (m.getLayer("ov-areas") && areaPick.current) {
         const f = m.queryRenderedFeatures(e.point, { layers: ["ov-areas"] })[0];
         const key = f?.properties?.key;
@@ -912,7 +922,7 @@ export default function WorldMap({
       popup.remove();
     });
     m.on("click", "fill", (e) => {
-      if (measure.on) return;
+      if (measure.on || ownClickTook(e)) return;
       const iso = e.features?.[0]?.properties?.iso3;
       if (!iso || cityAt(e.point) || cartoAt(e.point) || (!e.originalEvent.shiftKey && city3dAt(m, e.point))) return;
       if (pointPick.current && !e.originalEvent.shiftKey) return; // the place's weather instead (click handler above)

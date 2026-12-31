@@ -83,6 +83,7 @@ from worldmodel_data.connectors.shipyards import EurostatShipbuilding, FREDShipb
 from worldmodel_data.connectors.heritage import OSMHistoricSites, WikidataHeritage
 from worldmodel_data.connectors.weapons import SeshatMilitary
 from worldmodel_data.connectors.ohm import OHMStates
+from worldmodel_data.connectors.old_maps import HistoricalBasemaps, ItinereRoads
 from worldmodel_data.connectors.port_weather import PortWeather
 from worldmodel_data.connectors.sectors import BACI, FAOSTAT, IEAEV, ANZCommodityPrices, FAOFoodPrices, PinkSheet, USGSMinerals, WorldMiningData, WorldSteel
 from worldmodel_data.connectors.wellbeing import ILOHours, NatixisGRI, RemoteLifeWork, WalkFreeGSI, WIDGender
@@ -106,7 +107,7 @@ CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in (
     OWIDCO2, OWIDClimate, NOAAGML, GISTEMP, NOAAEnso, IBTrACS, GDACS, CCKP, CCKPNormals, NetZeroTracker, CarbonPricing, NIWA7Station, MfEGHG, OoklaSpeedtest,
     ECBRates, FedH10, FredMarkets, GIEStorage, EIAStocks, JODI, StatsNZ,
     CLDRLanguages, Glottolog, COWReligion, PewReligion, RELAC, PewRestrictions, CrisisHistory, IEAData,
-    Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites, SeshatMilitary, OHMStates,
+    Cliopatria, OWIDLongRun, WikidataHistory, NOAAHazards, WikidataHeritage, OSMHistoricSites, SeshatMilitary, OHMStates, HistoricalBasemaps, ItinereRoads,
     KoppenBeck, BerkeleyEarth, PSMSL, UNSDG, NDGAIN, GRIIS, IUCNRedList, EPPOPests, WAHISOutbreaks, WDPA, NatureCurated,
     PortWatch, PortWeather, NYFedGSCPI, UNCTADPortCalls, StatsNZPortTrade, EurostatPortGoods, DfTPortFreight, CensusPortTrade,
     BITRESeaFreight, WorldPortIndex, ShippingLanes, OurAirports, AirportTraffic, EurostatWaterways,

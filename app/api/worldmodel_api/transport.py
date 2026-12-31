@@ -43,6 +43,7 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
     "waterways": ("Inland waterways", [(4, 1), (99, 3)], 4000),
     "cables": ("Undersea cables", [(99, 9)], 1500),
     "railways": ("Railways", [(3.5, 1), (5, 2), (99, 3)], 3000),
+    "roman_roads": ("Roman roads", [(5, 1), (99, 2)], 15000),
     "rail_freight": ("Freight trains (Australia)", [(99, 3)], 4000),
     "gas_pipelines": ("Gas pipelines", [(3, 1), (99, 5)], 4000),
     "oil_pipelines": ("Oil pipelines", [(3, 1), (99, 5)], 4000),
@@ -93,6 +94,7 @@ GEO_LAYERS = {  # layer -> (name, the largest rank shown at each zoom: [(zoom be
 }
 # What to do when a layer has nothing loaded at all (shown on the map instead of an empty layer).
 NOT_LOADED = {
+    "roman_roads": "none loaded yet: a refresh fetches them (Itiner-e, 78 MB; Settings > Long history)",
     "renewables": "none loaded yet: a refresh reads Global Renewables Watch (about 450 MB; Settings > Satellite, 'Solar farms and wind turbines')",
     "gas_pipelines": "none loaded yet: save Global Energy Monitor's gas tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
     "oil_pipelines": "none loaded yet: save Global Energy Monitor's oil tracker file into var\\manual\\gem_infrastructure, then run load.bat gem_infrastructure (see Data status)",
@@ -159,7 +161,7 @@ def _spans(west: float, east: float) -> list[tuple[float, float]]:
     return [(w, e)] if w <= e else [(w, 180.0), (-180.0, e)]
 
 
-SIMPLIFY = {"rivers", "timezones", "ne_roads", "ne_lakes", "ne_ice", "ne_subunits", "ne_disputed", "ne_reefs",
+SIMPLIFY = {"rivers", "roman_roads", "timezones", "ne_roads", "ne_lakes", "ne_ice", "ne_subunits", "ne_disputed", "ne_reefs",
             "land_cessions", "native_territories", "native_languages", "native_treaties", "native_lands"}
 
 

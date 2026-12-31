@@ -63,7 +63,8 @@
     ucdp_candidate, ucdp_ged, views]
 
 - name: Religion, culture and history
-  sources: [ca_native_lands, cldr_languages, cliopatria, cow_religion, cshapes, dplace_ea, glottolog, historic_places, live_wikimedia_commons, native_land, notable,
+  sources: [ca_native_lands, cldr_languages, cliopatria, cow_religion, cshapes, dplace_ea, glottolog, historic_places, historical_basemaps, itinere_roads,
+    live_wikimedia_commons, native_land, notable,
     ohm_states, osm_historic_sites, pew_religion, pew_restrictions, seshat_military, tribal_cessions, unesco_heritage, us_native_lands, wikidata_history]
 
 - name: Technology, internet and space

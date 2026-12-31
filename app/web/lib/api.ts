@@ -900,6 +900,10 @@ export type Settings = {
   historic_sites_fetch: boolean; // refresh reads their outlines and visiting details from OpenStreetMap (Overpass)
   historic_min_links: number; // castles and palaces outside NZ shown: those with articles in this many Wikipedias
   historic_photos: boolean; // a historic place's card fetches its dated photos from Wikimedia Commons
+  peoples_fetch: boolean; // refresh reads where peoples and cultures lived (historical-basemaps)
+  roman_roads_fetch: boolean; // refresh reads the Roman roads (Itiner-e)
+  history_map_peoples: boolean; // history maps show peoples and cultures where no state's borders are recorded
+  history_map_voyages: boolean; // the Old trade routes layer also draws the great voyages near their years
   seshat_military_fetch: boolean; // refresh reads which states had which weapons (Seshat)
   history_map_weapons: boolean; // the World map by year opens coloured by each state's weapons
   history_keep_today: boolean; // the Map's history mode (Then) keeps today's layers on

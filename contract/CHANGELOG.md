@@ -3,6 +3,16 @@
 Changes to the warehouse schema, stream definitions and catalogue formats.
 External tools that read the API or the warehouse should check this file.
 
+## 1.26.0, seventh catalogue addition (2027-01-01, no schema change)
+
+- New catalogue files: `campaigns.yaml` (twelve past wars told step by step: sides, the states on each, moves, battles, front
+  lines; `catalogue.campaigns()`), `trade_routes.yaml` (13 old trade routes with the years each was in use;
+  `catalogue.trade_routes()`) and `peoples.yaml` (which names in historical-basemaps are peoples and cultures, and what to
+  call them; `catalogue.peoples()`).
+- New sources `historical_basemaps` (geo layer `past_peoples`) and `itinere_roads` (geo layer `roman_roads`), both in `geo_features`.
+- New settings `peoples_fetch`, `roman_roads_fetch`, `history_map_peoples` and `history_map_voyages` (all on).
+- API: `/long/peoples`, `/long/peoples/shapes`, `/long/trade-routes`, `/long/campaigns` and `/long/campaigns/<id>/lands`.
+
 ## 1.26.0, sixth catalogue addition (2026-12-30, no schema change)
 
 - New setting `cam_counts_skip_unclear` (on): the city view's camera counts leave out pictures spoiled by rain or mist.
