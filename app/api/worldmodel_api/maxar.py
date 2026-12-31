@@ -1,8 +1,9 @@
-"""Free sharp satellite pictures released for big events: Maxar Open Data (2017-2023), the same programme under
-Maxar's new name Vantor (2024 on), and ICEYE's open radar pictures (see through cloud and at night).
+"""Free sharp satellite pictures released for big events: Maxar Open Data (to December 2025), the same programme
+under Maxar's new name Vantor (2026 on), Planet's disaster pictures, and ICEYE's open radar pictures (see through cloud and at night).
 
     stores    maxar   the old Maxar store: events cut into squares about 5 km across
               vantor  Vantor's store: each picture one whole satellite strip, one cloud-optimised GeoTIFF
+              planet  Planet's store: each event a small catalogue of dated pictures, one file each
               iceye   ICEYE's radar pictures, kept as one made-up event (ICEYE_EVENT), each picture its quick-look file
     index     Maxar's STAC catalogue on Amazon S3 lists the events (about 55 since 2017); each event lists its
               pictures ("acquisitions", one satellite pass each) and each picture is cut into squares about 5 km
@@ -14,7 +15,7 @@ Maxar's new name Vantor (2024 on), and ICEYE's open radar pictures (see through 
     tile      a 256-pixel map tile cut from Maxar's files (only the parts needed are read over the internet,
               with rasterio), kept in <data folder>/basemap/maxar_tiles so a place opens quickly the next time.
 
-Maxar's and Vantor's licence (CC BY-NC 4.0) allows this personal, non-commercial use, AI included; ICEYE's is CC BY 4.0.
+Maxar's, Vantor's and Planet's licence (CC BY-NC 4.0) allows this personal, non-commercial use, AI included; ICEYE's is CC BY 4.0.
 """
 
 from __future__ import annotations
@@ -36,7 +37,8 @@ from worldmodel_api import procs, quiet
 from worldmodel_contract import local
 from worldmodel_contract.aerials import (ICEYE_ACQ, ICEYE_ATTRIBUTION, ICEYE_EVENT, ICEYE_LIST, ICEYE_QUICKLOOK_PIXELS, ICEYE_ROOT,
                                          MAXAR_ACQ, MAXAR_ATTRIBUTION, MAXAR_CATALOG, MAXAR_EVENT, MAXAR_MAXZOOM, MAXAR_MINZOOM,
-                                         MAXAR_MOST_FILES, MAXAR_ROOT, PICTURE_ROOTS, VANTOR_ATTRIBUTION, VANTOR_CATALOG, VANTOR_ROOT,
+                                         MAXAR_MOST_FILES, MAXAR_ROOT, PICTURE_ROOTS, PLANET_ACQ, PLANET_ATTRIBUTION,
+                                         PLANET_CATALOG, PLANET_CLOUDIEST, PLANET_PAGE, PLANET_ROOT, PLANET_SATS, PLANET_SITE, VANTOR_ATTRIBUTION, VANTOR_CATALOG, VANTOR_ROOT,
                                          maxar_sat, maxar_src_ok, vantor_sat)
 
 log = logging.getLogger(__name__)
@@ -45,10 +47,11 @@ UA = {"User-Agent": "worldmodel (personal research tool)"}
 CHECK_HOURS = 24
 NEW_DAYS = 30            # an event counts as new for this many days after it was first seen
 ICEYE_COARSEST = 15      # metres per pixel; coarser ICEYE quick-looks are left out
-RECHECK_DAYS = 60        # a Vantor event this recent is read again each day, as more pictures are added to it
+RECHECK_DAYS = 60        # a Vantor or Planet event this recent is read again each day, as more pictures are added to it
 STORES = {  # store: (name shown, attribution)
     "maxar": ("Maxar", MAXAR_ATTRIBUTION),
     "vantor": ("Vantor", VANTOR_ATTRIBUTION),
+    "planet": ("Planet", PLANET_ATTRIBUTION),
     "iceye": ("ICEYE radar", ICEYE_ATTRIBUTION),
 }
 
@@ -181,6 +184,65 @@ def read_vantor_event(event: str, get: Get, workers: int = 6, old: dict | None =
             "last": acqs[-1]["when"][:10] if acqs else None, "pictures": acqs}
 
 
+def _ring_box(ring: list) -> list[float]:
+    return [round(min(c[0] for c in ring), 6), round(min(c[1] for c in ring), 6), round(max(c[0] for c in ring), 6), round(max(c[1] for c in ring), 6)]
+
+
+def _planet_items(url: str, body: dict, get: Get, deep: int = 4) -> list[str]:
+    """The addresses of every picture in an event's catalogue and the catalogues inside it."""
+    folder, out = url.rsplit("/", 1)[0] + "/", []
+    for rel in ("item", "child"):
+        for h in _children(body, rel):
+            u = h.replace(PLANET_SITE, PLANET_ROOT, 1) if h.startswith("https://") else _join(folder, h)
+            if not u.startswith(PLANET_ROOT):
+                continue
+            if rel == "item":
+                out.append(u)
+            elif deep:
+                out += _planet_items(u, _json(u, get), get, deep - 1)
+    return out
+
+
+def read_planet_event(event: str, get: Get, workers: int = 6, old: dict | None = None, today: date | None = None) -> dict:
+    """One Planet event: each dated picture is one file. Mosaics and mostly cloudy pictures are left out."""
+    url = f"{PLANET_ROOT}{event}/catalog.json"
+    body = _json(url, get)
+    items = [u for u in dict.fromkeys(_planet_items(url, body, get)) if re.match(PLANET_ACQ, u.rsplit("/", 1)[-1].removesuffix(".json"))]
+    seen = {p["id"]: p.get("first_seen") for p in (old or {}).get("pictures") or []}
+
+    def one(item_url: str) -> dict | None:
+        it = _json(item_url, get)
+        acq, pr, geo = it.get("id") or "", it.get("properties") or {}, it.get("geometry") or {}
+        vis = ((it.get("assets") or {}).get("visual") or {}).get("href") or ""
+        when = str(pr.get("datetime") or "")[:19]
+        if not re.match(PLANET_ACQ, acq) or not vis or not when or (pr.get("eo:cloud_cover") or 0) >= PLANET_CLOUDIEST:
+            return {}
+        vis = vis.replace(PLANET_SITE, PLANET_ROOT, 1) if vis.startswith("https://") else _join(item_url.rsplit("/", 1)[0] + "/", vis)
+        polys = geo.get("coordinates") or []
+        polys = [polys] if geo.get("type") == "Polygon" else polys if geo.get("type") == "MultiPolygon" else []
+        boxes = [_ring_box(p[0]) for p in polys if p and len(p[0]) > 2]  # a picture clipped to several places: a box each
+        if not vis.startswith(PLANET_ROOT) or not boxes:
+            return {}
+        sharp = float(pr.get("gsd") or pr.get("pl:pixel_resolution") or 3)
+        p = {"id": acq, "when": when, "sat": PLANET_SATS.get(str(pr.get("constellation") or "").lower(), "satellite"), "box": _union(boxes),
+             "squares": [[vis, b] for b in boxes], "metres": round(sharp, 2), "maxzoom": 19 if sharp < 1.5 else 16}
+        if old is not None:
+            p["first_seen"] = seen[acq] if acq in seen else (today.isoformat() if today else None)
+        return p
+
+    with ThreadPoolExecutor(workers) as pool:
+        got = list(pool.map(lambda u: _safe(one, u), items))
+    acqs = sorted((a for a in got if a), key=lambda a: a["when"])
+    desc = re.sub(r"\s+", " ", body.get("description") or "").strip()
+    title = re.sub(r"^Planet Crisis Response\s*[\u2014\u2013-]\s*", "", body.get("title") or "") or event.replace("-", " ")
+    ev = {"id": event, "store": "planet", "title": title, "about": desc[:400],
+          "box": _union([a["box"] for a in acqs]), "first": acqs[0]["when"][:10] if acqs else None,
+          "last": acqs[-1]["when"][:10] if acqs else None, "pictures": acqs}
+    if any(a is None for a in got):  # some pictures could not be read: the event is read again next time
+        ev["partial"] = True
+    return ev
+
+
 def _iceye_metres(box: list[float]) -> float:
     """About how many metres one pixel of a picture's 4096-pixel quick-look covers."""
     mid = math.cos(math.radians((box[1] + box[3]) / 2))
@@ -205,7 +267,7 @@ def read_iceye(get: Get, old: dict | None = None, today: date | None = None) -> 
         ring = ((f.get("geometry") or {}).get("coordinates") or [[]])[0]
         if not re.match(ICEYE_ACQ, acq) or not thumb.startswith(ICEYE_ROOT) or not thumb.endswith("_THM.png") or len(ring) < 3:
             continue
-        box = [round(min(c[0] for c in ring), 6), round(min(c[1] for c in ring), 6), round(max(c[0] for c in ring), 6), round(max(c[1] for c in ring), 6)]
+        box = _ring_box(ring)
         if _iceye_metres(box) > ICEYE_COARSEST:  # wide scan pictures: no sharper than Sentinel's own, left out
             continue
         plat = str(pr.get("platform") or "").replace("ICEYE-", "")
@@ -230,15 +292,16 @@ def _slugs(cat: dict, root: str) -> list[str]:
 
 
 def refresh(get: Get | None = None, today: date | None = None, saved: dict | None = None) -> dict:
-    """Read Maxar's, Vantor's and ICEYE's lists and any event not yet in the index. Returns the new index.
-    One store that cannot be read leaves its events as they were; all three failing is an error."""
+    """Read Maxar's, Vantor's, Planet's and ICEYE's lists and any event not yet in the index. Returns the new index.
+    One store that cannot be read leaves its events as they were; all of them failing is an error."""
     get = get or _get
     today = today or datetime.now(UTC).date()
     old = saved if saved is not None else (_read(_index_file()) or {})
     events = dict(old.get("events") or {})
     first_time = not events
     new, listed, failed, errors = [], set(), set(), []
-    for store, catalog, root in (("maxar", MAXAR_CATALOG, MAXAR_ROOT), ("vantor", VANTOR_CATALOG, VANTOR_ROOT)):
+    for store, catalog, root in (("maxar", MAXAR_CATALOG, MAXAR_ROOT), ("vantor", VANTOR_CATALOG, VANTOR_ROOT),
+                                 ("planet", PLANET_CATALOG, PLANET_SITE)):
         try:
             slugs = _slugs(_json(catalog, get), root)
         except Exception as exc:  # noqa: BLE001 - this store is tried again tomorrow
@@ -250,10 +313,14 @@ def refresh(get: Get | None = None, today: date | None = None, saved: dict | Non
             had = events.get(slug)
             if had and had.get("pictures") is not None:
                 recent = had.get("last") and (today - date.fromisoformat(had["last"])).days <= RECHECK_DAYS
-                if store == "maxar" or not recent:
+                if store == "maxar" or not (recent or had.get("partial")):
                     continue
             try:
-                ev = read_event(slug, get) if store == "maxar" else read_vantor_event(slug, get, old=had if had else ({} if not first_time else None), today=today)
+                if store == "maxar":
+                    ev = read_event(slug, get)
+                else:
+                    read = read_vantor_event if store == "vantor" else read_planet_event
+                    ev = read(slug, get, old=had if had else ({} if not first_time else None), today=today)
             except Exception as exc:  # noqa: BLE001 - tried again tomorrow
                 log.info("maxar: could not read %s: %s", slug, exc)
                 continue
@@ -268,11 +335,11 @@ def refresh(get: Get | None = None, today: date | None = None, saved: dict | Non
     except Exception as exc:  # noqa: BLE001
         errors.append(f"ICEYE: {exc}")
         failed.add("iceye")
-    if len(failed) == 3:
+    if len(failed) == len(STORES):
         raise RuntimeError("; ".join(errors))
     for slug, ev in events.items():  # an event taken down (only judged when its store's list was read)
         store = ev.get("store") or "maxar"
-        if store in ("maxar", "vantor") and store not in failed:
+        if store != "iceye" and store not in failed:
             if slug in listed:
                 ev.pop("gone", None)
             else:
@@ -307,7 +374,7 @@ def _work() -> None:
     except Exception as exc:  # noqa: BLE001 - shown on the page
         log.warning("maxar: could not read Maxar's catalogue: %s", exc)
         with _lock:
-            _state.update(state="error", error=f"The lists of Maxar, Vantor and ICEYE pictures could not be read ({exc})")
+            _state.update(state="error", error=f"The lists of Maxar, Vantor, Planet and ICEYE pictures could not be read ({exc})")
 
 
 def index(on: bool | None = None, wait: float = 0) -> dict:
@@ -441,7 +508,8 @@ def events_list(idx: dict | None = None, today: date | None = None) -> list[dict
                     "new": bool(seen and (today - date.fromisoformat(seen)).days <= NEW_DAYS),
                     "centre": [round((box[0] + box[2]) / 2, 4), round((box[1] + box[3]) / 2, 4)] if box else None,
                     "store": store_of(ev), "who": STORES[store_of(ev)][0],
-                    "page": f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{ev['id']}/collection.json"})
+                    "page": PLANET_PAGE + ev["id"] if store_of(ev) == "planet" else
+                    f"https://radiantearth.github.io/stac-browser/#/external/{bucket}.s3.amazonaws.com/events/{ev['id']}/collection.json"})
     out.sort(key=lambda r: (r["first_seen"] or "", r["last"] or ""), reverse=True)
     return out
 
@@ -478,7 +546,7 @@ def describe(src: str, idx: dict | None = None) -> str:
 
 
 def _file_url(sq: str) -> str | None:
-    """A square's file address: whole for Vantor and ICEYE, under the Maxar store for Maxar. Only the three stores."""
+    """A square's file address: whole for Vantor and ICEYE, under the Maxar store for Maxar. Only the stores in PICTURE_ROOTS."""
     url = sq if sq.startswith("https://") else MAXAR_ROOT + sq
     return url if url.startswith(PICTURE_ROOTS) and ".." not in url else None
 
@@ -595,7 +663,7 @@ def tile(src: str, z: int, x: int, y: int, idx: dict | None = None, read=None) -
     if not pic:
         return None
     w, s, e, n = _lonlat(z, x, y)
-    files = [u for u in (_file_url(sq[0]) for sq in pic["squares"] if _hits(sq[1], w, s, e, n)) if u][:MAXAR_MOST_FILES]
+    files = [u for u in dict.fromkeys(_file_url(sq[0]) for sq in pic["squares"] if _hits(sq[1], w, s, e, n)) if u][:MAXAR_MOST_FILES]
     if not files:
         return None
     arr, failed = (read or render)(["/vsicurl/" + f for f in files], z, x, y)

@@ -837,7 +837,7 @@ def _maxar_new(z: dict, st: dict) -> list[dict]:
     seen = set(st.get("maxar") or [])
     st["maxar"] = sorted(seen | {r["id"] for r in rows})
     return [{"id": r["id"], "when": r["when"], "sat": r["sat"], "event": r["event_title"], "new": r["new"],
-             "who": r.get("who") or "Maxar", "radar": bool(r.get("radar")),
+             "who": r.get("who") or "Maxar", "radar": bool(r.get("radar")), "metres": r.get("metres"),
              "lon": round((r["box"][0] + r["box"][2]) / 2, 5), "lat": round((r["box"][1] + r["box"][3]) / 2, 5)}
             for r in rows if r["id"] not in seen]
 
@@ -1249,12 +1249,13 @@ def finds() -> list[dict]:
                         "open": f"/spotting?tab=zones&zone={z['id']}&check={last['day']}", "open_label": "Zone report",
                         "mark_kind": "zone", "mark_id": f"{z['id']}:{last['day']}:{p['letter']}",
                         "when": (c.get("picture") or {}).get("day"), "when_kind": "picture"})
+        sharp = lambda v: "about 30-50 cm" if not v else f"about {round(v * 100)} cm" if v < 1 else f"about {v:.0f} m"  # noqa: E731
         for m in c.get("maxar_new") or []:  # Maxar's sharp pictures: few and worth a look whatever the setting
             out.append({"id": f"zone:{z['id']}:{last['day']}:maxar:{m['id']}", "watch": "zone", "group": "Zones",
                         "title": f"Zone \"{z['name']}\": {m.get('who') or 'Maxar'} {'radar' if m.get('radar') else 'sharp'} picture of {m['when']} ({m['event']})",
                         "confidence": "high",
                         "why": (f"ICEYE released an open radar picture ({m['sat']}) that covers part of the zone." if m.get("radar") else
-                                f"{m.get('who') or 'Maxar'} Open Data released a {m['sat']} picture (about 30-50 cm) that covers part of the zone."),
+                                f"{m.get('who') or 'Maxar'} released a free {m['sat']} picture ({sharp(m.get('metres'))}) that covers part of the zone."),
                         "lon": m["lon"], "lat": m["lat"], "size": None,
                         "open": f"/spotting?tab=thennow&lon={m['lon']}&lat={m['lat']}&z=15&pick={m['id']}", "open_label": "Then and now",
                         "mark_kind": "zone", "mark_id": f"{z['id']}:{last['day']}:maxar", "when": m["when"], "when_kind": "picture"})

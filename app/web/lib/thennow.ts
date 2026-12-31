@@ -10,11 +10,11 @@ export type Survey = { layer: string; title: string; year_from: number | null; y
 // A national aerial photo layer covering the place (Netherlands, France, Switzerland, Austria, Spain, USA).
 export type AerialRow = { id: string; country: string; who: string; label: string; year: number; now: boolean; metres: number | null; maxzoom: number;
   attribution: string; licence: string; note: string; page: string };
-// A sharp picture covering the place: Maxar Open Data or Vantor (Maxar's new name), released for a big disaster,
+// A sharp picture covering the place: Maxar Open Data or Vantor (Maxar's new name), or Planet's, released for a big disaster,
 // or an ICEYE open radar picture (store "iceye", radar: sees through cloud and at night, grey).
 export type MaxarPic = { id: string; src: string; event: string; event_title: string; when: string; time: string; sat: string; box: number[];
   squares: number; new: boolean; first_seen: string | null; attribution: string; maxzoom: number;
-  store?: "maxar" | "vantor" | "iceye"; who?: string; radar?: boolean; metres?: number };
+  store?: "maxar" | "vantor" | "planet" | "iceye"; who?: string; radar?: boolean; metres?: number };
 export type NaipPic = { id: string; item: string; day: string; year: number; metres: number | null };
 export type Dates = { lon: number; lat: number; nz: boolean; linz: Survey[]; linz_list: { state: string; error: string | null; built?: string | null };
   linz_key: boolean; eox: string[]; places: Record<string, number[]>; aerials?: AerialRow[]; maxar?: MaxarPic[];

@@ -902,7 +902,7 @@ export const LAYER_STYLE: Record<string, Style> = {
       "circle-stroke-width": 1.5, "circle-radius": zoomWidth(3.5, 8) }),
   },
   maxar_pictures: {
-    legend: "Maxar Open Data pictures: red boxes first seen in the last 30 days, faint ones older", swatch: () => "#c92a2a", fill: true,
+    legend: "Maxar, Vantor and Planet pictures: red boxes first seen in the last 30 days, faint ones older", swatch: () => "#c92a2a", fill: true,
     fetch: "live", every: 3600, click: "here",
     paint: () => ({ "fill-color": ["case", ["boolean", ["get", "new"], false], "#c92a2a", "#868e96"] as unknown as ExpressionSpecification,
       "fill-opacity": ["case", ["boolean", ["get", "new"], false], 0.22, 0.08] as unknown as ExpressionSpecification,
@@ -1287,7 +1287,7 @@ export function layerLabel(layer: string, p: Record<string, unknown>): string {
   if (layer === "projects_building") return `<b>${esc(p.name)}</b><br/>${esc(STAGE_WORDS[String(p.stage)] ?? p.stage)}${p.life === "history" ? " (finished, history)" : ""}`;
   if (layer === "lidar_coverage") return `<b>${esc(p.title)}</b><br/>${esc(p.years)}${p.trees ? ", trees and ground" : ", bare ground only"}`;
   if (layer === "my_zones") return `<b>${esc(p.name)}</b><br/>${esc(p.summary || (p.state === "cloudy" ? "Too cloudy at the last check" : ""))}${p.day ? `<br/><span class="muted">Last check ${esc(p.day)}</span>` : ""}`;
-  if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} Maxar pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
+  if (layer === "maxar_pictures") return `<b>${esc(p.title)}</b>${p.new ? " (new)" : ""}<br/>${esc(p.pictures)} ${esc(p.who ?? "Maxar")} pictures${p.last ? `, ${p.first && p.first !== p.last ? `${esc(p.first)} to ` : ""}${esc(p.last)}` : ""}`;
   if (layer === "big_events") return `<b>${esc(p.name)}</b><br/>${esc(p.kind_name)}${typeof p.mag === "number" ? ` M${p.mag.toFixed(1)}` : ""}${p.time ? `, ${esc(dayText(utc(String(p.time))))}` : ""}${p.live ? "" : " (closed)"}<br/><span class="muted">Click for the event screen</span>`;
   if (layer === "watched_fields") return `<b>${esc(p.name)}</b>${p.flag ? `<br/>${esc(p.flag)} (${esc(p.confidence)})` : ""}${typeof p.ndvi === "number" ? `<br/>Greenness ${p.ndvi.toFixed(2)} on ${esc(p.last)}` : ""}`;
   if (layer === "renewables") return p.kind === "wind" ? `<b>${esc(p.turbines)} wind turbine${p.turbines === 1 ? "" : "s"}</b><br/>First seen ${esc(p.first_year)}${p.year !== p.first_year ? `, newest ${esc(p.year)}` : ""}`
@@ -1553,10 +1553,10 @@ export function hereCard(layer: string, p: Record<string, unknown>, at: { lng: n
   }
   if (layer === "maxar_pictures") {
     const lon = typeof p.lon === "number" ? p.lon : at.lng, lat = typeof p.lat === "number" ? p.lat : at.lat;
-    return { title: String(p.title ?? "Maxar pictures"),
-      lines: [`${p.pictures ?? "Some"} Maxar Open Data pictures${p.last ? `, ${p.first && p.first !== p.last ? `${p.first} to ` : ""}${p.last}` : ""}`,
-        p.new ? `New: first seen ${p.first_seen}` : "", "Very sharp (30-50 cm) pictures Maxar releases free after disasters (CC BY-NC 4.0)."].filter(Boolean),
-      links: [{ label: "Look in Then and now", hint: "Maxar's pictures are in the picture list there", href: `/spotting?tab=thennow&lon=${Number(lon).toFixed(5)}&lat=${Number(lat).toFixed(5)}&z=14` }] };
+    return { title: String(p.title ?? "Sharp pictures"),
+      lines: [`${p.pictures ?? "Some"} ${p.who ?? "Maxar"} pictures${p.last ? `, ${p.first && p.first !== p.last ? `${p.first} to ` : ""}${p.last}` : ""}`,
+        p.new ? `New: first seen ${p.first_seen}` : "", "Pictures released free after disasters (CC BY-NC 4.0): Maxar and Vantor 30-50 cm, Planet about 50 cm to 4 m."].filter(Boolean),
+      links: [{ label: "Look in Then and now", hint: "They are in the picture list there", href: `/spotting?tab=thennow&lon=${Number(lon).toFixed(5)}&lat=${Number(lat).toFixed(5)}&z=14` }] };
   }
   if (layer === "big_events") {
     return { title: String(p.name ?? "Event"),

@@ -1621,7 +1621,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
   if (m.id === "my_zones") return s.zones_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
     : { ok: true, why: "", source: "Your zones on Satellite > Things I watch, checked on their own timetables" };
   if (m.id === "maxar_pictures") return s.maxar_on === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
-    : { ok: true, why: "", source: "The app's copy of Maxar Open Data's list, read once a day" };
+    : { ok: true, why: "", source: "The app's copy of Maxar's, Vantor's and Planet's lists, read once a day" };
   if (m.id === "big_events") return { ok: true, why: "", source: "Events > Big events (USGS, GeoNet, GDACS), kept on this PC" + (s.bigevents_on === false ? "; new ones no longer open on their own (Settings > Big events)" : "") };
   if (m.id === "watched_fields") return s.watch_fields === false ? { ok: false, why: "Switched off in Settings > Satellite", source: "" }
     : { ok: true, why: "", source: "Your fields on Satellite > My fields, read from Sentinel-2 every few days" };

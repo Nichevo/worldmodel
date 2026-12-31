@@ -480,7 +480,8 @@ def pair(lon: float, lat: float, zoom: int, a: str, b: str, fetch=None, size: in
             got_layer = aerials.find_layer(*t.split(":", 1))
             z = min(z, aerials.maxzoom(*got_layer)) if got_layer else z
         elif set_id == "maxar":
-            z = max(z, 12)
+            from worldmodel_api import maxar
+            z = min(max(z, 12), int((maxar._picture(t) or {}).get("maxzoom") or z))  # Planet's 3 m pictures stop before the sharp ones
         got = spotting.picture(lon, lat, z, size, set_id=set_id, t=t, fetch=fetch)
         if not got:
             hint = " (is LINZ_BASEMAPS_API_KEY set under Data status > Keys you can add?)" if set_id == "aerial" else ""

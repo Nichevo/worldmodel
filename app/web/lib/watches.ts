@@ -41,7 +41,7 @@ export type Ems = { code: string; name: string; about: string; category: string;
 export type EventPicture = { id: string; kind: "sentinel-2" | "sentinel-1" | "truecolour" | "night" | "maxar"; side: "before" | "after"; when: string;
   label: string; maxzoom: number; ai: boolean; attribution: string; event?: string; new?: boolean; store?: string; radar?: boolean; metres?: number };
 export type MaxarEvent = { id: string; title: string; page: string; about?: string; first?: string | null; last?: string | null; box?: number[] | null;
-  centre?: number[] | null; pictures?: number; first_seen?: string | null; new?: boolean };
+  centre?: number[] | null; pictures?: number; first_seen?: string | null; new?: boolean; store?: string; who?: string };
 export type MaxarStatus = { state: string; error?: string | null; checked?: string | null; events?: number };
 export type Unosat = { id: string; title: string; when: string; countries: string[]; damage: boolean; page: string; files: { name: string; format: string; url: string }[] };
 
