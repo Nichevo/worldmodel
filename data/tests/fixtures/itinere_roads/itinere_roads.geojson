@@ -1,0 +1,467 @@
+{
+ "type": "FeatureCollection",
+ "name": "itinere_roads",
+ "crs": {
+  "type": "name",
+  "properties": {
+   "name": "urn:ogc:def:crs:EPSG::3395"
+  }
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "Name": "Tarracinae-Rome",
+    "Route_Type": 2,
+    "Type": "Main Road",
+    "Lower_Date": -312.0,
+    "Low_Date_E": 0.0,
+    "Upper_Date": 9999.0,
+    "Up_Date_E": 9999.0,
+    "Descriptio": null,
+    "Citation": "Pau de Soto",
+    "Bibliograp": "Appia Regina Viarum",
+    "Cons_per_e": "Appius Claudius Caecus (312 BCE)",
+    "Itinerary": "Tabula Peutingeriana, Itinerarium Antonini, Via Appia",
+    "Segment_s": "Certain",
+    "Avg_Slope": 1.39258989892,
+    "passabilit": 1.0,
+    "Shape_Leng": 62848.4314896,
+    "InLine_FID": 14089,
+    "MaxSimpTol": 1.0,
+    "MinSimpTol": 1.0
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       1474874.3,
+       5027262.4
+      ],
+      [
+       1472771.2,
+       5028832.2
+      ],
+      [
+       1469793.1,
+       5029737.1
+      ],
+      [
+       1468511.5,
+       5030762.3
+      ],
+      [
+       1465907.0,
+       5033452.0
+      ],
+      [
+       1441324.4,
+       5058895.5
+      ],
+      [
+       1426998.6,
+       5072881.7
+      ],
+      [
+       1424323.4,
+       5076325.0
+      ],
+      [
+       1423023.3,
+       5077667.2
+      ],
+      [
+       1421351.1,
+       5079391.2
+      ],
+      [
+       1418547.0,
+       5082219.9
+      ],
+      [
+       1416866.3,
+       5083028.7
+      ],
+      [
+       1416546.0,
+       5084070.5
+      ],
+      [
+       1415796.9,
+       5084849.5
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "Name": "Memphis-Heracleopolis Magna",
+    "Route_Type": 2,
+    "Type": "Main Road",
+    "Lower_Date": 9999.0,
+    "Low_Date_E": 9999.0,
+    "Upper_Date": 9999.0,
+    "Up_Date_E": 9999.0,
+    "Descriptio": null,
+    "Citation": "Adam Pažout",
+    "Bibliograp": null,
+    "Cons_per_e": null,
+    "Itinerary": "Itinerarium Antonini, Tabula Peutingeriana",
+    "Segment_s": "Hypothetical",
+    "Avg_Slope": 0.8628393581,
+    "passabilit": 1.0,
+    "Shape_Leng": 95988.2140239,
+    "InLine_FID": 2048,
+    "MaxSimpTol": 1.0,
+    "MinSimpTol": 1.0
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       3479177.0,
+       3463197.3
+      ],
+      [
+       3477858.7,
+       3459240.0
+      ],
+      [
+       3477249.0,
+       3450884.4
+      ],
+      [
+       3477803.3,
+       3442597.7
+      ],
+      [
+       3476528.5,
+       3438916.5
+      ],
+      [
+       3477027.3,
+       3432255.0
+      ],
+      [
+       3477272.3,
+       3426847.1
+      ],
+      [
+       3476639.4,
+       3419100.7
+      ],
+      [
+       3473618.7,
+       3413082.8
+      ],
+      [
+       3470986.0,
+       3407954.0
+      ],
+      [
+       3469947.3,
+       3402342.5
+      ],
+      [
+       3465166.3,
+       3394034.2
+      ],
+      [
+       3460039.5,
+       3389007.9
+      ],
+      [
+       3450419.8,
+       3383484.3
+      ],
+      [
+       3447470.0,
+       3379533.2
+      ],
+      [
+       3445950.3,
+       3375197.0
+      ],
+      [
+       3444779.7,
+       3371156.4
+      ],
+      [
+       3444328.6,
+       3365969.9
+      ],
+      [
+       3444328.6,
+       3365969.9
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "Name": "Edfu Apollonopolis Magna-Berenike",
+    "Route_Type": 2,
+    "Type": "Main Road",
+    "Lower_Date": 250.0,
+    "Low_Date_E": 50.0,
+    "Upper_Date": 250.0,
+    "Up_Date_E": 50.0,
+    "Descriptio": null,
+    "Citation": "B. Redon and L. Manière ERC Desert Networks, Grant Agreement No 759078",
+    "Bibliograp": "Redon and Manière forthcoming",
+    "Cons_per_e": "Severan-Tetrarchy (193-324 CE)",
+    "Itinerary": null,
+    "Segment_s": "Conjectured",
+    "Avg_Slope": 2.35887339429,
+    "passabilit": 1.0,
+    "Shape_Leng": 331785.91903,
+    "InLine_FID": 1851,
+    "MaxSimpTol": 1.0,
+    "MinSimpTol": 1.0
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       3661980.0,
+       2853158.6
+      ],
+      [
+       3680129.9,
+       2831844.1
+      ],
+      [
+       3700314.7,
+       2811457.2
+      ],
+      [
+       3718474.8,
+       2790131.5
+      ],
+      [
+       3744297.6,
+       2778738.0
+      ],
+      [
+       3766386.1,
+       2768482.6
+      ],
+      [
+       3784382.9,
+       2752766.8
+      ],
+      [
+       3812176.7,
+       2742522.5
+      ],
+      [
+       3841392.9,
+       2733995.9
+      ],
+      [
+       3867570.4,
+       2731297.0
+      ],
+      [
+       3893859.7,
+       2726284.2
+      ],
+      [
+       3918433.1,
+       2721785.6
+      ],
+      [
+       3945289.6,
+       2725705.9
+      ],
+      [
+       3945844.4,
+       2725757.0
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "Name": "Tingi-Tamuda",
+    "Route_Type": 1,
+    "Type": "Secondary Road",
+    "Lower_Date": 9999.0,
+    "Low_Date_E": 9999.0,
+    "Upper_Date": 9999.0,
+    "Up_Date_E": 9999.0,
+    "Descriptio": null,
+    "Citation": "Mathias H. Johansen",
+    "Bibliograp": "BAtlas 28",
+    "Cons_per_e": null,
+    "Itinerary": null,
+    "Segment_s": "Conjectured",
+    "Avg_Slope": 3.03759462379,
+    "passabilit": 1.0,
+    "Shape_Leng": 53506.9733101,
+    "InLine_FID": 0,
+    "MaxSimpTol": 1.0,
+    "MinSimpTol": 1.0
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       -646792.2,
+       4246439.4
+      ],
+      [
+       -645964.1,
+       4244028.3
+      ],
+      [
+       -640507.6,
+       4237873.1
+      ],
+      [
+       -637008.8,
+       4232293.5
+      ],
+      [
+       -632372.1,
+       4225429.4
+      ],
+      [
+       -626819.5,
+       4217755.6
+      ],
+      [
+       -622912.1,
+       4215953.9
+      ],
+      [
+       -621624.1,
+       4215596.3
+      ],
+      [
+       -619935.6,
+       4214629.3
+      ],
+      [
+       -617586.9,
+       4213973.7
+      ],
+      [
+       -615232.7,
+       4213854.5
+      ],
+      [
+       -609209.3,
+       4215543.3
+      ],
+      [
+       -603570.1,
+       4216033.4
+      ],
+      [
+       -602435.6,
+       4215680.7
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "Name": "Aila-Pharan",
+    "Route_Type": 1,
+    "Type": "Secondary Road",
+    "Lower_Date": 9999.0,
+    "Low_Date_E": 9999.0,
+    "Upper_Date": 9999.0,
+    "Up_Date_E": 9999.0,
+    "Descriptio": null,
+    "Citation": "Adam Pažout",
+    "Bibliograp": "Paprocki 2019",
+    "Cons_per_e": "Nabatean (400 BCE-106 CE)",
+    "Itinerary": "Tabula Peutingeriana",
+    "Segment_s": "Certain",
+    "Avg_Slope": 3.53600175366,
+    "passabilit": 0.805954,
+    "Shape_Leng": 89120.895002,
+    "InLine_FID": 1960,
+    "MaxSimpTol": 1.0,
+    "MinSimpTol": 1.0
+   },
+   "geometry": {
+    "type": "MultiLineString",
+    "coordinates": [
+     [
+      [
+       3839909.1,
+       3393359.2
+      ],
+      [
+       3838698.7,
+       3381942.0
+      ],
+      [
+       3840837.1,
+       3375033.0
+      ],
+      [
+       3840278.5,
+       3372091.8
+      ],
+      [
+       3843737.5,
+       3369229.2
+      ],
+      [
+       3845581.6,
+       3365043.4
+      ],
+      [
+       3845215.8,
+       3362740.9
+      ],
+      [
+       3846274.9,
+       3360633.9
+      ],
+      [
+       3843334.9,
+       3358527.8
+      ],
+      [
+       3840688.8,
+       3354795.4
+      ],
+      [
+       3835877.8,
+       3349977.6
+      ],
+      [
+       3829990.5,
+       3339198.6
+      ],
+      [
+       3814978.5,
+       3330012.2
+      ],
+      [
+       3812840.8,
+       3329965.5
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

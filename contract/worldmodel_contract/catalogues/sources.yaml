@@ -1935,6 +1935,36 @@
   standing: 3
   definition: exploratory
 
+- id: historical_basemaps
+  name: Historical Basemaps (where peoples and cultures lived, one world map a century)
+  short_name: Historical Basemaps
+  publisher: André Ourednik and contributors
+  url: https://github.com/aourednik/historical-basemaps
+  licence: GPL-3.0
+  licence_url: https://www.gnu.org/licenses/gpl-3.0.html
+  commercial_use: true
+  cadence: Checked twice a year (29 maps, about 35 MB)
+  attribution: "Peoples and cultures: historical-basemaps, André Ourednik and contributors (GPL-3.0)."
+  status: active
+  default_rank: 6
+  standing: 2
+  definition: exploratory
+
+- id: itinere_roads
+  name: Itiner-e (the roads of the Roman Empire)
+  short_name: Itiner-e
+  publisher: Itiner-e, de Soto, Brughmans and others
+  url: https://zenodo.org/records/17122148
+  licence: CC BY 4.0
+  licence_url: https://creativecommons.org/licenses/by/4.0/
+  commercial_use: true
+  cadence: One published version (2025); checked yearly, 78 MB
+  attribution: "Roman roads: Itiner-e (CC BY 4.0)."
+  status: active
+  default_rank: 6
+  standing: 4
+  definition: established
+
 - id: seshat_military
   name: Seshat military technologies (which states had bronze, iron, crossbows, guns and more)
   short_name: Seshat warfare

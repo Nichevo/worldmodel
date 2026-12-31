@@ -1,0 +1,174 @@
+# Old trade routes on the Map's history mode (the Trade routes layer). Lines are simplified: caravans and ships
+# varied their way. Dates are when the route was in regular use, from the page linked (BC negative).
+#
+# Each route: id, name, from, to, kind (land, river or sea), goods (what travelled), text, links [[label, address]],
+# paths [[[lon, lat], ...], ...] and stops [[name, lon, lat]]. Longitudes may pass 180 so a line crosses the Pacific.
+# `layer`: a geo layer with the real roads, drawn in place of the simplified line once it is loaded.
+routes:
+  - id: roman_roads
+    name: Roman roads
+    from: -312
+    to: 450
+    kind: land
+    layer: roman_roads
+    goods: "Soldiers, mail and officials first; then grain, wine, oil, pottery and metals"
+    text: "The first great road, the Via Appia, dates from 312 BC. In the end a network of roads tied the empire together from Britain to Syria, though heavy goods still went by sea wherever they could."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Roman_roads"], [Itiner-e, "https://itiner-e.org/"]]
+    paths:
+      - [[-2.98, 53.4], [-0.1, 51.5], [1.3, 51.1], [2.3, 48.9], [4.8, 45.8], [7.7, 45.1], [9.2, 45.5], [11.3, 44.5], [12.5, 41.9], [14.2, 41.1], [17.9, 40.6]]
+      - [[-6.3, 36.5], [-4.8, 37.9], [-0.4, 39.5], [2.2, 41.4], [3, 43.2], [4.8, 45.8]]
+      - [[19.5, 41.3], [22.9, 40.6], [26.5, 41.7], [29, 41], [32.9, 39.9], [36.2, 36.2], [35.5, 33.9], [32.5, 31]]
+      - [[7, 50.9], [8.3, 50], [11, 48.3], [16.4, 48.2], [20.5, 44.8], [24, 42.5], [29, 41]]
+      - [[-5.8, 35.8], [3, 36.7], [10.3, 36.9], [13.2, 32.9], [20, 32.1], [29.9, 31.2]]
+    stops: [[Rome, 12.48, 41.9], [Brindisi, 17.94, 40.63], [Lyon, 4.83, 45.76], [London, -0.12, 51.5], [Constantinople, 28.97, 41.01], [Antioch, 36.16, 36.2]]
+  - id: silk_road
+    name: Silk Road
+    from: -114
+    to: 1450
+    kind: land
+    goods: "Silk, tea, porcelain and paper going west; horses, glass, wine and gold going east"
+    text: "A chain of caravan routes opened by Han China's push into Central Asia. Few people travelled all of it: goods passed from town to town. Buddhism came to China along it, and plague probably spread along it too."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Silk_Road"]]
+    paths:
+      - [[108.9, 34.3], [103.8, 36.1], [94.7, 40.1], [89.2, 42.9], [82.9, 41.7], [76, 39.5], [71, 40.4], [67, 39.7], [61.8, 37.6], [54, 36.4], [51.4, 35.7], [44.4, 33.3], [38.3, 34.6], [36.2, 36.2]]
+      - [[94.7, 40.1], [88, 39], [79.9, 37.1], [76, 39.5]]
+      - [[76, 39.5], [66.9, 36.8], [61.8, 37.6]]
+    stops: [[Chang'an (Xi'an), 108.94, 34.27], [Dunhuang, 94.66, 40.14], [Turpan, 89.19, 42.95], [Khotan, 79.92, 37.11], [Kashgar, 75.99, 39.47], [Samarkand, 66.97, 39.65], [Merv, 62.19, 37.66], [Baghdad, 44.4, 33.3], [Palmyra, 38.27, 34.55], [Antioch, 36.16, 36.2]]
+  - id: spice_sea
+    name: Spice route by sea
+    from: -120
+    to: 1500
+    kind: sea
+    goods: "Pepper, cinnamon, cloves, nutmeg, cotton, silk and porcelain"
+    text: "Ships timed the monsoon winds between China, India, Arabia and East Africa. Indian and Arab sailors knew the way first; Greek captains from Egypt learned the direct crossing to India late in the 2nd century BC. Arab traders led it from the 7th century."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Spice_trade"]]
+    paths:
+      - [[113.3, 22.5], [110, 15], [106, 7], [103.6, 1.2], [98, 5.6], [88, 5.6], [80, 5.6], [75.8, 11.2], [66, 14], [52, 13.2], [43.3, 12.5], [38, 20], [34.2, 27], [32.5, 29.9]]
+      - [[75.8, 11.2], [66, 21], [59.5, 23.6], [56.5, 26.6], [51, 28], [48.5, 29.8]]
+      - [[52, 13.2], [51.6, 10], [45.4, 2], [41, -3], [39.6, -7]]
+      - [[103.6, 1.2], [108, -4.5], [116, -6.5], [127.4, 0.8]]
+    stops: [[Guangzhou, 113.26, 23.13], [Malacca, 102.25, 2.19], [Calicut, 75.78, 11.25], [Aden, 45.03, 12.79], [Berenice, 35.48, 23.91], [Hormuz, 56.46, 27.06], [Kilwa, 39.52, -8.96], [Spice Islands, 127.4, 0.8]]
+  - id: incense
+    name: Incense route
+    from: -300
+    to: 200
+    kind: land
+    goods: "Frankincense and myrrh, burned in temples and at funerals; Indian spices and gems too"
+    text: "Camel caravans carried incense from southern Arabia north to the Mediterranean at Gaza, and made cities such as Petra rich. Ships in the Red Sea slowly took the trade away."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Incense_trade_route"]]
+    paths:
+      - [[54.4, 17.0], [51.5, 15.5], [48.3, 14.0], [47.0, 15.4], [45.3, 15.4], [44.2, 17.5], [41.6, 20.5], [39.8, 24.5], [37.9, 26.8], [35.4, 30.3], [34.4, 31.5]]
+    stops: [[Khor Rori, 54.43, 17.04], [Shabwa, 47.02, 15.37], [Najran, 44.13, 17.49], [Medina, 39.61, 24.47], [Petra, 35.44, 30.33], [Gaza, 34.46, 31.5]]
+  - id: amber
+    name: Amber road
+    from: -1600
+    to: 400
+    kind: land
+    goods: "Baltic amber, furs, honey and wax going south; Roman glass, brass, gold and tin going north"
+    text: "Amber from Baltic beaches reached the Mediterranean from at least the 16th century BC: there is some in Tutankhamun's tomb. The line shown is the Roman-era road, which ended at Aquileia."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Amber_Road"]]
+    paths:
+      - [[20.3, 54.9], [19.5, 54.1], [17.7, 52.8], [17.0, 51.1], [16.7, 50.4], [16.9, 48.1], [16.6, 47.2], [15.9, 46.4], [14.5, 46], [13.4, 45.8]]
+    stops: [[Kaup, 20.3, 54.9], [Biskupin, 17.73, 52.79], [Wrocław, 17.03, 51.11], [Carnuntum, 16.86, 48.11], [Ptuj, 15.87, 46.42], [Aquileia, 13.37, 45.77]]
+  - id: sahara
+    name: Trans-Saharan caravans
+    from: 700
+    to: 1600
+    kind: land
+    goods: "Gold, ivory, kola nuts and enslaved people going north; salt, cloth, beads and metal goods going south"
+    text: "Camels made regular desert crossings possible. The trade built Ghana, Mali and Songhai. One historian puts the number of people taken across as slaves at 6 to 7 million over about 1,250 years, most of them after the 1500s."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Trans-Saharan_trade"]]
+    paths:
+      - [[-4.3, 31.3], [-4.5, 27.5], [-5.0, 23.6], [-7.0, 17.3], [-4.5, 13.9]]
+      - [[-5.0, 23.6], [-3.6, 20], [-3, 16.8], [-0.05, 16.3]]
+      - [[13.2, 32.9], [9.5, 30.1], [10.2, 25], [6, 20], [-0.05, 16.3]]
+      - [[13.2, 32.9], [13.9, 25.9], [12.9, 18.7], [13.5, 13]]
+    stops: [[Sijilmasa, -4.28, 31.28], [Taghaza, -5.0, 23.6], [Oualata, -7.03, 17.3], [Timbuktu, -3.01, 16.77], [Gao, -0.04, 16.27], [Ghadames, 9.5, 30.13], [Ghat, 10.18, 24.96], [Tripoli, 13.19, 32.89], [Bilma, 12.92, 18.69]]
+  - id: rus_rivers
+    name: Rivers of the Rus
+    from: 780
+    to: 1100
+    kind: river
+    goods: "Furs, honey, wax, amber and enslaved people going south; silver coins, silk, wine and spices coming back"
+    text: "Norse and Slavic traders went by boat, dragging it over land between rivers, from the Baltic down the Dnieper to Constantinople and down the Volga to the Caspian. Arab silver reached Sweden this way."
+    links: [["Dnieper route, Wikipedia", "https://en.wikipedia.org/wiki/Trade_route_from_the_Varangians_to_the_Greeks"], ["Volga route, Wikipedia", "https://en.wikipedia.org/wiki/Volga_trade_route"]]
+    paths:
+      - [[17.6, 59.3], [22, 59.4], [27, 59.9], [30.3, 59.95], [32.3, 60.0], [31.3, 58.5], [31, 56.6], [32.0, 54.8], [30.6, 52.5], [30.5, 50.45], [34.8, 48.4], [33, 46.6], [31.5, 46.4], [29.7, 45.2], [28.7, 44.2], [28.2, 42.5], [29, 41.1]]
+      - [[32.3, 60.0], [34.5, 57.6], [37, 57.2], [43, 56.3], [49, 55.2], [48.5, 52], [45.5, 48.8], [48, 46.2], [49.5, 43], [50, 40.4]]
+    stops: [[Birka, 17.55, 59.33], [Staraya Ladoga, 32.3, 59.99], [Novgorod, 31.27, 58.52], [Kiev, 30.52, 50.45], [Bolghar, 49.05, 54.97], [Atil, 48.0, 46.2], [Constantinople, 28.97, 41.01]]
+  - id: hansa
+    name: Hanseatic League
+    from: 1159
+    to: 1669
+    kind: sea
+    goods: "Furs, wax, timber, tar, grain, herring and dried cod going west; cloth, salt and metal goods going east"
+    text: "A league of German merchant towns led by Lübeck ran the trade of the Baltic and North Sea, with offices in London, Bruges, Bergen and Novgorod. It was strongest around 1370 and last met in 1669."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Hanseatic_League"]]
+    paths:
+      - [[0.5, 51.45], [2.6, 51.7], [5, 54], [8, 57.3], [10.7, 57.8], [12.3, 56.0], [12.7, 55.4], [13, 54.8], [18.7, 54.6], [21, 57.7], [24.7, 59.6], [30, 60], [32.3, 60.1], [31.3, 58.5]]
+      - [[8, 57.3], [5.2, 60.3]]
+      - [[12.7, 54.9], [11.0, 54.1]]
+      - [[21, 57.7], [24.0, 57.1]]
+    stops: [[London, -0.09, 51.51], [Bruges, 3.22, 51.21], [Bergen, 5.32, 60.4], [Lübeck, 10.69, 53.87], [Danzig, 18.65, 54.35], [Visby, 18.3, 57.64], [Riga, 24.11, 56.95], [Novgorod, 31.27, 58.52]]
+  - id: pounamu
+    name: Pounamu trails
+    from: 1400
+    to: 1850
+    kind: land
+    goods: "Pounamu (greenstone) for tools, weapons and treasures; food and cloaks the other way"
+    text: "Māori carried pounamu from the Arahura and Taramakau rivers over passes in the Southern Alps, mostly in summer and in small groups, then north by waka. Harper Pass was the main crossing. There were about a dozen big trails; the start date is approximate."
+    links: [[Te Ara, "https://teara.govt.nz/en/pounamu-jade-or-greenstone"], ["Harper Pass, Wikipedia", "https://en.wikipedia.org/wiki/Harper_Pass"]]
+    paths:
+      - [[171.05, -42.68], [171.5, -42.68], [171.88, -42.73], [172.3, -42.8], [172.65, -43.38], [173.7, -42.4], [174.3, -41.5], [174.9, -41.1], [175.0, -39.95]]
+      - [[171.05, -42.72], [171.35, -42.95], [171.6, -43.3], [172.65, -43.38]]
+      - [[168.0, -44.6], [168.4, -44.75], [168.7, -45.0], [169.4, -45.3], [170.5, -45.85]]
+    stops: [[Arahura, 171.05, -42.68], [Harper Pass, 171.88, -42.73], ["Browning Pass / Nōti Raureka", 171.35, -42.95], [Kaiapoi pā, 172.66, -43.31], [Lake Wakatipu, 168.66, -45.03]]
+  - id: cape_route
+    name: Portuguese Cape route
+    from: 1498
+    to: 1650
+    kind: sea
+    goods: "Pepper, cinnamon, cloves and cotton cloth; silver going out"
+    text: "Vasco da Gama's way round Africa let Portugal buy spices in India without the traders in between. Yearly fleets, the Carreira da Índia, sailed it. The Dutch and English took over most of the trade in the 1600s."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Cape_Route"], ["Portuguese India fleets, Wikipedia", "https://en.wikipedia.org/wiki/Portuguese_India_Armadas"]]
+    paths:
+      - [[-9.4, 38.6], [-17.5, 29.5], [-24.5, 15.5], [-27, -5], [-24, -23], [0, -36], [18, -36], [34, -30], [40.9, -15], [47, -2], [60, 8], [73.7, 15.4]]
+    stops: [[Lisbon, -9.14, 38.71], [Cape of Good Hope, 18.47, -34.36], [Mozambique Island, 40.74, -15.03], [Goa, 73.83, 15.5]]
+  - id: slave_trade
+    name: Atlantic slave trade
+    from: 1501
+    to: 1867
+    kind: sea
+    goods: "About 12.75 million African people, forced onto ships"
+    text: "Up to 2 million of them died on the crossing. The rest were enslaved, about half in Brazil and most of the others in the Caribbean, to grow sugar, tobacco and cotton that went to Europe. Ships brought cloth, guns and metal goods to Africa to pay for more people. Portugal and Britain carried the most."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Atlantic_slave_trade"], [SlaveVoyages, "https://www.slavevoyages.org/"]]
+    paths:
+      - [[2, 6], [-8, 2], [-22, 6], [-45, 14], [-61, 14.2], [-68, 16.5], [-76, 17.4]]
+      - [[13.0, -8.8], [0, -12], [-20, -14], [-38.3, -13]]
+      - [[-16.8, 14.6], [-35, 16], [-61, 14.2]]
+      - [[-76.5, 18.8], [-73.8, 22], [-72, 30], [-60, 38], [-30, 47], [-6, 50]]
+      - [[-6, 50], [-15, 38], [-19, 22], [-18.6, 12], [-9, 3.5], [2, 6]]
+    stops: [[Ouidah, 2.09, 6.36], [Luanda, 13.23, -8.84], [Gorée, -17.4, 14.67], [Salvador, -38.51, -12.97], [Kingston, -76.79, 17.97], [Liverpool, -2.99, 53.41]]
+  - id: manila_galleons
+    name: Manila galleons
+    from: 1565
+    to: 1815
+    kind: sea
+    goods: "Mexican silver going west; Chinese silk, porcelain, ivory and spices going east"
+    text: "One or two huge ships a year joined Asia and the Americas. To go east they sailed north to about 38 degrees to catch the westerly winds, and the crossing took at least four months."
+    links: [[Wikipedia, "https://en.wikipedia.org/wiki/Manila_galleon"]]
+    paths:
+      - [[120.7, 14.4], [121.3, 13.5], [124.3, 12.6], [131, 18], [142, 31], [155, 37], [180, 38.5], [210, 38.5], [234, 36.5], [243, 29], [250, 21.5], [260.1, 16.8]]
+      - [[260.1, 16.8], [235, 12.5], [200, 13], [170, 13], [144.8, 13.4], [130, 13], [124.3, 12.6], [121.3, 13.5], [120.7, 14.4]]
+    stops: [[Manila, 120.98, 14.6], [Guam, 144.8, 13.45], [Acapulco, 260.1, 16.85]]
+  - id: dutch_east_india
+    name: Dutch East India route
+    from: 1611
+    to: 1799
+    kind: sea
+    goods: "Nutmeg, cloves, pepper, tea, textiles and porcelain; silver going out"
+    text: "From 1611 Dutch ships rode the strong westerlies of the Roaring Forties toward Australia before turning north to Java, which halved the time. The Company made it compulsory by 1616. Ships that turned too late were wrecked on Australia."
+    links: [["Brouwer Route, Wikipedia", "https://en.wikipedia.org/wiki/Brouwer_Route"], ["Dutch East India Company, Wikipedia", "https://en.wikipedia.org/wiki/Dutch_East_India_Company"]]
+    paths:
+      - [[4.5, 53], [1.6, 51.0], [-6, 48.5], [-19, 28], [-27, 5], [-31, -20], [-8, -36], [18, -34.8], [45, -39], [80, -39], [100, -30], [104.5, -8], [105.6, -6], [106.8, -5.9]]
+    stops: [[Texel, 4.78, 53.05], [Cape Town, 18.42, -33.92], [Batavia, 106.85, -6.13]]

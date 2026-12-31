@@ -528,6 +528,10 @@ button.link { border: 0; background: none; padding: 2px 0; color: var(--accent);
   .map-wrap { height: 380px; }
   .ws-grid { display: flex; flex-direction: column; height: auto; }
   .ws-grid .panel { height: 480px; }
+  /* History mode has a tall year bar under the map: the panel grows, or the bar would lie over the map. */
+  .ws-grid .panel:has(.hist-bar) { height: auto; min-height: 480px; }
+  .ws-grid .panel:has(.hist-bar) .map-fill { flex: none; }
+  .ws-grid .panel:has(.hist-bar) .map-wrap { flex: none; height: 340px; }
   .divider { display: none; }
 }
 .scatter-legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
@@ -2449,6 +2453,38 @@ body.map-compact .panel.float-head .map-live { top: 44px; }
 .hist-here { position: absolute; top: 8px; right: 50px; z-index: 4; width: min(350px, 62%); max-height: calc(100% - 150px); min-height: 120px;
   overflow-y: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: 0 4px 18px rgba(0,0,0,.16); font-size: 13px; }
+.war-card { position: absolute; top: 8px; right: 50px; z-index: 4; width: min(300px, 62%); max-height: calc(100% - 130px); overflow-y: auto; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.16); font-size: 13px; padding: 8px 10px 10px; display: grid; gap: 6px; }
+.war-card p, .war-card h3, .war-card h4 { margin: 0; }
+.war-head { display: flex; gap: 8px; align-items: baseline; }
+.war-head h3 { flex: 1; font-size: 15px; }
+.war-card h4 { font-size: 14px; }
+.war-figures { background: var(--surface-2); border-radius: 6px; padding: 6px 8px; font-weight: 600; }
+.war-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.war-sides > div { color: #fff; border-radius: 6px; padding: 5px 7px; font-size: 12px; }
+.war-sides b { display: block; font-size: 13px; }
+.war-steps { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.war-steps button { flex: 0 0 auto; max-width: 170px; text-align: left; font-size: 12.5px; line-height: 1.25; padding: 4px 8px; white-space: normal; }
+.war-steps button small { display: block; color: var(--muted); }
+.war-steps button[aria-current] { background: #8a5a2b; border-color: #8a5a2b; color: #fff; }
+.war-steps button[aria-current] small { color: #fff; }
+.old-routes, .old-routes-tab { position: absolute; left: 8px; top: 8px; z-index: 4; }
+.old-routes-tab { border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.old-routes { width: min(290px, 80%); max-height: calc(100% - 190px); overflow-y: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.16); padding: 6px 8px; font-size: 12.5px; }
+.old-routes p { margin: 4px 0 0; }
+.old-routes-head { display: flex; gap: 8px; align-items: baseline; }
+.old-routes-head button { margin-left: auto; }
+.old-routes-list button { display: grid; grid-template-columns: 46% 1fr; gap: 6px; align-items: center; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; font-size: 12px; color: var(--ink-2); }
+.old-routes-list button.on { color: var(--ink); font-weight: 600; }
+.old-routes-list i { position: relative; height: 9px; background: var(--surface-2); border-radius: 3px; }
+.old-routes-list em { position: absolute; top: 1px; bottom: 1px; border-radius: 3px; opacity: .4; }
+.old-routes-list .on em { opacity: 1; }
+.old-routes-list u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+@media (max-width: 640px) {
+  .war-card { position: static; order: 9; width: auto; max-height: none; border: 0; box-shadow: none; border-radius: 0; } /* under the steps, so the map stays clear */
+  .then-tick { display: none; } /* in Layers on a phone */
+}
 .hist-here-tab { position: absolute; top: 8px; right: 50px; z-index: 4; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .hist-here-head { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px 0; position: sticky; top: 0; background: var(--surface); z-index: 1; }
 .hist-here-head h3 { margin: 0; flex: 1; font-size: 15px; }

@@ -44,6 +44,7 @@ import { setSwipe, useSwipe } from "@/lib/swipe";
 import { showCameraWall, useCameraWall } from "@/lib/cameraWall";
 import { forecastFields, hasWaves, hasWeather, OPACITY as WX_OPACITY, useRadar, useWeatherStatus, useWeatherStep, weatherRasters, WX_LETTERS } from "@/lib/weather";
 import { GROUP_LABEL, KIND_GROUP, kindColor, yl } from "@/lib/long";
+import { TRADE_LETTER, useWarAt } from "@/lib/oldMaps";
 import { useMapYear, useWorldIn, useYearEvents, yearMarks } from "@/lib/longYear";
 import { OHM_LETTER, OHM_LINE } from "@/lib/ohm";
 import { ALLIANCES_LETTER, useAlliances } from "@/lib/alliances";
@@ -158,7 +159,8 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
   const wx = useWeatherStatus(hasWeather(letters), hasWaves(letters)).status;
   const wxStep = useWeatherStep();
   const rad = useRadar(on("@")).radar;
-  const world = useWorldIn(on("y") && st.history_border_source !== "ohm", pastYear); // "OpenHistoricalMap only": no Cliopatria colours
+  const warOn = !!useWarAt(); // a war being played colours the states by side, so it needs Cliopatria
+  const world = useWorldIn(on("y") && (warOn || st.history_border_source !== "ohm"), pastYear); // "OpenHistoricalMap only": no Cliopatria colours
   const { month } = useMapMonth();
   const allies = useAlliances(on(ALLIANCES_LETTER), (st.map_blocs || "nato").split(",").filter(Boolean),
     month, st.map_layer_opacity?.[ALLIANCES_LETTER] ?? PICTURE_OPACITY[ALLIANCES_LETTER]);
@@ -470,6 +472,13 @@ export function useMapMarks(letters: string, win: string, year: number | null) {
       for (const g of [...new Set(past.events.map((e) => KIND_GROUP[e.kind]))].filter(Boolean)) {
         legend.push({ label: GROUP_LABEL[g], color: kindColor(Object.keys(KIND_GROUP).find((k) => KIND_GROUP[k] === g)!), shape: "dot" });
       }
+    }
+    if (on("y") && st.history_map_peoples !== false && pastYear <= 1900) legend.push({ label: "Peoples and cultures, names in italics (approximate)", color: "#a08a6a", shape: "dot" });
+    if (on(TRADE_LETTER)) {
+      all.trade_routes = on("y") ? `those in use in ${yl(pastYear)}` : "all, with their dates";
+      legend.push({ label: "Trade route over land", color: "#9a4b12", shape: "outline" }, { label: "Trade route by river", color: "#5b3fa8", shape: "outline" },
+        { label: "Trade route by sea (dashed)", color: "#0b6f78", shape: "outline" });
+      if (st.history_map_voyages !== false) legend.push({ label: "Voyage (dotted)", color: "#8a1c5a", shape: "outline" });
     }
     if (ties) {
       legend.push(...ties.legend);
@@ -1487,6 +1496,10 @@ function ThenLayers({ letters, hx, onHx }: { letters: string; hx: string; onHx: 
       )}
       <label className="small"><input type="checkbox" checked={!!st.history_map_weapons}
         onChange={(e) => saveSettings({ history_map_weapons: e.target.checked }).catch(() => {})} /> Colour states by the weapons they had</label>
+      <label className="small" title="Soft-edged areas with names in italics, up to 1900, from volunteers' maps: approximate, never a border"><input type="checkbox" checked={st.history_map_peoples !== false}
+        onChange={(e) => saveSettings({ history_map_peoples: e.target.checked }).catch(() => {})} /> Peoples and cultures where no state is recorded</label>
+      <label className="small"><input type="checkbox" checked={st.history_map_voyages !== false}
+        onChange={(e) => saveSettings({ history_map_voyages: e.target.checked }).catch(() => {})} /> Great voyages with the Old trade routes layer</label>
       <label className="small"><input type="checkbox" checked={st.history_here !== false}
         onChange={(e) => saveSettings({ history_here: e.target.checked }).catch(() => {})} /> History here card</label>
       <YearEventTools />
@@ -1570,6 +1583,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     if (m.id === "events") return { ok: true, why: "", source: "Events from every source, placed on their country" };
     if (m.id === "history_world") return { ok: true, why: "", source: "Seshat Cliopatria borders; events and rulers from Wikidata and NOAA (a refresh loads them)" };
     if (m.id === "ohm_borders") return { ok: true, why: "", source: "OpenHistoricalMap's own map tiles, read online as you look (CC0); nothing to download" };
+    if (m.id === "trade_routes") return { ok: true, why: "", source: "Typed in from the pages each card links to, lines simplified; Roman roads from Itiner-e (a refresh loads them, CC BY 4.0)" };
     if (m.id === "climate_zones") return { ok: true, why: "", source: "Beck et al. 2023 (a refresh loads them)" };
     if (m.id === "electricity_mix") return { ok: true, why: "", source: "Our World in Data energy, each place's latest year" };
     if (m.id === "ties") return { ok: true, why: "", source: "Worked out from the app's own lists: current wars and their backers, group memberships, bases abroad and missile ranges (typed in from public sources), plus BACI trade and OpenSanctions counts" };

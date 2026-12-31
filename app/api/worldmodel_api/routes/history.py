@@ -13,7 +13,7 @@ from fastapi import Body, HTTPException, Query
 from fastapi.responses import Response
 
 from worldmodel_contract import catalogue
-from worldmodel_api import cycles, episodes, history_here, inventions, longhistory, ohm, userdata, weapons, wiki
+from worldmodel_api import cycles, episodes, history_here, inventions, longhistory, ohm, past_peoples, userdata, weapons, wiki
 from worldmodel_api.core import _build_id, _has_cities, _has_table, _lh, api, rows, split
 from worldmodel_api.routes.basics import _with_image_urls
 
@@ -227,6 +227,57 @@ def long_rulers(year: int = Query(..., ge=longhistory.FIRST_YEAR, le=longhistory
 def long_voyages(power: str | None = None):
     """Voyages of exploration as dated stops (rough: straight lines between them)."""
     return longhistory.voyages(power)
+
+
+@api.get("/long/peoples")
+def long_peoples(year: int = Query(..., ge=longhistory.FIRST_YEAR, le=longhistory.LAST_YEAR)):
+    """Peoples and cultures to draw in a year, where no state's borders are recorded (or, faint, under
+    a colony): key, name, kind (people, culture or broad) and faint. Shapes with POST /long/peoples/shapes."""
+    if not _lh_has("geo_features") or not _lh_has("polities"):
+        return {"year": year, "loaded": False, "peoples": []}
+    nations = userdata.settings().get("history_map_nations", True) is not False
+    k = (_build_id(), year, nations)  # its own store, like the weapon levels: Play asks for many years
+    if k not in _peoples_years:
+        if len(_peoples_years) > 400:
+            _peoples_years.clear()
+        _peoples_years[k] = past_peoples.in_year(rows, str(_build_id()), year, nations)
+    return _peoples_years[k]
+
+
+_peoples_years: dict[tuple, dict] = {}
+
+
+@api.post("/long/peoples/shapes")
+def long_people_shapes(keys: list[str] = Body(..., embed=True)):
+    """Areas of several peoples at once, by key (at most 2,000)."""
+    if not _lh_has("geo_features"):
+        return {}
+    return Response(json.dumps(past_peoples.shapes(rows, keys[:2000]), separators=(",", ":")), media_type="application/json")
+
+
+@api.get("/long/trade-routes")
+def long_trade_routes():
+    """Old trade routes (trade_routes.yaml) with the years each was in use, and whether the real Roman
+    roads (geo layer roman_roads) are loaded."""
+    roads = bool(_lh_has("geo_features") and rows("SELECT 1 FROM geo_features WHERE layer_id = 'roman_roads' LIMIT 1", []))
+    return {"routes": catalogue.trade_routes(), "loaded": {"roman_roads": roads}}
+
+
+@api.get("/long/campaigns")
+def long_campaigns():
+    """Past wars told step by step (campaigns.yaml): sides, the states on each, moves, battles, front lines."""
+    return catalogue.campaigns()
+
+
+@api.get("/long/campaigns/{war_id}/lands")
+def long_campaign_lands(war_id: str):
+    """For wars drawn by their front line (Korea, Waikato): the land each side held at each step, else nulls."""
+    war = next((w for w in catalogue.campaigns() if w["id"] == war_id), None)
+    if war is None:
+        raise HTTPException(404, f"no war {war_id}")
+    if not _lh_has("polities"):
+        return [None] * len(war["steps"])
+    return _lh(("campaign_lands", war_id), lambda: past_peoples.split_lands(rows, war))
 
 
 @api.get("/long/thenandnow")

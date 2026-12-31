@@ -1,0 +1,276 @@
+# Peoples and cultures on the Map's history mode, where no state's borders are recorded.
+# The shapes come from the historical-basemaps project (source historical_basemaps, GPL-3.0), which draws
+# states, colonies and peoples in one map a century. This file says which of its names are peoples, ways of
+# life or archaeological cultures (`names`; everything else in it is left out, because states come from
+# Cliopatria), and what to call them (`rename`: misspelt, dated or blunt names put right).
+
+# The source's maps read (BC negative). 1492 is left out: it uses today's territory claims. After 1800 the
+# source drops most peoples, so the map of 1800 is kept, drawn fainter where colonies are, until `until`.
+years: [-3000, -2000, -1500, -1000, -700, -500, -400, -300, -200, -100, -1, 100, 200, 300, 400, 500, 600, 700, 800, 900,
+  1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800]
+until: 1900
+
+# States that arrived from elsewhere from `newcomers_from` on (Cliopatria's names; any name starting with one of these).
+# A people under one of them is still drawn, but faint. Under any other state it is left out: the state is drawn instead.
+newcomers_from: 1500
+newcomers: [
+  "Russian Empire", "Tsardom of Russia", "Grand Principality of Moscow", "British", "Spanish", "Kingdom of Spain", "Crown of Castile",
+  "Iberian Union", "Portuguese", "Kingdom of Portugal", "French", "New France", "Kingdom of France", "Bourbon Kingdom of France",
+  "First French Empire", "Second French Empire", "Netherlands", "Dutch", "Denmark", "Kingdom of Sweden", "Swedish Empire", "Kingdom of Norway",
+  "United Kingdom", "German", "Italian", "Belgian", "United States of America", "Confederate States", "Republic of Texas", "Canada", "Dominion",
+  "Commonwealth of Australia", "New Zealand", "Empire of Brazil", "Brazilian", "Gran Colombia", "First Mexican Empire", "Second Mexican Empire",
+  "Mexico", "Federated Republic of Mexico", "Centralist Republic", "Second Federal Republic", "Argentin", "Federal League", "Río de la Plata",
+  "Republic of Chile", "Republic of Peru", "Peru-Bolivian", "Bolivia", "Republic of New Granada", "New Granada", "Granadine",
+  "Republic of Colombia", "United States of Colombia", "Venezuela", "Republic of Venezuela", "Paraguay", "Uruguay", "Ecuador",
+  "United Provinces of Central America", "Costa Rica", "Honduras", "Guatemala", "Nicaragua", "El Salvador", "Hawaii", "Liberia",
+  "Orange Free State", "South African Republic", "Transvaal", "Natalia", "Boer"]
+
+rename:
+  "Aaniiih": "Aaniiih (Gros Ventre)"
+  "Abnaki": "Abenaki"
+  "Aboriginal tribes": "Aboriginal peoples"
+  "Adena Culture": "Adena culture"
+  "Fourche Maline Culture": "Fourche Maline culture"
+  "Marksville Culture": "Marksville culture"
+  "Mill Creek Culture": "Mill Creek culture"
+  "Swift Creek Culture": "Swift Creek culture"
+  "Ethiopian Highland Peoples": "Ethiopian highland peoples"
+  "Afanasevo": "Afanasievo culture"
+  "Ainus": "Ainu"
+  "Alabama": "Alabama (Alibamu)"
+  "Alamans": "Alemanni"
+  "Anasazi": "Ancestral Puebloans"
+  "Anatolian tribes": "Anatolian peoples"
+  "Andronovo": "Andronovo culture"
+  "Archaic Amerindian hunter-gatherers": "Archaic Indigenous American hunter-gatherers"
+  "Assiniboin": "Assiniboine"
+  "Athabascan": "Dene (Athabaskan)"
+  "Athabaskan": "Dene (Athabaskan)"
+  "Australian aboriginal hunter-gatherers": "Aboriginal peoples"
+  "Austronesians": "Austronesian peoples"
+  "Azandes": "Azande"
+  "Baltic tribes": "Baltic peoples"
+  "Balts": "Baltic peoples"
+  "Bantu": "Bantu-speaking peoples"
+  "Bantu peoples": "Bantu-speaking peoples"
+  "Beaker": "Bell Beaker culture"
+  "Berber Tribes": "Berbers (Amazigh)"
+  "Berbers": "Berbers (Amazigh)"
+  "Blackfoot": "Blackfoot (Siksikaitsitapi)"
+  "Boethuk": "Beothuk"
+  "Boihaenum": "Boii"
+  "Cahulia": "Cahuilla"
+  "Caucasian Alans": "Alans"
+  "Chavin": "Chavín"
+  "Chinchoros": "Chinchorro culture"
+  "Chorrera": "Chorrera culture"
+  "Chtimacha": "Chitimacha"
+  "Chuds": "Chudes"
+  "Ciboney": "Ciboney (Guanahatabey)"
+  "Cimerians": "Cimmerians"
+  "Copena": "Copena culture"
+  "Costanoan": "Ohlone (Costanoan)"
+  "Couture Complex": "Couture culture"
+  "Cushites": "Cushitic peoples"
+  "Cycladic": "Cycladic culture"
+  "Dakapeng culture": "Dapenkeng culture"
+  "Delaware": "Lenape"
+  "Donghu tribes": "Donghu"
+  "Dorset": "Dorset people"
+  "Dravidians": "Dravidian-speaking peoples"
+  "Dumonii": "Dumnonii"
+  "East Getaes": "Getae"
+  "El Paraiso": "El Paraíso culture"
+  "Ests": "Estonians"
+  "Etrurians": "Etruscans"
+  "Finno-Ugric taiga hunter-gatherers": "Finno-Ugric taiga hunters"
+  "Flathead": "Bitterroot Salish"
+  "Fox": "Meskwaki (Fox)"
+  "Germanic tribes": "Germanic peoples"
+  "Glades Culture": "Glades culture"
+  "Goodall Focus": "Goodall culture"
+  "Gros Ventre": "Aaniiih (Gros Ventre)"
+  "Guanahatabeyes": "Guanahatabey"
+  "Hopewell Culture": "Hopewell culture"
+  "Hopie": "Hopi"
+  "Hunters-gatherers": "Hunter-gatherers"
+  "Huron": "Wendat (Huron)"
+  "Illinois": "Illinois (Illiniwek)"
+  "Iowa": "Ioway"
+  "Iroquois": "Haudenosaunee (Iroquois)"
+  "Jōmon": "Jōmon people"
+  "Kansa": "Kaw (Kansa)"
+  "Kawahsu": "Kawaiisu"
+  "Khoisan": "Khoisan peoples"
+  "Kijkitat": "Klickitat"
+  "Koreans": "Early Koreans"
+  "Kurs": "Curonians"
+  "Kushites": "Cushitic peoples"
+  "Late Jomon culture": "Late Jōmon culture"
+  "Laurel complex": "Laurel culture"
+  "Luiseno": "Luiseño"
+  "Mandes": "Mande peoples"
+  "Maori": "Māori"
+  "Maoris": "Māori"
+  "Mayas": "Maya"
+  "Menomini": "Menominee"
+  "Mesoamerican hunter-gatherers and maïze farmers": "Mesoamerican hunters and maize farmers"
+  "Mi'kma'ki": "Mi'kmaq"
+  "Miller": "Miller culture"
+  "Minoan": "Minoans"
+  "Mon-Khmer": "Mon-Khmer peoples"
+  "Montagnais Innu": "Innu"
+  "Muskogee": "Muscogee (Creek)"
+  "Namazga": "Namazga culture"
+  "Naskapi Innu": "Naskapi"
+  "Navaho": "Navajo (Diné)"
+  "Navajo": "Navajo (Diné)"
+  "Nez Perce": "Nimíipuu (Nez Perce)"
+  "Ninticoy": "Nanticoke"
+  "Norsemen": "Norse"
+  "North American Pacific foraging, hunting and fishing peoples": "Pacific Coast fishing peoples"
+  "Northmen": "Norse"
+  "Obiwa": "Ojibwe"
+  "Oghuz": "Oghuz Turks"
+  "Otomies": "Otomi"
+  "Oxus": "Oxus civilization"
+  "Papago": "Tohono O'odham"
+  "Papua New Guinea": "Papuans"
+  "Papuan": "Papuans"
+  "Peshemegs": "Pechenegs"
+  "Pima": "Akimel O'odham (Pima)"
+  "Plain bison hunters": "Plains bison hunters"
+  "Plain-Pottery culture": "Plain-pottery culture"
+  "Plateau fichers and hunter gatherers": "Plateau fishers and hunters"
+  "Pocumtuk": "Pocumtuc"
+  "Point Peninsula": "Point Peninsula culture"
+  "Polanes": "Polans"
+  "Polyanians": "Polans"
+  "Porter": "Porter culture"
+  "Saami": "Sámi"
+  "Sabini": "Sabines"
+  "Saces": "Saka"
+  "Saharan Nomadic Tribes": "Saharan nomads"
+  "Sami": "Sámi"
+  "Samis": "Sámi"
+  "Samoyèdes": "Samoyedic peoples"
+  "Santee": "Dakota (Santee)"
+  "Sarmates": "Sarmatians"
+  "Saugeen Complex": "Saugeen culture"
+  "Semites": "Semitic-speaking peoples"
+  "Serano": "Serrano"
+  "Shoshoni": "Shoshone"
+  "Siberians": "Siberian peoples"
+  "Simhala": "Sinhalese"
+  "Sinic": "Early Chinese peoples"
+  "Sintashta": "Sintashta culture"
+  "Slavic tribes": "Slavic peoples"
+  "Slavonic tribes": "Slavic peoples"
+  "Slavs": "Slavic peoples"
+  "Suomi": "Finns"
+  "Suspiaq": "Alutiiq (Sugpiaq)"
+  "Susquehanna": "Susquehannock"
+  "T'atsaot'ine": "T’atsaot’ine (Yellowknives)"
+  "Taino": "Taíno"
+  "Taiwanese Tribes": "Indigenous Taiwanese"
+  "Tamalipueca": "Tamaulipas peoples"
+  "Tasmanian hunter-gatherers": "Aboriginal Tasmanians"
+  "Teton": "Lakota (Teton)"
+  "Thai": "Tai peoples"
+  "Thrace": "Thracians"
+  "Thule": "Thule (Inuit ancestors)"
+  "Tibeto-Burmanese": "Tibeto-Burman peoples"
+  "Tlinoit": "Tlingit"
+  "Tuareg Nomadic Tribes": "Tuareg"
+  "Tuaregs": "Tuareg"
+  "Tungus": "Tungusic peoples"
+  "Tungusic Tribes": "Tungusic peoples"
+  "Tupis": "Tupi"
+  "Turcik tribes": "Turkic peoples"
+  "Turingians": "Thuringians"
+  "Vedic Aryans": "Vedic peoples"
+  "Walapai": "Hualapai"
+  "Wappynger": "Wappinger"
+  "West Getaes": "Getae"
+  "Winebago": "Ho-Chunk (Winnebago)"
+  "Yankontai": "Yanktonai"
+  "Yayoi": "Yayoi people"
+  "Yuma": "Quechan (Yuma)"
+
+names: [
+  "Aaniiih", "Abnaki", "Aboriginal Tasmanians", "Aboriginal tribes", "Adena Culture", "Afanasevo", "Agwarmin", "Ainu", "Ainus", "Akatziri",
+  "Alabama", "Alamans", "Alans", "Alawa", "Algonquin", "Alyawarre", "Amangu", "Amarak", "Amazon hunter-gatherers", "Anasazi", "Anatolian tribes",
+  "Andean hunter-gatherers", "Andegerebenha", "Andronovo", "Andyamathanha", "Anggamudi", "Anglo-Saxons", "Anguthimri", "Anmatyerre", "Antakarinja",
+  "Apache", "Arabana", "Arabian pastoral nomads", "Arabs", "Arameans", "Arapaho", "Arawaks", "Archaic Amerindian hunter-gatherers",
+  "Arctic marine mammal hunters", "Arrernte", "Assiniboin", "Atakapa", "Athabascan", "Athabaskan", "Australian aboriginal hunter-gatherers",
+  "Austro-Asiatic rice cultures", "Austronesians", "Avars", "Awabakal", "Awngthim", "Azandes", "Badimaya", "Badtjala", "Bakanh", "Ballardong",
+  "Baltic tribes", "Balts", "Bandjigali", "Banggarla", "Banjima", "Bantu", "Bantu peoples", "Baraba Baraba", "Baradha", "Bardi", "Barindji",
+  "Barkindji", "Barna", "Barranbinya", "Barundji", "Barunggam", "Bashkirs", "Basques", "Bayali", "Beaker", "Bedouins", "Beja people",
+  "Bell-shaped burials culture", "Beothuk", "Berber Tribes", "Berbers", "Bibbulman", "Bidjara", "Bidwell", "Bigambul", "Bilinara", "Biloxi",
+  "Binbinga", "Bindjali", "Biri", "Biripi", "Birria", "Blackfoot", "Blemmyes", "Boethuk", "Boihaenum", "Boii", "Boonwurrung",
+  "Brushed Pottery culture", "Buandig", "Budjari", "Bukurnidja", "Bularnu", "Bulgars", "Bundjalung", "Burarra", "Burgundians", "Burmese", "Caddo",
+  "Cahitas", "Cahulia", "Caloosahatchee culture", "Calusa", "Caribbean hunter-gatherers", "Catacomb culture", "Catawba", "Caucasian Alans",
+  "Cayuse", "Celtiberians", "Celts", "Chatot", "Chavin", "Chernoles culture", "Cherokee", "Cheyenne", "Chickasaw", "Chinchoros",
+  "Chinchorro culture", "Chiricahua", "Chisos", "Choctaw", "Chorrera", "Chtimacha", "Chuds", "Chukchi", "Chumash", "Ciboney", "Cimerians",
+  "Coahuiltec", "Cochimí", "Comanche", "Conoy", "Copena", "Costanoan", "Couture Complex", "Cree", "Crow", "Curonians", "Cusabo", "Cushites",
+  "Cycladic", "Czechs", "Dacians", "Dadi Dadi", "Dainggatti", "Dakapeng culture", "Danes", "Dangbon", "Danggali", "Dapenkeng culture", "Darkinung",
+  "Darumbal", "Delaware", "Desert hunter-gatherers", "Dharawala", "Dharug", "Dhirari", "Dieri", "Dja Dja Wurrung", "Djabuganjdji", "Djabwurung",
+  "Djargurdwurung", "Djirbalngan", "Donghu tribes", "Doolboong/Miriwoong", "Dorset", "Dravidians", "Dumonii", "Durdzuks",
+  "Dyungungoo (Gubbi Gubbi)", "East Getaes", "Eastern Masurian culture", "Eastern North American hunter-gatherers", "El Paraiso", "Enets", "Eora",
+  "Erie", "Ests", "Ethiopian Highland Peoples", "Ethiopian highland farmers", "Etrurians", "Eyaq", "Finno-Ugric taiga hunter-gatherers", "Finns",
+  "Flathead", "Fourche Maline Culture", "Fox", "Franks", "Frisians", "Gabalbara", "Gadubanud", "Gagudju", "Gamberre", "Gananggalinda",
+  "Gandhara grave culture", "Ganggalida", "Gangulu", "Garawa", "Garingbal", "Gayiri", "Geats", "Geawegal", "Gepids", "Germanic tribes",
+  "Giraiwurung", "Giya", "Glades Culture", "Goodall Focus", "Gooniyandi", "Goreng", "Goths", "Gros Ventre", "Guachichiles", "Guachimis",
+  "Guanahatabeyes", "Guanches", "Gugu-Badhun", "Gulidjan", "Gumbainggir", "Gunbalang", "Gunditjmara", "Gundungurra", "Gungabula", "Gunggari",
+  "Gungurugoni", "Gunibidji", "Gunindiri", "Gunu", "Gunwinggu", "Gureng Gureng", "Gurindji", "Guringai", "Guugu-Yimidhirr", "Guwa", "Guwinmal",
+  "Göktürks", "Hallstatt culture", "Havasupai", "Heruli", "Hitchiti", "Hopewell Culture", "Hopi", "Hopie", "Houma", "Huns", "Hunters-gatherers",
+  "Huron", "Illinois", "Illyrians", "Indus valley civilization", "Iningai", "Innu", "Inupiaq", "Iowa", "Iranian pastoralists",
+  "Iron Age megalith cultures", "Iroquois", "Itelmen", "Iwaidja", "Jabirrjabirr", "Jaburrara", "Jaitmatang", "Jaminjung", "Janabres", "Jardwadjali",
+  "Jaru", "Jawoyn", "Jicarilla", "Jingili", "Jiwarli", "Jukun", "Jurruru", "Jōmon", "Kaantju", "Kadjerong", "Kalaako/Malpa", "Kalaamaya",
+  "Kalapuya", "Kalinago", "Kalispel", "Kalkadoon", "Kamia", "Kamilaroi", "Kaniyang", "Kansa", "Karajarri", "Karakalpaks", "Karangpurru",
+  "Karangura", "Karankawa", "Karasuk culture", "Karelians", "Karenggapa", "Kariyarra", "Karluks", "Karuwali", "Kaurna Pangkarra", "Kawahsu",
+  "Kaytej", "Khitans", "Khoisan", "Kija", "Kijkitat", "Kiowa", "Kokatha", "Koknar", "Koko-bera", "Kokomini", "Kokowarra", "Konbudj", "Kooma",
+  "Koreans", "Koryaks", "Kryvichs", "Kukatj", "Kukatja", "Kuku-yalanji", "Kullilla", "Kundjey’mi", "Kungarakany", "Kunja", "Kunjen", "Kureinji",
+  "Kurnai", "Kurrama", "Kurs", "Kurtjar", "Kurykans", "Kushites", "Kuthant", "Kuuku-yani", "Kuuku-ya’u", "Kuungkari", "Kuwarra", "Kuwema", "Kuyani",
+  "Kwakwaka'wakw", "Kwini", "La Tène culture", "Lamalama", "Larrakia", "Late Jomon culture", "Latje Latje", "Laurel complex", "Limilngan", "Lipan",
+  "Luiseno", "Luritja", "Lusatian culture", "Luthigh", "Madi Madi", "Magyars", "Mahican", "Maiawali", "Maize farmers", "Malagasy", "Malak malak",
+  "Malay", "Malays", "Malkana", "Malyangaba", "Mandan", "Mandandanji", "Mandes", "Mandjindja", "Mangala", "Mangarayi", "Manioc farmers", "Maori",
+  "Maoris", "Mapuche", "Mara", "Maranunggu", "Mardu", "Margany", "Mari", "Marksville Culture", "Marramaninjsji", "Marringarr", "Marrithiyel",
+  "Martuthunira", "Massachusett", "Maung", "Mauri", "Maya", "Mayas", "Mayi-Kulan", "Mayi-Kutuna", "Mayi-Thakurti", "Mayi-Yapi", "Mbabaram", "Mbara",
+  "Mbeiwum", "Mbukarla", "Menomini", "Meru", "Mescalero", "Mesoamerican hunter-gatherers and maïze farmers", "Mi'kma'ki", "Miami",
+  "Mill Creek Culture", "Miller", "Milograd culture", "Minang", "Mingin", "Minoan", "Mirning", "Missouri", "Mithaka", "Miwa", "Miwok", "Mixtecs",
+  "Miyan", "Moche", "Modoc", "Mogollon", "Mon-Khmer", "Mongols", "Montagnais Innu", "Mordvinians", "Mpalitjanh", "Mudburra", "Murrinh-patha",
+  "Muruwari", "Muskogee", "Mutumui", "Māori", "N. European Bronze Age cultures", "Nakako", "Nakara", "Namazga", "Nana", "Narangga", "Nari Nari",
+  "Naskapi Innu", "Natchez", "Navaho", "Navajo", "Nawu", "Nazca", "Nez Perce", "Ngaanyatjarra", "Ngadjuri", "Ngalakan", "Ngalawangka", "Ngalea",
+  "Ngaliwuru", "Ngalkbun", "Ngambri", "Ngamini", "Nganasan", "Ngandi", "Ngandji", "Nganyaywana", "Ngan’gikurunggurr", "Ngan’giwumirri", "Ngarabal",
+  "Ngargad", "Ngarigo", "Ngarinman", "Ngarinyin", "Ngarla", "Ngarluma", "Ngarrindjeri", "Ngarti", "Ngatatjara", "Ngatjumay", "Ngawun", "Ngombur",
+  "Nguburinji", "Ngumbarl", "Ngunawal", "Nguri", "Ngurraiillam", "Nhanta", "Nhuwala", "Nimanburu", "Ninticoy", "Norsemen", "Norte Chico",
+  "North American Pacific foraging, hunting and fishing peoples", "Northern Paiute", "Northmen", "Nukunu", "Nungali", "Nunggubuyu", "Nyaki-nyaki",
+  "Nyamal", "Nyanganyatjara", "Nyangumarda", "Nyawaygi", "Nyikina", "Nyul Nyul", "Obiwa", "Oghuz", "Oghuz Turks", "Olmec", "Omaha", "Oromo",
+  "Osage", "Ostrogoths", "Oto", "Otomies", "Oxus", "Paleo-Inuit", "Paleo-Koreans", "Paleo-Siberian hunter-gatherers", "Palyku", "Pampas cultures",
+  "Papago", "Papua New Guinea", "Papuan", "Papuan neolithic farmers", "Papuans", "Paracas", "Patagonian shellfish and marine mammal hunters",
+  "Patwin", "Pawnee", "Payungu", "Pechenegs", "Pennacook", "Peramangk", "Permians", "Peshemegs", "Phrygians", "Picts", "Pima", "Pinikura",
+  "Pinjarup", "Pintupi", "Pirlatapa", "Pisones", "Pitjantjatjara", "Pitta-Pitta", "Plain bison hunters", "Plain-Pottery culture",
+  "Plateau fichers and hunter gatherers", "Pocumtuk", "Point Peninsula", "Polanes", "Polyanians", "Polynesians", "Pomeranian culture", "Pomo",
+  "Ponca", "Porter", "Potawatomi", "Poverty point culture", "Proto-Altaic pastoralists", "Proto-Scythian culture", "Proto-Slavs",
+  "Proto-Thai cultures", "Proto-Tibetan cultures", "Prussians", "Punuba", "Purduna", "Quapaw", "Rembarnga", "Saami", "Sabini", "Sabirs", "Saces",
+  "Saharan Nomadic Tribes", "Saharan pastoral nomads", "Sahtu", "Sambian-Nothangian culture", "Sami", "Samis", "Samnites", "Samoyèdes", "Santee",
+  "Sarmates", "Saugeen Complex", "Saunan", "Savanna hunter-gatherers", "Saxons", "Scots", "Scythians", "Semites", "Serano", "Severians", "Shawnee",
+  "Shellfish gatherers", "Shoshoni", "Shuar", "Siberians", "Simhala", "Sinic", "Sintashta", "Slavic tribes", "Slavonic tribes", "Slavs", "Sotho",
+  "Southern Paiute", "Spokane", "Subarctic forest hunter-gatherers", "Suebi", "Suomi", "Suspiaq", "Susquehanna", "Swedes", "Swedes and Goths",
+  "Swift Creek Culture", "Sámi", "T'atsaot'ine", "Taino", "Taiwanese Tribes", "Takalak", "Tamalipueca", "Tancalba", "Tasmanian hunter-gatherers",
+  "Taungurung", "Tepehuane", "Teppathiggi", "Teton", "Thaayorre", "Thai", "Thalanyji", "Tharawal", "Tharrgari", "Thiin", "Thrace",
+  "Thul Garrie Waja (Bindal)", "Thule", "Tibetans", "Tibeto-Burmanese", "Tjalkanti", "Tjerratj", "Tjungundji", "Tjupany", "Tlinoit", "Toboso",
+  "Tonkawa", "Tuareg Nomadic Tribes", "Tuaregs", "Tungus", "Tungusic Tribes", "Tunica", "Tupis", "Turcik tribes", "Turingians", "Turrbal", "Tutelo",
+  "Umatilla", "Umbindhamu", "Umida", "Umpila", "Unggarangi", "Unggumi", "Urnfield cultures", "Ute", "Uutaalnganu", "Uyghurs", "Valdivia", "Vandals",
+  "Vazimba", "Vedic Aryans", "Veps", "Veracruz civilization", "Visigoths", "Waanyi", "Wadi Wadi", "Wadigali", "Wadjigu", "Wagiman", "Wailwan",
+  "Wajuk", "Waka Waka", "Wakabunga", "Wakaya", "Walangama", "Walapai", "Walmatjarri", "Wambaya", "Wandjiwalgu", "Wangan", "Wangkamana",
+  "Wangkangurru", "Wangkathaa", "Wangkumara", "Wankarani", "Wappynger", "Wardaman", "Wardandi", "Wargamaygan", "Warlmanpa", "Warlpiri",
+  "Warluwarra", "Warray", "Warriyangga", "Warumungu", "Warwa", "Wathaurong", "Watjarri", "Waveroo", "Wawula", "Welsh", "Wemba Wemba", "Wergaia",
+  "West African cereal farmers", "West Getaes", "Western Masurian culture", "Wichita", "Wiilman", "Wik", "Wiljali", "Winda Winda", "Winebago",
+  "Wiradjuri", "Wirangu", "Wongaibon", "Wonnarua", "Woolna", "Worimi", "Worla", "Worora", "Wudjari", "Wulgurukaba", "Wuli-wuli", "Wunambul",
+  "Wuningangk", "Wunumara", "Wurundjeri", "Wuthathi", "Xhosa", "Xiongnu", "Yadhaigana", "Yagalingu", "Yakima", "Yalarrnga", "Yambina",
+  "Yamnaya culture", "Yanda", "Yandruwandha", "Yanga", "Yangga", "Yangman", "Yankontai", "Yankton", "Yankuntjatjara", "Yanyuwa", "Yarluyandi",
+  "Yavapai", "Yawarawarka", "Yawuru", "Yayoi", "Yidinjdji", "Yiiji", "Yilba", "Yiman", "Yindjibarndi", "Yinggarda", "Yinhawangka", "Yinwum",
+  "Yir Yoront", "Yirandali", "Yitha Yitha", "Yokuts", "Yolngu", "Yorta Yorta", "Yuat", "Yuchi", "Yueban", "Yuezhi", "Yugambeh", "Yuggera", "Yuin",
+  "Yukagir", "Yulparitja", "Yuma", "Yup'ik & Cup'ik", "Yupangathi", "Yuru", "Yuwi", "Zulu", "Zuni", "Únětice"]

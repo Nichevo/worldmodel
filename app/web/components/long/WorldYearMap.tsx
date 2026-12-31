@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type * as maplibregl from "maplibre-gl";
 import OhmBorders from "@/components/history/OhmBorders";
+import Peoples from "@/components/history/Peoples";
 import { ohmDate } from "@/lib/ohm";
 import CardAsk from "@/components/CardAsk";
 import WorldMap from "@/components/WorldMapLazy";
@@ -126,6 +127,7 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
             { label: "Ruin by then", color: HISTORIC_RUIN, shape: "dot" as const }] : []),
           ...(ohmOn ? [{ label: "OpenHistoricalMap borders (click a name for its dates)", color: "#1d1d1d", shape: "outline" as const }] : [])]} />
       <OhmBorders map={mapObj} on={ohmOn} date={ohmDate(year)} inner={st.history_ohm_inner ?? "zoom"} dark={false} fadeOther={source === "both"} />
+      <Peoples map={mapObj} on={st.history_map_peoples !== false && year <= 1900} year={year} />
       <div className="long-slider">
         <button onClick={() => setPlaying(playing ? 0 : 25)} aria-pressed={!!playing}>{playing ? "Pause" : "Play"}</button>
         <select value={playing || 25} onChange={(e) => playing && setPlaying(+e.target.value)} aria-label="Speed">
@@ -145,7 +147,8 @@ export default function WorldYearMap({ o }: { o: LongOverview }) {
       )}
       <p className="caption">Each state&apos;s borders in that year from Seshat&apos;s Cliopatria, coloured by the empire it belonged to (or, with Colour by Weapons then, by the weapons it had:
         from Seshat&apos;s warfare variables where Seshat codes the state, else estimated from its region&apos;s dates and drawn paler; see Long history &gt; Weapons). Hover for its name,
-        years and ruler; click for the empire&apos;s card where it has one. Thin before 500 BC, and the Pacific only from the 1870s. Dots are
+        years and ruler; click for the empire&apos;s card where it has one. Thin before 500 BC, and the Pacific only from the 1870s: where
+        no state is recorded, peoples and cultures show up to 1900 with soft edges and names in italics (historical-basemaps, drawn by volunteers, approximate). Dots are
         events and beginnings from {win} years either side, fainter the further from {yl(year)}, bigger for the better known: battles, wars and
         treaties, famous buildings and great works, cities founded (Wikidata, by articles in enough Wikipedias), religions, writing and
         languages (Wikidata and a typed-in list, many dates rough), and disasters and disease (NOAA, Wikidata) when ticked. Castles, forts, palaces, manors, cathedrals and pā

@@ -465,6 +465,14 @@ export default function SettingsPage() {
           on={s.historic_photos} set={(v) => save({ historic_photos: v })} />
         <Toggle k="history_map_weapons" label="World in year maps: colour states by the weapons they had (Weapons then)" hint="Stone and wood up to nuclear, from Seshat where it codes the state, else estimated from its region's dates and drawn paler. The same choice as Colour by on the map. Off: states coloured by empire."
           on={s.history_map_weapons} set={(v) => save({ history_map_weapons: v })} />
+        <Toggle k="peoples_fetch" label="Peoples and cultures where no state is recorded (historical-basemaps)" hint="29 small map files from GitHub (about 32 MB), drawn by volunteers, twice a year; kept at about 1.5 MB. GPL-3.0. Off: the history maps keep the last ones, or leave that land blank."
+          on={s.peoples_fetch} set={(v) => save({ peoples_fetch: v })} />
+        <Toggle k="history_map_peoples" label="History maps: show peoples and cultures" hint="Soft-edged areas with names in italics under the states, up to 1900: approximate, never a border. Fainter where colonies came later. Off: land with no recorded state stays blank on the Map's history mode and the World map by year."
+          on={s.history_map_peoples} set={(v) => save({ history_map_peoples: v })} />
+        <Toggle k="roman_roads_fetch" label="Roman roads (Itiner-e)" hint="One 78 MB download from Zenodo, checked once a year. CC BY 4.0. Off: the Old trade routes layer keeps the last roads, or draws five simplified lines instead."
+          on={s.roman_roads_fetch} set={(v) => save({ roman_roads_fetch: v })} />
+        <Toggle k="history_map_voyages" label="Old trade routes: also the great voyages" hint="Ten voyages (Zheng He, Columbus, Magellan, Cook and others) as dotted lines within 10 years of the Then year. Off: the layer shows trade routes only; Long history still has the voyages."
+          on={s.history_map_voyages} set={(v) => save({ history_map_voyages: v })} />
         <Toggle k="seshat_military_fetch" label="Weapons through time: which states had which weapons (Seshat)" hint="Seshat's public API, 16 warfare variables (bronze, iron, crossbows, mail, guns, warships…) for about 375 states, 100 records a page a second apart (about 64 pages), twice a year. Data CC BY-NC-SA 4.0. Off: Long history > Weapons and Weapons then keep the last ones; with none, every state is estimated from its region."
           on={s.seshat_military_fetch} set={(v) => save({ seshat_military_fetch: v })} />
         <NumberField k="wikipedia_empires_daily" label="Wikipedia pages for empires, dynasties, voyages and map events per day" unit="pages" value={s.wikipedia_empires_daily} min={0} max={500} step={5}

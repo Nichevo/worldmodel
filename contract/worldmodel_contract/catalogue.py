@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import re
 from datetime import date
 from functools import lru_cache
 from importlib import resources
@@ -811,3 +812,69 @@ def economy_now() -> dict:
 def scorecard() -> dict:
     """The Scorecard page's measures in groups, its ready-made country sets and default countries (scorecard.yaml)."""
     return _yaml("scorecard.yaml") or {"groups": [], "sets": [], "default_countries": []}
+
+
+def _states(items: list[str]) -> list[dict]:
+    """"Name|from-to|from-to" -> {name, years: [[from, to], ...]} (no years: the whole war)."""
+    out = []
+    for it in items or []:
+        name, *spans = str(it).split("|")
+        out.append({"name": name.strip(), "years": [[int(x) for x in re.fullmatch(r"(-?\d+)-(-?\d+)", s.strip()).groups()] for s in spans]})
+    return out
+
+
+@lru_cache
+def campaigns() -> list[dict]:
+    """Past wars told step by step on the Map's history mode (campaigns.yaml), oldest first."""
+    out = []
+    for w in (_yaml("campaigns.yaml") or {}).get("wars", []):
+        w = dict(w)
+        if w["from"] > w["to"] or not w.get("steps"):
+            raise ValueError(f"campaigns.yaml: {w['id']} has no steps, or ends before it starts")
+        for s in ("a", "b"):
+            w[s] = {**w[s], "states": _states(w[s].get("states"))}
+        steps = []
+        for st in w["steps"]:
+            where = f"campaigns.yaml: {w['id']}, {st['title']}"
+            if not w["from"] <= st["year"] <= w["to"]:
+                raise ValueError(f"{where}: {st['year']} is outside the war")
+            moves = []
+            for side, *line in st.get("moves") or []:
+                if side not in ("a", "b") or len(line) < 2:
+                    raise ValueError(f"{where}: a move needs a side (a or b) and two places or more")
+                moves.append({"side": side, "line": line})
+            battles = []
+            for name, lon, lat, won in st.get("battles") or []:
+                if won not in ("a", "b", "-"):
+                    raise ValueError(f"{where}: {name} was won by a, b or -")
+                battles.append({"name": name, "lon": lon, "lat": lat, "won": None if won == "-" else won})
+            steps.append({**st, "moves": moves, "battles": battles, "front": st.get("front")})
+        out.append({**w, "steps": steps, "towns": w.get("towns") or [], "split": w.get("split"), "ground": w.get("ground"), "north": w.get("north")})
+    if len({w["id"] for w in out}) != len(out):
+        raise ValueError("campaigns.yaml: ids must be unique")
+    return sorted(out, key=lambda w: w["from"])
+
+
+@lru_cache
+def trade_routes() -> list[dict]:
+    """Old trade routes (trade_routes.yaml), in the order they came into use."""
+    out = []
+    for r in (_yaml("trade_routes.yaml") or {}).get("routes", []):
+        if r["kind"] not in ("land", "river", "sea"):
+            raise ValueError(f"trade_routes.yaml: {r['id']} has unknown kind {r['kind']}")
+        if r["from"] >= r["to"] or not r.get("paths"):
+            raise ValueError(f"trade_routes.yaml: {r['id']} has no path, or ends before it starts")
+        out.append({**r, "layer": r.get("layer"), "stops": r.get("stops") or [], "links": [{"label": a, "url": b} for a, b in r.get("links") or []]})
+    return sorted(out, key=lambda r: r["from"])
+
+
+@lru_cache
+def peoples() -> dict:
+    """Which names in the historical-basemaps maps are peoples and cultures, what to call them, which
+    years are read and which states count as newcomers (peoples.yaml)."""
+    p = dict(_yaml("peoples.yaml") or {})
+    p["names"] = frozenset(p.get("names") or [])
+    p["rename"] = dict(p.get("rename") or {})
+    p["newcomers"] = tuple(p.get("newcomers") or [])
+    p["years"] = sorted(int(y) for y in p.get("years") or [])
+    return p

@@ -44,6 +44,10 @@ import { useDensity, useLayersPinned } from "@/lib/density";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { continentColor, continentVar, entityColors, shortValue } from "@/lib/look";
 import HistoryBar from "@/components/history/HistoryBar";
+import Peoples from "@/components/history/Peoples";
+import TradeRoutes from "@/components/history/TradeRoutes";
+import WarPlayer, { WarBar, WarPicker, warPopup } from "@/components/history/WarPlayer";
+import { playWar, TRADE_LETTER, useWarAt, useWarLands, useWars, warAreas, warOfMark } from "@/lib/oldMaps";
 import OhmBorders from "@/components/history/OhmBorders";
 import { OHM_LETTER, ohmDate, useOhmCoverage } from "@/lib/ohm";
 import HistoryHere from "@/components/history/HistoryHere";
@@ -287,7 +291,8 @@ export default function Panel({
             <button className={thenMap ? "on" : ""} aria-pressed={thenMap} onClick={() => !thenMap && set({ layers: panel.layers + THEN_LETTER })}>Then</button>
           </div>
         )}
-        {thenMap && <ThenTools />}
+        {thenMap && <ThenTools trade={panel.layers.includes(TRADE_LETTER)}
+          onTrade={(on) => set({ layers: on ? panel.layers + TRADE_LETTER : panel.layers.replace(TRADE_LETTER, "") })} />}
         {panel.view !== "pyramid" && !tableOnly && !thenMap && (
           <IndicatorSelect indicators={indicators} value={panel.indicator}
             // A sector picked on a map brings its trade routes along the first time (the Routes tick box turns them off).
@@ -774,10 +779,18 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   const map = useRef<maplibregl.Map | null>(null);
   const [mapObj, setMapObj] = useState<maplibregl.Map | null>(null);
   const onMap = useCallback((m: maplibregl.Map | null) => { map.current = m; setMapObj(m); }, []);
-  const thenAreas = useWeaponAreas(marks.areas, thenOn && !!panelSettings.history_map_weapons, pastYear);
-  const battles = useBattleMarks(thenOn, pastYear, panelSettings.history_map_window ?? 25);
+  // A past war played step by step (the War picker): its two sides' colours in place of the states', the rest of history mode aside.
+  const wars = useWars(thenOn);
+  const warAt = useWarAt();
+  const war = thenOn && warAt ? wars?.find((w) => w.id === warAt.id) ?? null : null;
+  const warStep = war ? Math.min(warAt!.step, war.steps.length - 1) : 0;
+  const warLands = useWarLands(war);
+  useEffect(() => { if (war && war.steps[warStep].year !== pastYear) playWar(null); }, [war, warStep, pastYear]); // the year was moved elsewhere
+  const coloured = useWeaponAreas(marks.areas, thenOn && !war && !!panelSettings.history_map_weapons, pastYear);
+  const thenAreas = useMemo(() => (war ? warAreas(marks.areas, war, warStep, warLands) : coloured), [war, warStep, warLands, marks.areas, coloured]);
+  const battles = useBattleMarks(thenOn && !war, pastYear, panelSettings.history_map_window ?? 25);
   const viewBox = useViewBox(mapObj, thenOn);
-  const { here, error: hereError, loading: hereLoading } = useHistoryHere(viewBox, pastYear, thenOn, "");
+  const { here, error: hereError, loading: hereLoading } = useHistoryHere(viewBox, pastYear, thenOn && !war, "");
   const eventYears = useEventYears(viewBox, thenOn);
   const mixOn = letters.includes("M");
   // The cartogram layer: circles sized by its own figure; "Map's colours" colours them as the countries are.
@@ -802,7 +815,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
   // OpenHistoricalMap's border lines: in Then (unless Settings says Cliopatria only), or ticked as a layer
   // (Borders of the time, OpenHistoricalMap) on today's map, where they follow the month bar.
   const ohmSource = panelSettings.history_border_source ?? "both";
-  const ohmOn = letters.includes(OHM_LETTER) || (thenOn && panelSettings.history_ohm !== false && ohmSource !== "cliopatria");
+  const ohmOn = letters.includes(OHM_LETTER) || (thenOn && !war && panelSettings.history_ohm !== false && ohmSource !== "cliopatria");
   const ohmAt = thenOn || panelSettings.history_ohm_date === "july" ? ohmDate(thenOn ? pastYear : +mapMonthShown.slice(0, 4)) : ohmDate(0, mapMonthShown);
   const ohmCoverage = useOhmCoverage(thenOn && ohmOn);
   const wgM = wgMeasure(panelSettings.weather_grid_measure);
@@ -883,7 +896,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         decimals={shaded ? 1 : indicator?.decimals ?? 0}
         diverging={!shaded && !!indicator && DIVERGING.has(indicator.indicator_id)}
         hideScale={shaded || !indicator}
-        borders={(shaded || !!indicator || plainBorders) && !thenBorders}
+        borders={(shaded || !!indicator || plainBorders) && !thenBorders && !war}
         mapStyle={mapStyle}
         look={panel.bg ? (panel.bg as Settings["map_look"]) : null}
         hexOn={hexOn}
@@ -899,20 +912,24 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         onMap={onMap}
         hatched={shaded ? [] : hatched}
         layers={withHistoric(MAP_LAYERS.filter((m) => !m.made && letters.includes(m.letter)).map((m) => m.id),
-          letters.includes("y") && historicOn)}
+          letters.includes("y") && historicOn && !war)}
         layerFilter={marks.filters}
         historyYear={marks.historyYear}
         outlines={marks.outlines}
-        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") || letters.includes(NEWSDESK_LETTER) || letters.includes("3") ? (thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
+        marks={letters.includes("e") || letters.includes("n") || letters.includes("y") || letters.includes(NEWSDESK_LETTER) || letters.includes("3") ? (war ? [] : thenOn ? [...marks.marks, ...battles] : marks.marks) : []}
         lines={routes || marks.lines ? [...(routes?.routes.map((r) => ({ from: r.from, to: r.to, value: r.value,
           text: `${escHtml(r.from_name)} → ${escHtml(r.to_name)}: <b>${money(r.value)}</b>${routes.year !== year ? ` (${routes.year})` : ""}` })) ?? []),
           ...(marks.lines ?? [])] : undefined}
-        legend={legend}
+        legend={war ? [] : legend}
         areas={thenOn ? thenAreas : marks.areas}
         raster={mainRasters}
         onPoint={wxOn ? setWxPoint : wgOn ? setWgPoint : farmOn ? setFarmPoint : null}
         onMark={(k) => {
           if (k.startsWith("nd:") && marks.newsdesk) { setNewsKey(null); setNdGroup(null); setNdId(+k.slice(3)); return; }
+          // A battle of one of the wars that can be played: its card offers that, beside its article.
+          const mk = thenOn ? [...marks.marks, ...battles].find((x) => x.key === k) : null;
+          const hit = mk ? warOfMark(wars, mk, pastYear, panelSettings.history_map_window ?? 25) : null;
+          if (mk && hit && mapObj) { warPopup(mapObj, mk, hit); return "only"; }
           if (!marks.watch.some((h) => h.key === k)) return false;
           setNdId(null);
           setNewsKey(k);
@@ -927,7 +944,7 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         cartogram={carto.layer}
         spikes={panel.sp ? { layers: MAP_LAYERS.filter((m) => panel.sp.includes(m.letter) && letters.includes(m.letter) && !!SPIKES[m.id]).map((m) => m.id),
           country: panel.sp.includes(COUNTRY_SPIKE_LETTER) && !!indicator && !shaded } : null}
-        mapKey={keyOpts ? {
+        mapKey={keyOpts && !war ? {
           open: keyOpts.open, onOpen: keyOpts.onOpen,
           title: shaded ? shade.label : indicator ? `${indicator.name}, ${year}` : "Layers",
           layers: MAP_LAYERS.filter((m) => panel.layers.includes(m.letter)).map((m) => ({
@@ -941,11 +958,15 @@ function MapView({ panel, indicator: indicatorNow, year, selection, indicators, 
         <SwipeOver host={mapObj} pos={swipePos} setPos={setSwipePos} left={`${layerName(swipe!.left)} and the rest`} right={layerName(swipe!.right)}>
           <WorldMap fill values={[]} unit="" decimals={0} diverging={false} onPick={() => {}} hideScale legend={[]} raster={swipeRasters} onMap={setSwipeMap} />
         </SwipeOver>)}
-      {thenOn && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
+      {war && <WarPlayer map={mapObj} war={war} step={warStep} land={warLands?.[warStep] ?? null} />}
+      <Peoples map={mapObj} on={thenOn && !war && pastYear <= 1900 && panelSettings.history_map_peoples !== false} year={pastYear} />
+      <TradeRoutes map={mapObj} on={letters.includes(TRADE_LETTER) && !war} year={thenOn ? pastYear : null} voyages={panelSettings.history_map_voyages !== false} />
+      {thenOn && !war && <HistoryHere here={here} loading={hereLoading} error={hereError} year={pastYear} map={mapObj} />}
       {monthOn && !thenOn && <MonthBar style={mapStyle} iceOnly={[...letters].every((l) => !monthLetters().includes(l) || l === "ß")}
         from={[...letters].every((l) => !monthLetters().includes(l) || l === WGRID_LETTER || l === "ß") && wgOn
           ? `${wgInfo?.first ?? 1991}-01` : null} />}
-      {thenOn && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
+      {war && <WarBar war={war} step={warStep} />}
+      {thenOn && !war && <HistoryBar year={pastYear} eras={here?.eras ?? WORLD_ERAS} eventYears={eventYears}
         onNow={onNow} coverage={ohmCoverage} />}
       <OhmBorders map={mapObj} on={ohmOn} date={ohmAt} inner={panelSettings.history_ohm_inner ?? "zoom"} dark={!!mapStyle}
         fadeOther={thenOn && ohmSource === "both"} />
@@ -2300,8 +2321,10 @@ const WORLD_ERAS = [
 ];
 
 // The toolbar in history mode: the year shown (its bar is under the map) and how states are coloured.
-function ThenTools() {
+function ThenTools({ trade, onTrade }: { trade: boolean; onTrade: (on: boolean) => void }) {
   const y = useMapYear();
+  const wars = useWars(true);
+  const warAt = useWarAt();
   const st = useSettings();
   return (
     <>
@@ -2310,6 +2333,10 @@ function ThenTools() {
         onChange={(e) => saveSettings({ history_map_weapons: e.target.value === "weapons" }).catch(() => {})}>
         <option value="empire">Empire or state</option><option value="weapons">Weapons then</option>
       </select></label>
+      <WarPicker wars={wars} at={warAt?.id ?? null} />
+      <label className="small then-tick" title="Trade routes in use that year, with the great voyages as dotted lines"><input type="checkbox" checked={trade} onChange={(e) => onTrade(e.target.checked)} /> Trade routes</label>
+      <label className="small then-tick" title="Peoples and cultures where no state is recorded, up to 1900 (approximate)"><input type="checkbox" checked={st.history_map_peoples !== false}
+        onChange={(e) => saveSettings({ history_map_peoples: e.target.checked }).catch(() => {})} /> Peoples</label>
     </>
   );
 }

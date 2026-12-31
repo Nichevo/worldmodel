@@ -180,6 +180,10 @@ SETTINGS: dict[str, object] = {
     "history_ohm_date": "month",     # ... at the month bar's month when it shows ("month"), else 1 July of the year ("july")
     "history_ohm_where": "both",      # ... on the Map's Then mode and World in year ("both") or Then mode only ("then")
     "history_border_source": "both", # history maps' borders: "both" (Cliopatria colours + OpenHistoricalMap lines), "cliopatria" or "ohm"
+    "peoples_fetch": True,           # refresh reads where peoples and cultures lived, one world map a century (historical-basemaps, about 35 MB, twice a year)
+    "roman_roads_fetch": True,       # refresh reads the roads of the Roman Empire (Itiner-e, 78 MB, yearly)
+    "history_map_peoples": True,     # history maps draw peoples and cultures where no state's borders are recorded
+    "history_map_voyages": True,     # the Trade routes layer draws the ten great voyages too, around their years
     "seshat_military_fetch": True,   # refresh reads which states had which weapons (Seshat's public API, about 70 pages, twice a year)
     "history_map_weapons": False,    # World map by year opens coloured by each state's weapons (else by empire)
     "history_keep_today": False,     # the Map's history mode (Then) keeps today's layers (planes, ships, news...) on instead of putting them aside
