@@ -194,14 +194,21 @@ _years_kept = busy.Kept("the years each indicator has", stale_ok=lambda old, new
 
 
 def _indicator_years_now() -> dict:
+    # Each (indicator, year, place) once first, then counted: four count(DISTINCT ...) over the whole series table
+    # held every group's distinct places in memory at once, which ran out of the 1 GB DuckDB keeps to while the GPU is
+    # paused (slim.py). This way is a plain grouping DuckDB can spill to disk, and about 4 times quicker.
     found = rows("""
-        SELECT s.indicator_id, year(s.period_start) AS y,
-            count(DISTINCT s.entity_id) FILTER (WHERE s.status <> 'P' AND e.type = 'country') AS ec,
-            count(DISTINCT s.entity_id) FILTER (WHERE s.status <> 'P') AS ea,
-            count(DISTINCT s.entity_id) FILTER (WHERE s.status = 'P' AND e.type = 'country') AS pc,
-            count(DISTINCT s.entity_id) FILTER (WHERE s.status = 'P') AS pa
-        FROM series s JOIN entities e USING (entity_id)
-        WHERE s.variant = 'central' AND s.breakdown = ''
+        WITH per AS (
+            SELECT indicator_id, year(period_start) AS y, entity_id,
+                bool_or(status <> 'P') AS est, bool_or(status = 'P') AS proj
+            FROM series WHERE variant = 'central' AND breakdown = ''
+            GROUP BY ALL)
+        SELECT p.indicator_id, p.y,
+            count(*) FILTER (WHERE p.est AND e.type = 'country') AS ec,
+            count(*) FILTER (WHERE p.est) AS ea,
+            count(*) FILTER (WHERE p.proj AND e.type = 'country') AS pc,
+            count(*) FILTER (WHERE p.proj) AS pa
+        FROM per p JOIN entities e USING (entity_id)
         GROUP BY 1, 2 ORDER BY 1, 2""")
     projectors = rows("""
         SELECT DISTINCT s.indicator_id, coalesce(src.short_name, s.source_id) AS name

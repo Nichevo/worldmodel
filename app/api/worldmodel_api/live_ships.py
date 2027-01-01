@@ -19,6 +19,11 @@ from worldmodel_api.live_common import TIDY_EVERY, _settings, _store, _typed_fro
 
 # ----------------------------------------------------------------------------- ships (aisstream.io)
 AISSTREAM = "wss://stream.aisstream.io/v0/stream"
+# aisstream.io closed its free websocket on 31 December 2026 (its home page says so; stream.aisstream.io no longer has an
+# address, so each try failed with "getaddrinfo failed"). The app no longer connects; ships come from Open Waters AIS.
+# WORLDMODEL_AISSTREAM=1 connects again, should it (or a copy of it at the same address) come back.
+AISSTREAM_CLOSED = "31 December 2026"
+REPEAT_LOG_EVERY = 6 * 3600  # the same failure, again and again, is written to the console once in this long
 SHIP_KEEP = 20 * 60    # seconds a ship's last position is shown
 SHIP_IDLE = 5 * 60     # the socket closes after this long without a request
 MAX_SHIPS = 4000
@@ -71,6 +76,7 @@ class Ships:
         self.error: str | None = None
         self.failed_at = 0.0
         self.fails = 0               # failures in a row since aisstream last sent anything
+        self._told: tuple | None = None  # the last failure written to the console (_tell_failed)
         self.conn_at = 0.0           # when the current connection opened, and reports on it so far
         self.conn_got = 0
         self.conn_got_now = 0        # reports on the connection open now (or that just closed)
@@ -194,6 +200,9 @@ class Ships:
     # ------------------------------------------------------------------ what to listen to
     @staticmethod
     def key() -> str:
+        """The aisstream.io key, or "" while aisstream.io is closed (aisstream_closed)."""
+        if aisstream_closed():
+            return ""
         return (os.environ.get("AISSTREAM_API_KEY") or "").strip()
 
     def collecting(self) -> bool:
@@ -231,6 +240,9 @@ class Ships:
                     self.ships[v["id"]] = {k: x for k, x in v.items() if x is not None}
         except Exception as exc:  # noqa: BLE001 - an empty map until ships report
             log.warning("ship store: could not read recent ships: %s", exc)
+        if aisstream_closed() and (os.environ.get("AISSTREAM_API_KEY") or "").strip():
+            log.info("aisstream.io closed on %s: not connecting to it; ships come from Open Waters AIS. "
+                     "AISSTREAM_API_KEY can be taken out of .env.", AISSTREAM_CLOSED)
         self.keeper = threading.Thread(target=self._keep, daemon=True, name="aisstream-keeper")
         self.keeper.start()
         self.schedules.start(self.settings, self.followed_cargo)
@@ -298,6 +310,10 @@ class Ships:
             return self._lean(self.saved_at(at, bx), zoom, banned)
         ow = self.ow_on()
         if not self.key() and not ow:
+            if aisstream_closed():
+                return {"type": "FeatureCollection", "features": [], "count": 0,
+                        "error": f"aisstream.io closed on {AISSTREAM_CLOSED}, so Ships now needs Open Waters AIS "
+                                 "switched on in Settings > Transport."}
             return {"type": "FeatureCollection", "features": [], "count": 0,
                     "error": "Ships now needs a free aisstream.io key (AISSTREAM_API_KEY in Settings > Keys), "
                              "or Open Waters switched on in Settings > Transport."}
@@ -322,7 +338,9 @@ class Ships:
             # Still connecting, or the first reports only now arriving: the map shows what is known
             # (ships saved before, and the browser's own last copy) and asks again sooner.
             updating = bool(self.key()) and (not self.connected or self.messages < 50)
-            if not self.key():
+            if aisstream_closed():
+                note = f"aisstream.io closed on {AISSTREAM_CLOSED}; ships come from Open Waters AIS."
+            elif not self.key():
                 note = "No aisstream.io key (add AISSTREAM_API_KEY in Settings > Keys for more ships)."
             elif self.connected and self.messages:
                 note = f"{self.messages:,} reports read since connecting."
@@ -789,7 +807,22 @@ class Ships:
             self.conn_at = 0.0
         with self.lock:
             self.error, self.failed_at, self.connected = why, time.time(), False
-        log.warning("aisstream stopped: %s", why)
+        self._tell_failed(why)
+
+    def _tell_failed(self, why: str) -> None:
+        """The console line for a failure: written when the reason is new, then the same reason only once in
+        REPEAT_LOG_EVERY (with how many tries failed meanwhile), so a site that is away for hours is not a line every
+        10 minutes. The map and Data status still show every failure as it happens."""
+        same = why.split(";")[0]
+        last = getattr(self, "_told", None)  # (reason, when written, tries not written since)
+        now = time.time()
+        if last and last[0] == same and now - last[1] < REPEAT_LOG_EVERY:
+            self._told = (same, last[1], last[2] + 1)
+            log.debug("aisstream stopped: %s", why)
+            return
+        more = f" ({last[2]} more tries failed the same way since the last line)" if last and last[0] == same and last[2] else ""
+        self._told = (same, now, 0)
+        log.warning("aisstream stopped: %s%s", why, more)
 
     async def _listen(self, key: str) -> None:
         try:
@@ -870,6 +903,9 @@ class Ships:
             try:
                 msg = json.loads(raw)
                 if not msg.get("error"):
+                    if self.fails and getattr(self, "_told", None):
+                        log.info("aisstream is bringing ships again.")
+                        self._told = None
                     self.fails = 0
                 self.take(msg)
             except Exception as exc:  # noqa: BLE001 - one bad report must not stop the rest
@@ -1348,3 +1384,8 @@ def _ship_error(exc: Exception, wait: float = RETRY_AFTER, got: int = 0) -> str:
     if isinstance(exc, (asyncio.TimeoutError, TimeoutError, OSError)):
         return f"Could not reach aisstream.io ({name}: {text}); trying again in {_wait_words(wait)}."
     return f"aisstream.io: {text or name}; trying again in {_wait_words(wait)}."
+
+
+def aisstream_closed() -> bool:
+    """aisstream.io closed on AISSTREAM_CLOSED; WORLDMODEL_AISSTREAM=1 tries it again anyway."""
+    return os.environ.get("WORLDMODEL_AISSTREAM", "").strip() != "1"

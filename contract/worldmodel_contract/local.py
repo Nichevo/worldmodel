@@ -267,7 +267,7 @@ SETTINGS: dict[str, object] = {
     "calendar_live": True,               # release dates from the ONS (UK) and ABS (Australia) sites, once a day
     "energy_infrastructure_fetch": True,  # Global Energy Monitor pipelines and LNG terminals (files saved by hand)
     "live_planes": True,                 # the map's Planes now layer asks OpenSky for planes in view (when the layer is on)
-    "live_ships": True,                  # the map's Ships now layer listens to aisstream.io (needs AISSTREAM_API_KEY)
+    "live_ships": True,                  # the map's Ships now layer (Open Waters AIS; aisstream.io closed 31 Dec 2026)
     "ships_collect": True,               # keep one aisstream connection open while the app runs and save ships' positions (var/live/ships)
     "ships_area": "world",               # where ships are collected: world (the default) or pacific (NZ, Australia, South Pacific)
     "ships_world_every_hours": 6,        # with the Pacific area: also a 10-minute whole-world snapshot this often (0: none)

@@ -104,6 +104,41 @@ def _set_memory(o: "Opened") -> None:
     o.meta["_memory"] = want
 
 
+_room_lock = threading.Lock()
+_room_users = 0
+
+
+class more_room:
+    """For one query that ran out of the lowered memory_limit (slim.py): DuckDB's usual room while it runs once more.
+    The limit is the whole connection's, so it goes back down only when no such query is still running."""
+
+    def __init__(self, o: "Opened"):
+        self.o = o
+
+    def __enter__(self) -> "more_room":
+        global _room_users
+        with _room_lock:
+            _room_users += 1
+            cur = self.o.con.cursor()
+            try:
+                cur.execute("RESET memory_limit")
+            finally:
+                cur.close()
+            self.o.meta["_memory"] = ""
+        return self
+
+    def __exit__(self, *exc) -> None:
+        global _room_users
+        with _room_lock:
+            _room_users -= 1
+            if _room_users == 0:
+                self.o.meta.pop("_memory", None)  # set again (to MEMORY_LIMIT, if still lowered) now, not at the next lookup
+                try:
+                    _set_memory(self.o)
+                except duckdb.Error:
+                    pass
+
+
 class Warehouse:
     """One read-only connection, reopened when the live build changes."""
 

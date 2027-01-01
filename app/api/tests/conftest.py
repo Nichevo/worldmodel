@@ -15,6 +15,15 @@ def _gpu_files_inside(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _aisstream_as_before():
+    """aisstream.io closed on 31 December 2026 and the app no longer connects to it (live_ships.aisstream_closed);
+    the listener's tests still run it, as WORLDMODEL_AISSTREAM=1 would. test_aisstream_closed checks the closed way."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("WORLDMODEL_AISSTREAM", "1")
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _no_starter_tiles():
     """The app's start-up queues the starter map copies 30 seconds after any test that runs the
     app's lifespan (`with TestClient(...)`). Left on, that timer can fire in the middle of a later

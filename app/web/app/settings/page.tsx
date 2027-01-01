@@ -642,7 +642,7 @@ export default function SettingsPage() {
           on={s.risk_watch_forecast} set={(v) => save({ risk_watch_forecast: v })} />
       </Sec>
       <Sec id="ships-now" title="Ships now">
-        <Toggle k="live_ships" label="Ships now (map layer)" hint="Ships from aisstream.io (needs a free AISSTREAM_API_KEY in Settings > Keys). Off: the layer stays empty and nothing is collected."
+        <Toggle k="live_ships" label="Ships now (map layer)" hint="Ships from Open Waters AIS (aisstream.io closed on 31 December 2026). Off: the layer stays empty and nothing is collected."
           on={s.live_ships} set={(v) => save({ live_ships: v })} />
         <Toggle k="ships_collect" label="Collect ships in the background" hint="While the app runs, keep one aisstream.io connection open for the area below and save every ship's position (moving ships every 10 minutes, still ones hourly) and details in var\live\ships, so the map shows ships at once, has a time slider and draws a ship's path, and the Ships and planes page lists them. Off: ships are only listened to for the area in view while the layer is on, and nothing is saved."
           on={s.ships_collect} set={(v) => save({ ships_collect: v })} />

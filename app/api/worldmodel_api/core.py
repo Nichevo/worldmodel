@@ -3,18 +3,23 @@ that also sees your ratios as indicators, and small helpers used across areas.""
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import threading
 import time
 from datetime import date
 
+import duckdb
 from dotenv import dotenv_values, load_dotenv
 from fastapi import APIRouter
 
 from worldmodel_api import procs, speed, userdata
+from worldmodel_api import warehouse as _wh
 from worldmodel_api.jsonroute import JSONRoute
 from worldmodel_api.warehouse import Warehouse
+
+_log = logging.getLogger("worldmodel.core")
 
 load_dotenv()
 API_VERSION = "1"
@@ -323,15 +328,29 @@ def _call_cursor():
     return cur
 
 
+def _fetch(cur, sql: str, params: list | None) -> list[dict]:
+    rel = cur.execute(sql, params or [])
+    cols = [d[0] for d in rel.description]
+    return [dict(zip(cols, r)) for r in rel.fetchall()]
+
+
 def rows(sql: str, params: list | None = None) -> list[dict]:
     """The rows of a query, as dicts. Fetched in full at once, so the cursor can serve the next query.
     Counted and timed for the Speed page while a call is being timed (speed.py)."""
     timing = speed.current()
     t = time.perf_counter() if timing is not None else 0.0
     cur = _call_cursor()
-    rel = cur.execute(sql, params or [])
-    cols = [d[0] for d in rel.description]
-    out = [dict(zip(cols, r)) for r in rel.fetchall()]
+    try:
+        out = _fetch(cur, sql, params)
+    except duckdb.OutOfMemoryException:
+        # While another program has the GPU paused, DuckDB is held to slim.PAUSED_DB; a big scan (the years each
+        # indicator has, after a new build) can need more. It runs once more with the usual room rather than fail.
+        if not _wh.MEMORY_LIMIT:
+            raise
+        _log.info("A query needed more than the %s DuckDB keeps to while the GPU is paused; running it again "
+                  "with the usual room.", _wh.MEMORY_LIMIT)
+        with _wh.more_room(warehouse.current()):
+            out = _fetch(cur, sql, params)
     if timing is not None:
         timing.note(sql, (time.perf_counter() - t) * 1000)
     return out
