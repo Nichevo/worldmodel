@@ -1,6 +1,8 @@
 """Indicator quality endpoints on the sample warehouse: grades on every indicator, stars and
 your own grade that stick, and the summary for the Quality tab on Data status."""
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,6 +19,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("WORLDMODEL_USER_DIR", str(tmp_path / "user"))
     core.warehouse = Warehouse(str(SAMPLE))
     indicators_routes._q_cache["key"] = None
+    # Grades count "up to date" from today: held at a day the sample warehouse's figures were fresh, or the
+    # sample's grades slip each new year.
+    compute = indicators_routes.qual.compute
+    monkeypatch.setattr(indicators_routes.qual, "compute", lambda con, today=None: compute(con, today or date(2026, 12, 1)))
     yield TestClient(main.app)
     indicators_routes._q_cache["key"] = None
 
