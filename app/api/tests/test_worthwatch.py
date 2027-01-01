@@ -387,11 +387,14 @@ def test_pool_worked_out_once_when_asked_together(home, monkeypatch):
     calls = []
 
     def slow(today, now):
-        calls.append(1)
+        # Only this test's own calls count: another test's background work (the Spotting menu count after an
+        # app start) can ask for today's watches through the same patched _pool while this one runs.
+        if today == TODAY:
+            calls.append(1)
         time.sleep(0.3)
         return [{"id": "x"}]
 
-    worthwatch.forget()
+    worthwatch.forget_all()
     monkeypatch.setattr(worthwatch, "_pool", slow)
     got = []
     threads = [threading.Thread(target=lambda: got.append(worthwatch.pool(TODAY))) for _ in range(5)]

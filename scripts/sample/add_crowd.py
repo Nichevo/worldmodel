@@ -43,7 +43,10 @@ def main(db: str = str(SAMPLE)) -> None:
                                     f"VALUES ({', '.join('?' * len(rows[0]))})", rows)
         print(crowd_tables.compute(con))
         con.execute("DROP SCHEMA src CASCADE")
-        con.execute("UPDATE meta SET value = '1.11.0' WHERE key = 'schema_version'")
+        # The crowd tables came with 1.11.0: raise an older sample to it, never lower a newer one.
+        got = con.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchall()
+        if not got or tuple(int(x) for x in got[0][0].split(".")) < (1, 11, 0):
+            con.execute("UPDATE meta SET value = '1.11.0' WHERE key = 'schema_version'")
         con.execute("CHECKPOINT")
         compact = Path(db).with_suffix(".compact")
         compact.unlink(missing_ok=True)

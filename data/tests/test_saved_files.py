@@ -1,6 +1,8 @@
 """Files saved by hand that the loaders did not read before: World Prison Brief's Highest to
 Lowest page, NZ Corrections' quarterly workbook, and ILOSTAT data explorer tables."""
 
+import os
+from datetime import datetime
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -91,6 +93,10 @@ def test_prison_brief_hand_saved_copy_adds_no_repeats(tmp_path):
     folder = tmp_path / "both"
     folder.mkdir()
     shutil.copy(FIX / "wpb_page" / "wpb_2026.htm", folder / "wpb_2026.html")  # fetched by the scraper
-    shutil.copy(FIX / "wpb_page" / "wpb_2026.htm", folder / "Highest to Lowest - prison population total.htm")
+    hand = folder / "Highest to Lowest - prison population total.htm"
+    shutil.copy(FIX / "wpb_page" / "wpb_2026.htm", hand)
+    # a page saved by hand takes the year it was saved: the same year as the scraper's copy
+    saved = datetime(2026, 12, 1).timestamp()
+    os.utime(hand, (saved, saved))
     both = _staged(tmp_path / "b", "world_prison_brief", folder)
     assert both.row_count == one.row_count

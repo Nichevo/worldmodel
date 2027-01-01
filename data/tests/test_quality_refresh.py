@@ -1,5 +1,7 @@
 """After a build the refresh keeps every indicator's grade and says what changed."""
 
+from datetime import date
+
 from worldmodel_contract import quality as q
 
 
@@ -13,6 +15,9 @@ def test_refresh_keeps_the_grades_and_says_what_changed(tmp_path, monkeypatch, c
     (tmp_path / "user").mkdir()
     (tmp_path / "user" / "indicator_stars.json").write_text('{"stars": ["pop_total"]}')
     p = SimpleNamespace(home=tmp_path)
+    # grades count "up to date" from today: held at a day the sample's figures were fresh
+    compute = q.compute
+    monkeypatch.setattr(q, "compute", lambda con, today=None: compute(con, today or date(2026, 12, 1)))
     cli._quality_after(p, SAMPLE, "20261105T000000Z")
     saved = q.load(tmp_path, "20261105T000000Z")
     assert saved["pop_total"]["grade"] == "A"
