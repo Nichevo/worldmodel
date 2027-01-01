@@ -190,7 +190,7 @@ export const STARTERS: Starter[] = [
   make("Chokepoints", ["trade"], "The world's straits and canals with ships now (in hexagons), the lanes, Arctic routes and ports against normal, in Deep Water, beside a table of the chokepoints in view", "2h", [
     plain({ layerIds: ["chokepoints", "shipping_lanes", "arctic_routes", "live_ships", "port_pressure"], hexIds: ["live_ships"], ms: "deep" }),
     places("chokepoints"),
-  ], [], { at: "60,22,1.8", split: WIDE_MAP }, ["AISSTREAM_API_KEY"]),
+  ], [], { at: "60,22,1.8", split: WIDE_MAP }, []),
   make("Pacific", ["trade", "nz"], "The Pacific's lanes, chokepoints, undersea cables and sea borders over the sea floor, Pacific Islands selected, in Deep Water", "1",
     [plain({ layerIds: ["shipping_lanes", "chokepoints", "cables", "eez_lines", "sea_floor", "undersea_features"], ms: "deep" })],
     ["FJI", "PNG", "WSM", "TON"], { at: "185,-12,2" }),
@@ -201,7 +201,7 @@ export const STARTERS: Starter[] = [
   ], [], { at: "60,15,1.6", win: "90d", split: WIDE_MAP }),
   make("Ships now on the sea lanes", ["trade", "live"], "Ships now counted in hexagons along the shipping lanes and chokepoints, in Deep Water, beside the ship counts by type and area", "2h", [
     plain({ layerIds: ["live_ships", "shipping_lanes", "chokepoints"], hexIds: ["live_ships"], ms: "deep" }), live("ship-counts"),
-  ], [], { at: "105,10,2.6", split: WIDE_MAP }, ["AISSTREAM_API_KEY"]),
+  ], [], { at: "105,10,2.6", split: WIDE_MAP }, []),
   make("Planes and routes flown", ["trade"], "Routes flown last week, airports and planes in the air now, beside a table of the airports in view", "2h", [
     plain({ layerIds: ["routes_flown", "airports", "live_planes"] }), places("airports"),
   ], [], { at: "150,-30,3", split: WIDE_MAP }, ["OPENSKY_CLIENT_ID"]),
@@ -221,7 +221,7 @@ export const STARTERS: Starter[] = [
   ], [], { at: "125,28,3", split: WIDE_MAP }),
   make("NZ ships due", ["trade", "nz"], "New Zealand's ports and ships now, beside the ships due from the ports' published schedules", "2h", [
     plain({ layerIds: ["ports", "live_ships"] }), live("schedules"),
-  ], [], { at: NZ, split: WIDE_MAP }, ["AISSTREAM_API_KEY"]),
+  ], [], { at: NZ, split: WIDE_MAP }, []),
   make("Who trades most", ["trade"], "Trade as a share of GDP on a map, beside a table with exports, imports and the average tariff", "2h", [
     map("trade_share_gdp"), table("trade_share_gdp", ["exports_share_gdp", "imports_share_gdp", "tariff_rate_weighted"]),
   ], ["NZL", "AUS", "GBR", "USA"], { split: WIDE_MAP }),
@@ -257,9 +257,9 @@ export const STARTERS: Starter[] = [
     [plain({ layerIds: ["conflict_events", "big_mines", "crisiswatch"] })], ["COD", "RWA", "UGA", "BDI"], { at: "28.5,-1.5,6", win: "1y" }),
   make("Red Sea and Bab el-Mandeb", ["wars", "trade"], "Fighting in Yemen, the strait, ships now, ships gone silent and the shipping lanes, in Deep Water", "1",
     [plain({ layerIds: ["conflict_events", "chokepoints", "live_ships", "went_dark", "shipping_lanes"], ms: "deep" })], [],
-    { at: "42,15,5", win: "90d" }, ["AISSTREAM_API_KEY"]),
+    { at: "42,15,5", win: "90d" }, []),
   make("Taiwan Strait", ["wars"], "Military bases, military planes and ships now, the strait and sea borders", "1",
-    [plain({ layerIds: ["military_bases", "live_military", "live_ships", "chokepoints", "eez_lines"] })], [], { at: "120,24,5.6" }, ["AISSTREAM_API_KEY"]),
+    [plain({ layerIds: ["military_bases", "live_military", "live_ships", "chokepoints", "eez_lines"] })], [], { at: "120,24,5.6" }, []),
   make("Korean peninsula", ["wars"], "Military bases, military planes now, GPS interference and sea borders round the Koreas and Japan", "1",
     [plain({ layerIds: ["military_bases", "live_military", "gps_jamming", "eez_lines"] })], [], { at: "129,37.5,5.2" }),
   make("Protests and riots", ["wars"], "Protests this year on a map with fighting and unrest on top, beside a table of protests and riots by country", "2h", [
@@ -336,17 +336,17 @@ export const STARTERS: Starter[] = [
   make("Live wall: Auckland", ["live", "nz"], "Four maps, each its own place: ships in the Hauraki Gulf, planes over New Zealand, Auckland's trains and cameras", "4", [
     plain({ layerIds: ["live_ships"], links: own }), plain({ layerIds: ["live_planes"], links: own }),
     plain({ layerIds: ["live_trains"], links: own }), plain({ layerIds: ["live_cameras"], links: own }),
-  ], [], { at: `175.1,-36.7,9;${NZ};174.77,-36.87,11;${AKL}` }, ["AISSTREAM_API_KEY", "OPENSKY_CLIENT_ID", "AT_API_KEY"]),
+  ], [], { at: `175.1,-36.7,9;${NZ};174.77,-36.87,11;${AKL}` }, ["OPENSKY_CLIENT_ID", "AT_API_KEY"]),
   make("Planes and ships at night", ["live"], "Planes and ships now (in hexagons) over night lights, with where it is night now", "1",
     [plain({ layerIds: ["live_planes", "live_ships", "night"], hexIds: ["live_planes", "live_ships"], bg: "night" })], [],
-    { at: "120,0,1.8" }, ["AISSTREAM_API_KEY", "OPENSKY_CLIENT_ID"]),
+    { at: "120,0,1.8" }, ["OPENSKY_CLIENT_ID"]),
   make("Satellites overhead", ["live"], "Satellites where they are now and where it is night, in Signal", "1",
     [plain({ layerIds: ["satellites", "night"], ms: "signal" })], [], { at: WORLD }),
   make("Out and about", ["live", "nz"], "Wildlife people saw lately, street photos and cameras round Auckland", "1",
     [plain({ layerIds: ["wildlife", "street_photos", "live_cameras"] })], [], { at: "174.76,-36.86,11" }),
   make("Ships now: map and list", ["live"], "Ships in view round Singapore, beside the ships table (name, kind, speed, where bound)", "2h", [
     plain({ layerIds: ["live_ships"] }), live("ships"),
-  ], [], { at: "103.8,1.25,9", split: WIDE_MAP }, ["AISSTREAM_API_KEY"]),
+  ], [], { at: "103.8,1.25,9", split: WIDE_MAP }, []),
   make("Planes now: map and list", ["live"], "Planes in view round Sydney, beside the planes table", "2h", [
     plain({ layerIds: ["live_planes", "airports"] }), live("planes"),
   ], [], { at: "151.2,-33.9,7.5", split: WIDE_MAP }, ["OPENSKY_CLIENT_ID"]),
@@ -373,7 +373,7 @@ export const STARTERS: Starter[] = [
   make("Land and water change", ["satellite", "nz"], "Land change worked out here, water gained and lost since 1984 and New Zealand's land cover change", "1",
     [plain({ layerIds: ["land_change", "water_change", "nz_land_change"] })], [], { at: "175,-40,5" }),
   make("Dark ships and oil slicks", ["satellite"], "Radar ship spots, ships gone silent, possible oil slicks and ships now, South-East Asia", "1",
-    [plain({ layerIds: ["radar_ships", "went_dark", "oil_slicks", "live_ships"] })], [], { at: "110,5,3.6" }, ["GFW_API_TOKEN", "AISSTREAM_API_KEY"]),
+    [plain({ layerIds: ["radar_ships", "went_dark", "oil_slicks", "live_ships"] })], [], { at: "110,5,3.6" }, ["GFW_API_TOKEN"]),
   make("Flares, mines, solar and wind from space", ["satellite", "energy"], "Gas flares, mines, solar farms and wind turbines seen from space, over night lights", "1",
     [plain({ layerIds: ["gas_flares", "mines", "renewables"], bg: "night" })], [], { at: "48,28,4" }),
   make("Forest loss", ["satellite"], "Forest alerts, tree cover lost each year and tree height, over the Amazon", "1",

@@ -392,7 +392,7 @@ const LAYER_LIST = [
   { letter: "-", id: "live_cameras", label: "Cameras", group: "now", hint: "Public traffic, beach and city cameras: NZ state highways, Queensland, NSW, London, California, Finland, and webcams worldwide with a free Windy key; click one for its latest picture or video" },
   { letter: "<", id: "road_traffic", label: "Road traffic now", group: "now", made: true, hint: "How fast traffic moves on each road now against free flow, green to red (TomTom, with a free key in Data status > Keys); shown while on, never saved" },
   { letter: "'", id: "live_trains", label: "Trains now", group: "now", hint: "Trains in Auckland, Wellington and Sydney where they are now, coloured by minutes late (the operators' live feeds, free keys); click one for its path" },
-  { letter: "S", id: "live_ships", label: "Ships now", group: "now", hint: "Ships' latest positions in the area in view (aisstream.io, needs a free key); fills in over a few minutes" },
+  { letter: "S", id: "live_ships", label: "Ships now", group: "now", hint: "Ships' latest positions in the area in view (Open Waters AIS, no key); fills in over a few minutes" },
   { letter: "c", id: "major_cities", label: "Major cities", group: "cities" },
   { letter: "Z", id: "city_stress", label: "City stress", group: "cities", hint: "Our City stress score: traffic, cost of living, health care, crime and air, 0 (calm) to 10 (most stressful); see Cities > City stress" },
   { letter: "Ñ", id: "towns", label: "Towns and cities (15,000+)", group: "cities", hint: "Every town and city of 15,000 people or more (GeoNames), sized by people: the biggest in view first, smaller ones as you zoom in. Try Spikes for where people live inside a country" },

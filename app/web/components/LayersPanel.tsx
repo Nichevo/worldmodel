@@ -1658,7 +1658,7 @@ export function layerStatus(m: LayerDef, s: Settings, have: Map<string, MapLayer
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };
   if (m.id === "conflict_events") return { ok: true, why: "", source: "UCDP and ACLED, the area in view (a refresh loads them; ACLED needs a free account)" };
   if (m.id === "front_line") return { ok: true, why: "", source: "DeepStateMap via GitHub (a refresh loads it)" };
-  if (m.id === "live_ships") return s.live_ships ? { ok: true, why: "", source: "aisstream.io, the area in view (needs AISSTREAM_API_KEY)" }
+  if (m.id === "live_ships") return s.live_ships ? { ok: true, why: "", source: "Open Waters AIS, the area in view (aisstream.io closed on 31 Dec 2026)" }
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };
   if (m.id === "live_trains") return s.trains_live ? { ok: true, why: "", source: "Auckland Transport, Metlink and Transport for NSW live feeds, every 30 seconds (each needs its free key)" }
     : { ok: false, why: "Switched off in Settings > Transport", source: "" };

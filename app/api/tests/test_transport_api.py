@@ -537,3 +537,31 @@ def test_working_connection_is_opened_again_at_once(tmp_path, monkeypatch):
     ships._run("k")
     assert len(rounds) == 2 and ships.drops == 1 and ships.fails == 1
     assert "Could not reach" in ships.error and not ships.connected
+
+
+def test_aisstream_closed(monkeypatch):
+    """aisstream.io closed on 31 December 2026: no connection, even with a key, and the map says so."""
+    from worldmodel_api import live_ships
+
+    monkeypatch.delenv("WORLDMODEL_AISSTREAM", raising=False)
+    monkeypatch.setenv("AISSTREAM_API_KEY", "k")
+    s = live.Ships(settings=lambda: {"openwaters_ships": False})
+    assert live_ships.aisstream_closed() and s.key() == "" and not s.wanted()
+    assert "closed" in s.get(170, -45, 180, -30)["error"]
+    monkeypatch.setenv("WORLDMODEL_AISSTREAM", "1")
+    assert s.key() == "k"
+
+
+def test_aisstream_same_failure_written_once(caplog):
+    """The same failure every 10 minutes is one console line, not one each time."""
+    import logging
+
+    s = live.Ships(settings=lambda: {})
+    caplog.set_level(logging.INFO)
+    for _ in range(5):
+        s._failed(OSError("[Errno 11001] getaddrinfo failed"))
+    lines = [r for r in caplog.records if "aisstream stopped" in r.getMessage() and r.levelno >= logging.WARNING]
+    assert len(lines) == 1
+    s._failed(RuntimeError("something else"))
+    lines = [r for r in caplog.records if "aisstream stopped" in r.getMessage() and r.levelno >= logging.WARNING]
+    assert len(lines) == 2

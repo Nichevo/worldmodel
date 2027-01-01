@@ -686,7 +686,7 @@ export const LAYER_STYLE: Record<string, Style> = {
     paint: () => ({ "icon-opacity": FADED_IF_OLD, "icon-color": planeColour(readSettings().plane_colour_by, "groups"), ...EMERGENCY_HALO(cssVar("--surface"), 1) }) as never,
   },
   live_ships: {
-    legend: "Ship now (aisstream.io), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known), or last known while live positions load", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
+    legend: "Ship now (Open Waters AIS), coloured by kind, sized by length; faded: not heard lately (moved on along its way to the port it named, when known), or last known while live positions load", swatch: () => "#2b8a3e", dot: true, fetch: "live", every: 30, click: "journey",
     symbol: () => ({
       "icon-image": "wm-ship",
       "icon-size": shipSize(readSettings().ship_size_by_length !== false),
