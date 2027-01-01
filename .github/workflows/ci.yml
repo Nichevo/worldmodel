@@ -88,11 +88,13 @@ jobs:
           cache: pip
           cache-dependency-path: "**/pyproject.toml"
       - name: Install
-        run: pip install -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]"
+        run: pip install -e contract -e "data[test]" -e "app/api[test]" -e "client[mcp,test]" pytest-timeout
       - name: Check the .bat scripts
         run: python scripts/check_bat.py
       - name: Test contract, pipeline (on fixtures) and API (on the sample warehouse)
-        run: pytest -q -n auto --durations=25 contract/tests data/tests app/api/tests client/tests
+        # A test still running after 10 minutes is stopped with every thread's stack printed, so a hang
+        # names itself instead of running the job out of time.
+        run: pytest -q -n auto --durations=25 --timeout=600 --timeout-method=thread contract/tests data/tests app/api/tests client/tests
 
   web:
     needs: changes
